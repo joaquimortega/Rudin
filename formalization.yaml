@@ -1,0 +1,525 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/mathlib-initiative/formalization.yaml/main/schema/formalization.schema.json
+version: "v0.4"
+
+project:
+  name: "RudinDiag: contractivity of Rudin's diagonal restriction operator"
+  description: >-
+    A Lean 4 / Mathlib formalization of the paper "Contractivity of Rudin's diagonal restriction
+    operator for H^p of the polydisc" (Brevig, Gómez-Serrano, Ortega-Cerdà, Seip). For
+    2 ≤ p < ∞ the diagonal restriction D f(w) = f(w,w) is contractive from the Hardy space
+    H^p of the bidisc to the Bergman space A^p of the disc, and for p > 2 the extremals are
+    exactly f ≡ 0 and the branches of (a[z₁,z₂])^{2/p} with a univalent of finite area
+    (Theorem 1.1). The p = 2 case (Rudin, Theorem 2.2) is included. The polydisc analogue
+    is also formalized: D_d : H^p(𝔻^d) → A^p_d is contractive with explicit extremals
+    (Theorems 3.1, 3.2). So are the Green-formula identities behind the proof (Lemmas 1.2,
+    2.1, 3.3, 3.4), the positivity and rigidity lemmas (2.3–2.5, 3.5), and the applications:
+    a sharp Nikolskii-type inequality, a lower bound in Khinchin's inequality for Steinhaus
+    variables, and an L^p Douglas inequality (Corollaries 4.1–4.3).
+  authors:
+    - "Joaquim Ortega"
+  responsible_maintainers:
+    - "Joaquim Ortega"
+  license: "No project-wide license has been specified."
+
+sources:
+  - title: "Contractivity of Rudin's diagonal restriction operator for H^p of the polydisc"
+    authors:
+      - "Ole Fredrik Brevig"
+      - "Javier Gómez-Serrano"
+      - "Joaquim Ortega-Cerdà"
+      - "Kristian Seip"
+    id: "paper/rudinfinal.tex (SHA-256 0c1139e0365ea6a339dcd22c705d0660681f0f605d2887f56a0be9732af5f5f4)"
+    type: "article"
+    location: >-
+      Theorems 1.1, 2.2, 3.1, 3.2; Lemmas 1.2, 2.1, 2.3, 2.4, 2.5, 3.3, 3.4, 3.5;
+      Corollaries 4.1, 4.2 (lower bound), 4.3; eq:binom, eq:dd, eq:adjoint, eq:chain
+    relationship: "formalizes"
+    note: >-
+      Manuscript snapshot of 2026-10-11 copied to paper/. One of the authors (J. Ortega-Cerdà)
+      directed the formalization. The notebook lists every gap, clarification and
+      simplification found in the source (notebook/formalization-notebook.md).
+    author_endorsement: "participated"
+  - title: "Function theory in polydiscs"
+    authors:
+      - "Walter Rudin"
+    id: "W. A. Benjamin, 1969"
+    type: "book"
+    location: "Exercise 3.4.4(e) (Theorem 2.2); §1.2.2 (zeros in the bidisc)"
+    relationship: "background"
+    note: >-
+      The p = 2 case is reproved, with Rudin's coefficient argument. The cited fact about
+      isolated zeros is reproved by a minimum-modulus argument.
+  - title: "Hilbert points in Hardy spaces"
+    authors:
+      - "O. F. Brevig"
+      - "J. Ortega-Cerdà"
+      - "K. Seip"
+    id: "[BOCS2023] in paper/rudindiag.bib"
+    type: "article"
+    location: "Lemma 5.1, Theorem 5.2 (cited in Corollary 4.2)"
+    relationship: "background"
+    note: >-
+      Together with [BC2002] (Baernstein–Culverhouse) and [KK2001] (König–Kwapień), this is the
+      source of the identity eq:Bpd and of the upper bound B_{p,d}^p < Γ(1+p/2) in Corollary 4.2.
+      Neither is formalized. Only the lower bound of Corollary 4.2 is proved, and it uses only
+      the trivial direction B_{p,d} ≥ ‖z₁+⋯+z_d‖_{H^p}/√d.
+
+related_formalizations: []
+
+classification:
+  arxiv: ["math.CV", "math.FA"]
+  msc2020: ["32A35", "30H20", "30H10", "47B38", "42A05"]
+
+status:
+  scope: >-
+    Complete formalization of the mathematical content of the paper. All numbered theorems,
+    lemmas and corollaries are proved in Lean with no sorry (Theorems 1.1, 2.2, 3.1, 3.2;
+    Lemmas 1.2, 2.1(a)(b), 2.3, 2.4, 2.5, 3.3, 3.4, 3.5; eq:binom, eq:dd and eq:adjoint;
+    Corollaries 4.1, 4.3 and the lower bound of 4.2). So are the trigonometric version of 4.1,
+    the Douglas formula and the final remark of §4. Not formalized: the literature results the
+    paper quotes (the upper bound of Corollary 4.2, eq:Bpd), the remarks (Levin–Lubinsky,
+    Nessel–Wilmes, Hermite interpolation, the Riesz projection), and the boundary-integral form
+    of eq:boundary under the sole hypothesis a' ∈ A^p (see fidelity.divergences). The development
+    has 29 Lean files and about 12,300 lines. Every one of its 853 public declarations depends only
+    on propext, Classical.choice and Quot.sound. The 31 main results below are checked by the
+    official Comparator against the statement file standalone/RudinDiagChallenge.lean.
+  sorry_count: 0
+  sorry_in_definitions: 0
+  axioms: ["propext", "Classical.choice", "Quot.sound"]
+  main_results:
+    - declaration: "RudinDiag.thm_1_1_le"
+      file: "RudinDiag/MainResults.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "scripts/export/comparator.json"
+      literature_dependencies: []
+    - declaration: "RudinDiag.diag_bergman_le_hardy"
+      file: "RudinDiag/MainBidisc.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "scripts/export/comparator.json"
+      literature_dependencies: []
+    - declaration: "RudinDiag.diag_bergman_eq_hardy_iff"
+      file: "RudinDiag/MainBidisc.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "scripts/export/comparator.json"
+      literature_dependencies: []
+    - declaration: "RudinDiag.exists_log_divDiff₂"
+      file: "RudinDiag/MainBidisc.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "scripts/export/comparator.json"
+      literature_dependencies: []
+    - declaration: "RudinDiag.green_bidisc"
+      file: "RudinDiag/GreenBidisc.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "scripts/export/comparator.json"
+      literature_dependencies: []
+    - declaration: "RudinDiag.green_bidisc_weighted"
+      file: "RudinDiag/GreenBidisc.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "scripts/export/comparator.json"
+      literature_dependencies: []
+    - declaration: "RudinDiag.green_representation"
+      file: "RudinDiag/GreenDisc.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "scripts/export/comparator.json"
+      literature_dependencies: []
+    - declaration: "RudinDiag.green_boundary"
+      file: "RudinDiag/GreenDisc.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "scripts/export/comparator.json"
+      literature_dependencies: []
+    - declaration: "RudinDiag.green_boundary_weighted"
+      file: "RudinDiag/GreenDisc.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "scripts/export/comparator.json"
+      literature_dependencies: []
+    - declaration: "RudinDiag.rudin_bidisc_le"
+      file: "RudinDiag/RudinPolydisc.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "scripts/export/comparator.json"
+      literature_dependencies: []
+    - declaration: "RudinDiag.rudin_bidisc_eq_iff"
+      file: "RudinDiag/RudinPolydisc.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "scripts/export/comparator.json"
+      literature_dependencies: []
+    - declaration: "RudinDiag.positivity_bidisc"
+      file: "RudinDiag/Positivity.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "scripts/export/comparator.json"
+      literature_dependencies: []
+    - declaration: "RudinDiag.positivity_weighted"
+      file: "RudinDiag/Positivity.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "scripts/export/comparator.json"
+      literature_dependencies: []
+    - declaration: "RudinDiag.onevar"
+      file: "RudinDiag/OneVar.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "scripts/export/comparator.json"
+      literature_dependencies: []
+    - declaration: "RudinDiag.rigidity_of_branches"
+      file: "RudinDiag/Rigidity.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "scripts/export/comparator.json"
+      literature_dependencies: []
+    - declaration: "RudinDiag.rudin_polydisc_le"
+      file: "RudinDiag/RudinPolydisc.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "scripts/export/comparator.json"
+      literature_dependencies: []
+    - declaration: "RudinDiag.rudin_polydisc_eq_iff"
+      file: "RudinDiag/RudinPolydisc.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "scripts/export/comparator.json"
+      literature_dependencies: []
+    - declaration: "RudinDiag.polydisc_bergman_le_hardy"
+      file: "RudinDiag/Polydisc.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "scripts/export/comparator.json"
+      literature_dependencies: []
+    - declaration: "RudinDiag.polydisc_bergman_eq_hardy_iff"
+      file: "RudinDiag/Polydisc.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "scripts/export/comparator.json"
+      literature_dependencies: []
+    - declaration: "RudinDiag.integral_norm_rpow_weightedDiskMeasure"
+      file: "RudinDiag/Basic/Measures.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "scripts/export/comparator.json"
+      literature_dependencies: []
+    - declaration: "RudinDiag.nikolskii"
+      file: "RudinDiag/Applications/Nikolskii.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "scripts/export/comparator.json"
+      literature_dependencies: []
+    - declaration: "RudinDiag.nikolskii_trig"
+      file: "RudinDiag/Applications/Nikolskii.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "scripts/export/comparator.json"
+      literature_dependencies: []
+    - declaration: "RudinDiag.khinchin_lower_bound"
+      file: "RudinDiag/Applications/Khinchin.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "scripts/export/comparator.json"
+      literature_dependencies: []
+    - declaration: "RudinDiag.douglas_le"
+      file: "RudinDiag/Applications/Douglas.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "scripts/export/comparator.json"
+      literature_dependencies: []
+    - declaration: "RudinDiag.douglas_eq_iff"
+      file: "RudinDiag/Applications/Douglas.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "scripts/export/comparator.json"
+      literature_dependencies: []
+    - declaration: "RudinDiag.douglas_boundary"
+      file: "RudinDiag/Applications/Douglas.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "scripts/export/comparator.json"
+      literature_dependencies: []
+    - declaration: "RudinDiag.douglas_boundary_eq_iff"
+      file: "RudinDiag/Applications/Douglas.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "scripts/export/comparator.json"
+      literature_dependencies: []
+    - declaration: "RudinDiag.douglas_formula"
+      file: "RudinDiag/Applications/Douglas.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "scripts/export/comparator.json"
+      literature_dependencies: []
+    - declaration: "RudinDiag.douglas_formula_boundary"
+      file: "RudinDiag/Applications/Douglas.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "scripts/export/comparator.json"
+      literature_dependencies: []
+    - declaration: "RudinDiag.bergmanNormPow_le_hardyNormPow₂_diagAdjoint"
+      file: "RudinDiag/Applications/Douglas.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "scripts/export/comparator.json"
+      literature_dependencies: []
+    - declaration: "RudinDiag.diagAdjoint_diag_not_contractive"
+      file: "RudinDiag/Applications/Douglas.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "scripts/export/comparator.json"
+      literature_dependencies: []
+
+automation:
+  methods:
+    - method: "agent"
+      models: ["claude-opus-5-5"]
+      framework: "Claude Code"
+      tool_setup: |-
+        A single Claude Code session (Opus 5.5) directed by the user acted as the coordinator.
+        * It read the manuscript and checked every identity before formalizing it:
+          scripts/checks/, exact sympy and numerical quadrature.
+        * It wrote the Lean scaffold, all statements with sorry, against pinned Mathlib v4.33.0.
+        * It wrote the blueprint (13 Markdown module notes with detailed proofs, explicit
+          dependencies and the exact Lean source, synchronized by scripts/sync_blueprint.py) and
+          the notebook.
+        * It built the export pipeline (scripts/export/build_standalone.py,
+          run_comparator.sh) with official leanprover/comparator c0c5a52, lean4export 15f6055
+          and Landrun 0.1.18.
+        It also ran the final integration: the build with warningAsError and Mathlib's standard
+        linter set, the axiom audit (scripts/AxiomAudit.lean) and Comparator.
+      prompting_notes: >-
+        The user asked for a modular blueprint with detailed proofs, Lean statements and
+        explicit dependencies; a git repository; independent agent reviews; a notebook of
+        mistakes, clarifications and simplifications; full implementation with every linter
+        warning fixed in the code, never by disabling linters; a Comparator-checked
+        self-contained file; and this formalization.yaml.
+    - method: "agent"
+      models: ["claude-opus-5-5"]
+      framework: "Claude Code subagents"
+      tool_setup: >-
+        Six independent review subagents audited the blueprint and the scaffold statements
+        before implementation, one per group of modules plus a global fidelity audit (reports
+        in reviews/blueprint-review-*.md). They checked truth and faithfulness of every
+        statement and the junk-value semantics, recomputed constants in exact arithmetic, and
+        verified the Mathlib API. They found no false statement, but they did find one gap in a
+        new argument of the blueprint, which was repaired. Their interface suggestions were
+        applied before implementation.
+      prompting_notes: >-
+        Each reviewer received its module notes, Lean files and the paper, with instructions to
+        look adversarially for false, vacuous or unfaithful statements, proof gaps and wrong API
+        names. Reviewers could not modify the repository.
+    - method: "agent"
+      models: ["claude-opus-5-5"]
+      framework: "Claude Code subagents"
+      tool_setup: |-
+        Nine implementation subagents, one per work package, ran up to seven at a time in the
+        same checkout. Each owned a fixed set of files under shared binding rules
+        (blueprint/IMPLEMENTATION_RULES.md):
+        * no statement changes;
+        * lake build only for modules whose project imports the package owns;
+        * no sorry, axiom or linter suppression;
+        * Mathlib's standard linter set enforced;
+        * helper files allowed only in per-package directories.
+        Each wrote an implementation report with new observations about the paper
+        (reviews/implementation-WP*.md).
+      prompting_notes: >-
+        The work packages were the Wirtinger calculus, operators and positivity; Green formulas
+        on the disc; bidisc Green formulas and the defect; foundations; rigidity; divided
+        differences and the p = 2 theorems; Theorem 1.1; Theorem 3.2; and the applications.
+        Prompts pointed to the blueprint note, the relevant review and the rules file.
+  spend_usd: "subscription-based usage"
+  notes: |-
+    Techniques. Since Mathlib (v4.33) has no Wirtinger calculus, no Green identities on discs,
+    no Hardy or Bergman spaces and no several-variable Hartogs/Osgood theorems, the project
+    builds the following:
+    * a Wirtinger calculus on ℂ and ℂ × ℂ through the real Fréchet derivative, where one generic
+      first-order operator gives all commutation rules from the symmetry of second derivatives
+      and the fourth-order identities are proved by reordering second-order commutations;
+    * Green's second identity on centred discs in polar coordinates (Lemma G), from which Lemma
+      2.1(a) follows by a mollified logarithmic kernel and Mathlib's peak-function approximate
+      identity, and Lemmas 2.1(b) and 3.3 by exhaustion with explicit boundary estimates;
+    * Hardy and Bergman norms as p-th powers in ℝ≥0∞, with Poisson majorization (Mathlib's
+      Poisson formula plus Jensen), monotone torus means, Fatou along sequences of dilations,
+      and AEMeasurable Tonelli splittings, since functions holomorphic on a ball are arbitrary
+      outside it;
+    * a holomorphic logarithm on convex domains (continuous lift plus local principal branches);
+    * the d-variable analyticity of divided differences via explicit formal multilinear series
+      built from the expansion a[z] = Σ a_{n+d-1} h_n(z);
+    * Theorem 3.1 by homogeneous expansions, rotation averaging and one-variable Parseval;
+    * the equality case of Theorem 3.2 by an interior Cauchy–Schwarz argument on monotone torus
+      means of h·f^N, with a null-set lemma for 2 < p < 3, instead of boundary values.
+fidelity:
+  divergences: |-
+    Stronger than the paper:
+    * Norms are p-th powers in [0,∞], and the inequalities of Theorems 1.1/3.2 hold for every
+      holomorphic f and for all 2 ≤ p, which includes p = 2.
+    * Lemmas 2.3/3.5 hold for arbitrary complex constants c₁, c₂ and any point near which f is
+      holomorphic.
+    * Lemmas 1.2/3.4 hold for complex-valued u and are unified for k ≥ 2.
+    Regular reformulations:
+    * The weighted operator 𝓛_k is defined in expanded form (the paper's eq:Lkdef is proved off
+      the diagonal).
+    * The analytic function h_q replaces "every local branch of f^q" (the paper's form of Lemma
+      2.5 is also proved).
+    * "f = (a[z])^{2/p}" is encoded as ∃ ℓ holomorphic with exp ℓ = a[z] and f = exp((2/p)ℓ).
+    * The divided difference uses the fixed contour radius (1+‖z‖)/2.
+    Weaker than the paper:
+    * Corollary 4.3's boundary-integral form (eq:boundary) is proved for a holomorphic near the
+      closed disc. Under the paper's hypothesis a' ∈ A^p it is proved in Hardy-norm form,
+      ‖a'‖_{A^p} ≤ ‖a[z₁,z₂]‖_{H^p}, because identifying the Hardy norm with the boundary
+      integral needs the boundary-value theory of H^p(𝔻²) and the duality D*: A^p → H^p.
+    * Corollary 4.2: only the lower bound is formalized.
+    Different proofs:
+    * Green formulas without excision; Lemma 2.4 by orders of vanishing; no isolated zeros by
+      minimum modulus.
+    * Theorem 2.2 is deduced from Theorem 3.1 with d = 2.
+    * The equality case of Theorem 3.2 is proved in the interior, without boundary values.
+    Every divergence, and every gap or clarification found in the source, is recorded in
+    notebook/formalization-notebook.md (entries N1–N82).
+review:
+  status: "agent-reviewed"
+  reviewers:
+    - "six independent Claude Opus 5.5 review subagents (blueprint and statements)"
+    - "nine Claude Opus 5.5 implementation subagents (proofs, with reports)"
+    - "official leanprover/comparator (statements, axioms, kernel replay)"
+  notes: >-
+    The statements were audited by independent agents before the proofs were written, and the
+    proofs are machine-checked. One of the paper's authors directed the work but has not yet
+    reviewed the formalization line by line, so the status is not author-verified. Review and
+    implementation reports are indexed in reviews/README.md.
+alignment:
+  namespace: "RudinDiag"
+  statements:
+    - source: "Theorem 1.1, inequality (audit form, norms unfolded)"
+      lean: "RudinDiag.thm_1_1_le"
+      module: "RudinDiag/MainResults.lean"
+      status: "proved"
+    - source: "Theorem 1.1, inequality (eq:mainbound), 2 ≤ p"
+      lean: "RudinDiag.diag_bergman_le_hardy"
+      module: "RudinDiag/MainBidisc.lean"
+      status: "proved"
+    - source: "Theorem 1.1, equality cases"
+      lean: "RudinDiag.diag_bergman_eq_hardy_iff"
+      module: "RudinDiag/MainBidisc.lean"
+      status: "proved"
+    - source: "Theorem 1.1, existence of the branch (a[z₁,z₂])^{2/p}"
+      lean: "RudinDiag.exists_log_divDiff₂"
+      module: "RudinDiag/MainBidisc.lean"
+      status: "proved"
+    - source: "Lemma 1.2"
+      lean: "RudinDiag.green_bidisc"
+      module: "RudinDiag/GreenBidisc.lean"
+      status: "proved"
+    - source: "Lemma 3.4"
+      lean: "RudinDiag.green_bidisc_weighted"
+      module: "RudinDiag/GreenBidisc.lean"
+      status: "proved"
+    - source: "Lemma 2.1(a)"
+      lean: "RudinDiag.green_representation"
+      module: "RudinDiag/GreenDisc.lean"
+      status: "proved"
+    - source: "Lemma 2.1(b)"
+      lean: "RudinDiag.green_boundary"
+      module: "RudinDiag/GreenDisc.lean"
+      status: "proved"
+    - source: "Lemma 3.3"
+      lean: "RudinDiag.green_boundary_weighted"
+      module: "RudinDiag/GreenDisc.lean"
+      status: "proved"
+    - source: "Theorem 2.2, inequality"
+      lean: "RudinDiag.rudin_bidisc_le"
+      module: "RudinDiag/RudinPolydisc.lean"
+      status: "proved"
+    - source: "Theorem 2.2, equality cases"
+      lean: "RudinDiag.rudin_bidisc_eq_iff"
+      module: "RudinDiag/RudinPolydisc.lean"
+      status: "proved"
+    - source: "Lemma 2.3"
+      lean: "RudinDiag.positivity_bidisc"
+      module: "RudinDiag/Positivity.lean"
+      status: "proved"
+    - source: "Lemma 3.5"
+      lean: "RudinDiag.positivity_weighted"
+      module: "RudinDiag/Positivity.lean"
+      status: "proved"
+    - source: "Lemma 2.4"
+      lean: "RudinDiag.onevar"
+      module: "RudinDiag/OneVar.lean"
+      status: "proved"
+    - source: "Lemma 2.5"
+      lean: "RudinDiag.rigidity_of_branches"
+      module: "RudinDiag/Rigidity.lean"
+      status: "proved"
+    - source: "Theorem 3.1, inequality"
+      lean: "RudinDiag.rudin_polydisc_le"
+      module: "RudinDiag/RudinPolydisc.lean"
+      status: "proved"
+    - source: "Theorem 3.1, equality cases"
+      lean: "RudinDiag.rudin_polydisc_eq_iff"
+      module: "RudinDiag/RudinPolydisc.lean"
+      status: "proved"
+    - source: "Theorem 3.2, inequality (eq:maindbound), 2 ≤ p"
+      lean: "RudinDiag.polydisc_bergman_le_hardy"
+      module: "RudinDiag/Polydisc.lean"
+      status: "proved"
+    - source: "Theorem 3.2, equality cases"
+      lean: "RudinDiag.polydisc_bergman_eq_hardy_iff"
+      module: "RudinDiag/Polydisc.lean"
+      status: "proved"
+    - source: "eq:binom"
+      lean: "RudinDiag.integral_norm_rpow_weightedDiskMeasure"
+      module: "RudinDiag/Basic/Measures.lean"
+      status: "proved"
+    - source: "Corollary 4.1"
+      lean: "RudinDiag.nikolskii"
+      module: "RudinDiag/Applications/Nikolskii.lean"
+      status: "proved"
+    - source: "Corollary 4.1, trigonometric version"
+      lean: "RudinDiag.nikolskii_trig"
+      module: "RudinDiag/Applications/Nikolskii.lean"
+      status: "proved"
+    - source: "Corollary 4.2, lower bound"
+      lean: "RudinDiag.khinchin_lower_bound"
+      module: "RudinDiag/Applications/Khinchin.lean"
+      status: "proved"
+    - source: "Corollary 4.3, inequality (Hardy-norm form)"
+      lean: "RudinDiag.douglas_le"
+      module: "RudinDiag/Applications/Douglas.lean"
+      status: "proved"
+    - source: "Corollary 4.3, equality cases (Hardy-norm form)"
+      lean: "RudinDiag.douglas_eq_iff"
+      module: "RudinDiag/Applications/Douglas.lean"
+      status: "proved"
+    - source: "Corollary 4.3, eq:boundary (a holomorphic near the closed disc)"
+      lean: "RudinDiag.douglas_boundary"
+      module: "RudinDiag/Applications/Douglas.lean"
+      status: "proved"
+    - source: "Corollary 4.3, equality in eq:boundary (a holomorphic near the closed disc)"
+      lean: "RudinDiag.douglas_boundary_eq_iff"
+      module: "RudinDiag/Applications/Douglas.lean"
+      status: "proved"
+    - source: "Douglas formula (p = 2, Hardy-norm form)"
+      lean: "RudinDiag.douglas_formula"
+      module: "RudinDiag/Applications/Douglas.lean"
+      status: "proved"
+    - source: "Douglas formula (p = 2, boundary form)"
+      lean: "RudinDiag.douglas_formula_boundary"
+      module: "RudinDiag/Applications/Douglas.lean"
+      status: "proved"
+    - source: "‖g‖_{A^p} ≤ ‖D*g‖_{H^p} (§4.3, l. 437)"
+      lean: "RudinDiag.bergmanNormPow_le_hardyNormPow₂_diagAdjoint"
+      module: "RudinDiag/Applications/Douglas.lean"
+      status: "proved"
+    - source: "Final remark of §4 (D*D not contractive on H^p)"
+      lean: "RudinDiag.diagAdjoint_diag_not_contractive"
+      module: "RudinDiag/Applications/Douglas.lean"
+      status: "proved"
+
+acknowledgements: >-
+  Built on Lean 4 and Mathlib (v4.33.0), and checked with leanprover/comparator, lean4export
+  and Landrun.

@@ -3,6 +3,9 @@
 Source: [`paper/rudinfinal.tex`](../paper/rudinfinal.tex)
 (SHA-256 `0c1139e0365ea6a339dcd22c705d0660681f0f605d2887f56a0be9732af5f5f4`).
 
+**Implementation status: complete.** Every statement of every module is proved; see
+[`../reviews/README.md`](../reviews/README.md).
+
 The blueprint is split into 13 module notes. Each note gives the source location, the
 explicit dependencies (modules and named Lean declarations), detailed proofs that fill
 every step the paper leaves to the reader, formalization notes, and — synchronized
@@ -123,6 +126,11 @@ graph TD
   GreenDisc["GreenDisc"]
   Basic_Measures --> GreenDisc
   Wirtinger --> GreenDisc
+  WP2_LemmaG --> GreenDisc
+  WP2_Mollifier --> GreenDisc
+  WP2_Kernels --> GreenDisc
+  WP2_Radial --> GreenDisc
+  WP2_Boundary --> GreenDisc
   MainBidisc["MainBidisc"]
   Defect --> MainBidisc
   Rigidity --> MainBidisc
@@ -141,6 +149,7 @@ graph TD
   Wirtinger --> Operators
   Polydisc["Polydisc"]
   MainBidisc --> Polydisc
+  WP8_Box --> Polydisc
   Positivity["Positivity"]
   Operators --> Positivity
   Rigidity["Rigidity"]
@@ -150,6 +159,22 @@ graph TD
   RudinPolydisc["RudinPolydisc"]
   Basic_HardyBergman --> RudinPolydisc
   DividedDifference --> RudinPolydisc
+  WP6_Coefficients --> RudinPolydisc
+  WP2_Boundary["WP2.Boundary"]
+  WP2_Radial --> WP2_Boundary
+  WP2_Kernels["WP2.Kernels"]
+  Basic_Defs --> WP2_Kernels
+  WP2_LemmaG["WP2.LemmaG"]
+  WP2_Mollifier["WP2.Mollifier"]
+  WP2_Radial["WP2.Radial"]
+  WP2_LemmaG --> WP2_Radial
+  WP2_Kernels --> WP2_Radial
+  WP6_Coefficients["WP6.Coefficients"]
+  DividedDifference --> WP6_Coefficients
+  WP8_Box["WP8.Box"]
+  WP8_Slices --> WP8_Box
+  WP8_Slices["WP8.Slices"]
+  Basic_Defs --> WP8_Slices
   Wirtinger["Wirtinger"]
   Basic_Defs --> Wirtinger
 ```
@@ -169,5 +194,6 @@ graph TD
 | 8 | `Polydisc` | the chain over `Fin.cons`, Step B of the equality case |
 | 9 | `Applications.*` | Gamma integrals, homogeneous polynomials |
 
-Statements are fixed by the scaffold; each work package proves the `sorry`s of its own
-files and may add helper lemmas there. Interface changes are recorded in the notebook.
+Statements were fixed by the scaffold, and each work package proved the `sorry`s of its own
+files, adding helper lemmas there or in helper modules `RudinDiag/WP2`, `WP6` and `WP8`. All nine
+packages are complete, and no statement was changed.

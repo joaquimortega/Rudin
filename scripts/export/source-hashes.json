@@ -8,7 +8,8 @@
     "RudinDiag.WP2.Mollifier": "6b34c4f3e91dfb2dfb5957dc5b24a9a02489499ef20c3cff2dfaa878f6b8888d",
     "RudinDiag.WP2.Kernels": "cd245974b846907eedd83791e9815de3bae106be51b8da64e69a2d34109b780c",
     "RudinDiag.WP2.Radial": "565e9d99c8ef06d0885d17677c22037f0df90840b8fc1b2511d3d22ef106c5c9",
-    "RudinDiag.GreenDisc": "18ad81b468175e1a1fd7fa3e6e0160b74195bd111c6851f6bdfd0f4f34882528",
+    "RudinDiag.WP2.Boundary": "3b864ab186bf11fcb73a2249eb5d8b31d460b40f6aaabe7bfeb2f3c50917e110",
+    "RudinDiag.GreenDisc": "598e871ba7e0529573a1244b1531f17548ca11115d05ac5a6398fa8e27dada7e",
     "RudinDiag.GreenBidisc": "b8fd6ff33dd8d7a25d95c1704a0d93f1a2a3f8210d7e831242ce2ef89239abb3",
     "RudinDiag.Positivity": "eb9f3f89c92b31deca6b83a8035c216ce4593dc0e0ca476bc0c88193078f18be",
     "RudinDiag.Defect": "194b8ab9b2541d140eb57b0006ad7168dd12db2f6b3262a71d554895b43ddafb",
@@ -30,8 +31,8 @@
     "RudinDiag.MainResults": "9849c87030296949acd7797e18afc6c1261e3e157048e03b68c688dc89b0bf13"
   },
   "outputs": {
-    "standalone/RudinDiagSolution.lean": "2fbf513a15c02695b76f1c8a9c820201696cc148b17fdad479f2542837460f0c",
-    "standalone/RudinDiagChallenge.lean": "c55b4d832b9653af8bbba1472dbb373d35d463edf212b2cc538273b2f8ec5a37",
+    "standalone/RudinDiagSolution.lean": "1efd1c2b42cd9a0edb5179d68032c4217d14085df23afea610eeb380b1a821d1",
+    "standalone/RudinDiagChallenge.lean": "5415c033d8a646e653f49e4e03b0dc40ea503d5838b99e89f0ec5416b7fbcd48",
     "scripts/export/comparator.json": "2835caa42c97f35b657a380ea803341a62a161690299017543d040069625d1c1"
   }
 }

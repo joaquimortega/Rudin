@@ -174,10 +174,6 @@ section Directional
 
 variable {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
 
-/-- The first-order operator `u ↦ (Du(x) a + s Du(x) b) / 2`. -/
-def wop (a b : E) (s : ℂ) (u : E → ℂ) (x : E) : ℂ :=
-  (fderiv ℝ u x a + s * fderiv ℝ u x b) / 2
-
 end Directional
 
 /-! ## Two variables: partial Wirtinger derivatives -/
@@ -216,42 +212,7 @@ end Slices
 
 /-! ### The four partial operators as instances of `wop` -/
 
-/-- Labels for the four partial Wirtinger operators `∂₁, ∂̄₁, ∂₂, ∂̄₂`. -/
-inductive PW
-  | d1
-  | d1b
-  | d2
-  | d2b
-
 namespace PW
-
-/-- The operator with a given label. -/
-def op : PW → (ℂ × ℂ → ℂ) → ℂ × ℂ → ℂ
-  | d1 => RudinDiag.d₁
-  | d1b => RudinDiag.d₁b
-  | d2 => RudinDiag.d₂
-  | d2b => RudinDiag.d₂b
-
-/-- First direction. -/
-def a : PW → ℂ × ℂ
-  | d1 => (1, 0)
-  | d1b => (1, 0)
-  | d2 => (0, 1)
-  | d2b => (0, 1)
-
-/-- Second direction. -/
-def b : PW → ℂ × ℂ
-  | d1 => (I, 0)
-  | d1b => (I, 0)
-  | d2 => (0, I)
-  | d2b => (0, I)
-
-/-- The coefficient of the second direction. -/
-def s : PW → ℂ
-  | d1 => -I
-  | d1b => I
-  | d2 => -I
-  | d2b => I
 
 end PW
 
@@ -392,197 +353,7 @@ end -- noncomputable section
 
 end -- module section
 
-/-! ## Module `RudinDiag.WP2.LemmaG` (SHA-256 `37ac0c7ffadd76c6…`) -/
-
-section
-
-/-!
-# Green's second identity on centred discs (Lemma G)
-
-For `A, B` of class `C²` on a disc `|v| < ρ'` and `0 < ρ < ρ'`,
-`∫_{|v|<ρ} (A ΔB - B ΔA) = ρ ∫₀^{2π} (A ∂ᵣB - B ∂ᵣA)(ρ e^{iθ}) dθ`.
-
-The proof works in polar coordinates `(r, θ) ∈ (0, ρ) × (-π, π)`.  With `z = r e^{iθ}`,
-`e = e^{iθ}`, the integrand `r (A ΔB - B ΔA)(z)` is `∂ᵣ h + ∂_θ g` with
-`h = r (A DB(z) e - B DA(z) e)` and `g = A DB(z)(ie) - B DA(z)(ie)`, both of which are
-`C¹` up to `r = 0`.  The fundamental theorem of calculus in `r` (for `h`) and in `θ` (for `g`,
-using `2π`-periodicity) then gives the formula.
-
-Blueprint: `blueprint/modules/05-green-disc.md`, §2.
--/
-
-noncomputable section
-
-open MeasureTheory Complex Metric Set Filter Topology InnerProductSpace
-open scoped Laplacian Real
-
-namespace RudinDiag.WP2
-
-/-! ## Polar coordinates on a centred disc -/
-
-/-! ## Derivatives along rays and circles -/
-
-variable {F : ℂ → ℂ} {r θ : ℝ}
-
-/-! ## Regularity of `C²` functions on a disc -/
-
-/-! ## Lemma G -/
-
-/-- `DF(r e^{iθ})(e^{iθ})`. -/
-def dR (F : ℂ → ℂ) (r θ : ℝ) : ℂ := fderiv ℝ F (circleMap 0 r θ) (circleMap 0 1 θ)
-
-/-- `DF(r e^{iθ})(i e^{iθ})`. -/
-def dT (F : ℂ → ℂ) (r θ : ℝ) : ℂ := fderiv ℝ F (circleMap 0 r θ) (I * circleMap 0 1 θ)
-
-/-- `D²F(r e^{iθ})(e^{iθ}, e^{iθ})`. -/
-def dRR (F : ℂ → ℂ) (r θ : ℝ) : ℂ :=
-  fderiv ℝ (fderiv ℝ F) (circleMap 0 r θ) (circleMap 0 1 θ) (circleMap 0 1 θ)
-
-/-- `D²F(r e^{iθ})(i e^{iθ}, i e^{iθ})`. -/
-def dTT (F : ℂ → ℂ) (r θ : ℝ) : ℂ :=
-  fderiv ℝ (fderiv ℝ F) (circleMap 0 r θ) (I * circleMap 0 1 θ) (I * circleMap 0 1 θ)
-
-section continuity
-
-variable {ρ' : ℝ} (hF : ContDiffOn ℝ 2 F (ball 0 ρ'))
-include hF
-
-end continuity
-
-variable {A B : ℂ → ℂ}
-
-/-- The radial part `∂ᵣ h` of the polar integrand. -/
-def greenT1 (A B : ℂ → ℂ) (p : ℝ × ℝ) : ℂ :=
-  (A (circleMap 0 p.1 p.2) * dR B p.1 p.2 - B (circleMap 0 p.1 p.2) * dR A p.1 p.2) +
-    (p.1 : ℂ) * (A (circleMap 0 p.1 p.2) * dRR B p.1 p.2 - B (circleMap 0 p.1 p.2) * dRR A p.1 p.2)
-
-/-- The angular part `∂_θ g` of the polar integrand. -/
-def greenT2 (A B : ℂ → ℂ) (p : ℝ × ℝ) : ℂ :=
-  (p.1 : ℂ) * (A (circleMap 0 p.1 p.2) * dTT B p.1 p.2 - B (circleMap 0 p.1 p.2) * dTT A p.1 p.2) -
-    (A (circleMap 0 p.1 p.2) * dR B p.1 p.2 - B (circleMap 0 p.1 p.2) * dR A p.1 p.2)
-
-end RudinDiag.WP2
-
-end -- noncomputable section
-
-end -- module section
-
-/-! ## Module `RudinDiag.WP2.Mollifier` (SHA-256 `6b34c4f3e91dfb2d…`) -/
-
-section
-
-/-!
-# The approximate identity `2η / (|v - w|² + η)²`
-
-For `ψ` continuous on the closed unit disc and `|w| < 1`,
-`∫_𝔻 ψ(v) 2η/(|v-w|²+η)² dv → 2π ψ(w)` as `η = c⁻² → 0`.  This is Mathlib's peak-function
-noncomputable section
-
-open MeasureTheory Complex Metric Set Filter Topology
-open scoped Real
-
-namespace RudinDiag.WP2
-
-/-- The profile `φ₀(t) = π⁻¹ (1 + |t|²)⁻²`. -/
-def mollifierProfile (x : ℂ) : ℝ := π⁻¹ * ((1 + ‖x‖ ^ 2) ^ 2)⁻¹
-
-end RudinDiag.WP2
-
-end -- noncomputable section
-
-end -- module section
-
-/-! ## Module `RudinDiag.WP2.Kernels` (SHA-256 `cd245974b846907e…`) -/
-
-section
-
-/-!
-# Circle means of the Poisson kernel and of the Green function
-
-* `P(·,ζ) = Re((ζ+v)/(ζ-v))` is harmonic off `ζ`, so its circle means on `|v| = ρ < 1` are
-  `P(0,ζ) = 1` (mean-value property);
-* the Poisson formula with `f ≡ 1` gives `∫_𝕋 P(w,·) = 1`;
-* on `|v| = r`, `G(w,v) = log|v-w| - log|1-w̄v|` off the point `v = w`, so its circle mean is
-  `log max(r,|w|)` (Jensen-type formula and mean-value property);
-* `∫₀¹ 2r log max(r,a) dr = (a²-1)/2`.
-
-Blueprint: `blueprint/modules/05-green-disc.md`, §3 and §6.
--/
-
-noncomputable section
-
-open MeasureTheory Complex Metric Set Filter Topology InnerProductSpace
-open scoped ComplexConjugate Real
-
-namespace RudinDiag.WP2
-
-/-! ## The Poisson kernel -/
-
-/-! ## The Green function -/
-
-/-! ## A radial integral -/
-
-end RudinDiag.WP2
-
-end -- noncomputable section
-
-end -- module section
-
-/-! ## Module `RudinDiag.WP2.Radial` (SHA-256 `565e9d99c8ef06d0…`) -/
-
-section
-
-/-!
-# Radial derivatives and boundary estimates
-
-Explicit radial derivatives `∂ᵣ` on circles `|v| = ρ` of
-* `|v - b|²` (along any ray),
-* the Poisson kernel `P(·,ζ)`,
-* the mollified Green kernel `K_η(v) = ½ log(|v-w|²+η) - log|1-w̄v|`,
-
-together with the elementary estimates on `|v| = ρ < 1` used in the limits `ρ → 1⁻`
-(blueprint 05, (F2)) and `η → 0⁺` (blueprint 05, §3.3–3.4).
-
-Blueprint: `blueprint/modules/05-green-disc.md`.
--/
-
-noncomputable section
-
-open MeasureTheory Complex Metric Set Filter Topology InnerProductSpace
-open scoped ComplexConjugate Real
-
-namespace RudinDiag.WP2
-
-/-! ## Rays -/
-
-/-! ## The Poisson kernel on circles -/
-
-/-- The radial derivative of `P(·,ζ)`. -/
-def poissonRay (ζ : ℂ) (r θ : ℝ) : ℝ :=
-  (-(2 * r) * ‖circleMap 0 r θ - ζ‖ ^ 2 -
-      (1 - r ^ 2) * (2 * (r - (ζ * conj (circleMap 0 1 θ)).re))) /
-    (‖circleMap 0 r θ - ζ‖ ^ 2) ^ 2
-
-/-! ## The mollified Green kernel -/
-
-/-- The mollified Green kernel `K_η(v) = ½ log(|v-w|²+η) - log|1-w̄v|`. -/
-def molKernel (w : ℂ) (η : ℝ) (v : ℂ) : ℝ :=
-  2⁻¹ * Real.log (‖v - w‖ ^ 2 + η) - Real.log ‖1 - conj w * v‖
-
-/-- The radial derivative of `K_η` at `e^{iθ}`. -/
-def molRay (w : ℂ) (η θ : ℝ) : ℝ :=
-  (1 - (w * conj (circleMap 0 1 θ)).re) / (‖circleMap 0 1 θ - w‖ ^ 2 + η) -
-    (‖w‖ ^ 2 - (w * conj (circleMap 0 1 θ)).re) / ‖circleMap 0 1 θ - w‖ ^ 2
-
-/-! ### Bounds and limits for the mollified kernel -/
-
-end RudinDiag.WP2
-
-end -- noncomputable section
-
-end -- module section
-
-/-! ## Module `RudinDiag.GreenDisc` (SHA-256 `18ad81b468175e1a…`) -/
+/-! ## Module `RudinDiag.GreenDisc` (SHA-256 `598e871ba7e05295…`) -/
 
 section
 
@@ -628,9 +399,6 @@ end WP2
 
 namespace WP2
 
-/-- `N(x) = |x - c|²` as a complex polynomial in `x, x̄`. -/
-def normSqSub (c x : ℂ) : ℂ := (x - c) * conj (x - c)
-
 /-! ### `Δ (P^m)` -/
 
 /-! ### `Δ K_η` -/
@@ -651,6 +419,12 @@ theorem green_representation {φ : ℂ → ℂ} (hφ : ∃ R > 1, ContDiffOn ℝ
     φ w = ∫ ζ, (poisson w ζ : ℂ) * φ ζ ∂circleMeasure +
       (1 / 2 : ℂ) * ∫ v, (greenFn w v : ℂ) * Δ φ v ∂diskMeasure := by
   sorry
+
+namespace WP2
+
+/-! ### Interior terms of Green's identity for `P^m` and `|v-ζ|^{2m} φ` -/
+
+end WP2
 
 /-- **Lemma 2.1(b)** (local Douglas formula). -/
 theorem green_boundary {φ : ℂ → ℂ} (hφ : ∃ R > 1, ContDiffOn ℝ 2 φ (ball 0 R))
@@ -730,7 +504,22 @@ variable {u : ℂ × ℂ → ℂ} {R : ℝ}
 
 end WP3
 
-open WP3
+
+/-- **Lemma 1.2.** -/
+theorem green_bidisc {u : ℂ × ℂ → ℂ} (hu : ∃ R > 1, ContDiffOn ℝ 4 u (ball 0 R)) :
+    ∫ z, u z ∂torusMeasure₂ =
+      ∫ w, u (w, w) ∂diskMeasure -
+        2 * ∫ z, (greenFn z.1 z.2 : ℂ) * Qop (-1) 1 u z ∂(diskMeasure.prod diskMeasure) := by
+  sorry
+
+/-- **Lemma 3.4** (`k ≥ 3`). -/
+theorem green_bidisc_weighted {k : ℕ} (hk : 3 ≤ k) {u : ℂ × ℂ → ℂ}
+    (hu : ∃ R > 1, ContDiffOn ℝ 4 u (ball 0 R)) :
+    ∫ ζ, ∫ w, u (w, ζ) ∂weightedDiskMeasure (k - 1) ∂circleMeasure =
+      ∫ w, u (w, w) ∂weightedDiskMeasure k -
+        (2 / ((k : ℂ) - 1) ^ 2) * ∫ z₁, ∫ z₂, (greenFn z₁ z₂ : ℂ) *
+          Qop (-1) (weightConst k) u (z₁, z₂) ∂diskMeasure ∂weightedDiskMeasure k := by
+  sorry
 
 end RudinDiag
 
@@ -780,10 +569,6 @@ def coeffC (q ε x : ℝ) : ℝ :=
   q * (q - 1) * (x + ε) ^ (q - 4) * (q * (q - 1) * x ^ 2 + 4 * (q - 1) * ε * x + 2 * ε ^ 2)
 
 /-! ### Real calculus for the coefficients -/
-
-/-- The derivative of `B_ε`. -/
-private def coeffB'_Positivity (q ε x : ℝ) : ℝ :=
-  q * (q - 1) * ((q - 3) * (x + ε) ^ (q - 4) * (q * x + 2 * ε) + (x + ε) ^ (q - 3) * q)
 
 /-- The regularized power `u_ε = (|f|² + ε)^q`, as a complex-valued function. -/
 def regPow (q ε : ℝ) (f : ℂ × ℂ → ℂ) (z : ℂ × ℂ) : ℂ :=
@@ -868,9 +653,6 @@ namespace WP3
 
 /-! ## The regularization parameter `ε_n = 1/(n+1)` -/
 
-/-- The sequence `ε_n = 1/(n+1)`, which tends to `0⁺`. -/
-def epsSeq (n : ℕ) : ℝ := 1 / ((n : ℝ) + 1)
-
 /-! ## Dominated convergence and conversion to `lintegral` -/
 
 section Generic
@@ -887,7 +669,6 @@ variable {g : ℂ × ℂ → ℂ} {R : ℝ}
 
 end WP3
 
-open WP3
 
 end RudinDiag
 
@@ -977,10 +758,10 @@ replaced by a minimum-modulus argument (`not_isolated_zero`).
 
 ## Proof outline (analytic form)
 
-* `g = f + q (z₁ - z₂) ∂₁f` satisfies `f ∂₂g + (q-1) g ∂₂f = q h_q f` (`slice_identity_Rigidity`);
+* `g = f + q (z₁ - z₂) ∂₁f` satisfies `f ∂₂g + (q-1) g ∂₂f = q h_q f` (`slice_identity`);
 * Lemma 2.4 on the slices `f(z₁, ·)`, `g(z₁, ·)` and `g(z₁, z₁) = f(z₁, z₁)` give
-  `f(z₁, z₂) = 0 → f(z₁, z₁) = 0` (`diag_fst_of_zero_Rigidity`), and by the swap symmetry
-  `f(z₁, z₂) = 0 → f(z₂, z₂) = 0` (`diag_snd_of_zero_Rigidity`);
+  `f(z₁, z₂) = 0 → f(z₁, z₁) = 0` (`diag_fst_of_zero`), and by the swap symmetry
+  `f(z₁, z₂) = 0 → f(z₂, z₂) = 0` (`diag_snd_of_zero`);
 * if `Df ≢ 0`, its zeros are isolated, so every zero of `f` would be isolated.
 
 Blueprint: `blueprint/modules/07-rigidity.md`.
@@ -997,10 +778,6 @@ namespace RudinDiag
 /-! ### No isolated zeros in two variables -/
 
 /-! ### Lemma 2.5, analytic form -/
-
-/-- The auxiliary function `g = f + q (z₁ - z₂) ∂₁f` of Lemma 2.5. -/
-private def gAux_Rigidity (q : ℝ) (f : ℂ × ℂ → ℂ) (x : ℂ × ℂ) : ℂ :=
-  f x + q * (x.1 - x.2) * d₁ f x
 
 /-! ### Lemma 2.5 as stated in the paper -/
 
@@ -1102,65 +879,7 @@ def completeHom {d : ℕ} (n : ℕ) (z : Fin d → ℂ) : ℂ :=
 
 /-! ### Analyticity in `d` variables -/
 
-/-- The multilinear monomial `(v₁,…,vₙ) ↦ ∏ₗ (vₗ)_{s(l)}`. -/
-private def monomialML_DividedDifference {d n : ℕ} (s : Fin n → Fin d) :
-    ContinuousMultilinearMap ℂ (fun _ : Fin n => Fin d → ℂ) ℂ :=
-  (ContinuousMultilinearMap.mkPiAlgebra ℂ (Fin n) ℂ).compContinuousLinearMap
-    fun l => ContinuousLinearMap.proj (s l)
-
-/-- A multilinear map `H_n` on `(ℂ^d)^n` with `H_n(z,…,z) = h_n(z)` and `‖H_n‖ ≤ binom(n+d-1,n)`. -/
-private def completeHomML_DividedDifference (d n : ℕ) : ContinuousMultilinearMap ℂ (fun _ : Fin n => Fin d → ℂ) ℂ :=
-  ∑ α ∈ (Finset.Nat.antidiagonalTuple d n).attach,
-    monomialML_DividedDifference (Classical.choose (exists_tuple_of_mem_antidiagonalTuple_DividedDifference α.2))
-
-/-- The power series of `a[·]` at `0`: `Pₙ = a_{n+d-1} Hₙ`. -/
-private def divDiffSeries_DividedDifference (d : ℕ) (a : ℂ → ℂ) : FormalMultilinearSeries ℂ (Fin d → ℂ) ℂ :=
-  fun n => (iteratedDeriv (n + d - 1) a 0 / ((n + d - 1)! : ℂ)) • completeHomML_DividedDifference d n
-
 end RudinDiag
-
-end -- noncomputable section
-
-end -- module section
-
-/-! ## Module `RudinDiag.WP6.Coefficients` (SHA-256 `f940f0f6d03db453…`) -/
-
-section
-
-/-!
-# Coefficient tools for the case `p = 2`
-
-Helpers for `RudinDiag.RudinPolydisc` that only use Mathlib:
-* uniqueness of the coefficients of a one-variable power series;
-* the expansion `q(ζ,…,ζ) = ∑_{|α| = n} c_α ζ^α` of the diagonal of a multilinear map;
-* homogeneity of `h_n`;
-* the variance identity `∑ |c_α - b|² = ∑ |c_α|² - |∑ c_α|²/N`, `b = (∑ c_α)/N`, which is the
-  Cauchy–Schwarz step of Theorem 3.1 together with its equality case.
-
-All declarations live in the namespace `RudinDiag.WP6`, so that they cannot clash with
-declarations of the modules that import `RudinDiag.RudinPolydisc`.
-
-Blueprint: `blueprint/modules/09-rudin-p2.md`.
--/
-
-noncomputable section
-
-open Complex Set Filter Topology Metric
-open scoped BigOperators Nat NNReal ENNReal
-
-namespace RudinDiag.WP6
-
-/-! ### One-variable power series -/
-
-/-! ### Monomial expansion -/
-
-/-- The counting function `α(i)_j = #{l | i l = j}` of `i : Fin n → Fin d`. -/
-def countTuple {d n : ℕ} (i : Fin n → Fin d) : Fin d → ℕ :=
-  fun j => (Finset.univ.filter fun l => i l = j).card
-
-/-! ### The variance identity -/
-
-end RudinDiag.WP6
 
 end -- noncomputable section
 
@@ -1199,7 +918,6 @@ open scoped ENNReal NNReal Real ComplexConjugate Nat
 
 namespace RudinDiag
 
-open RudinDiag.WP6
 
 /-! ### Orthogonality and Parseval on the circle -/
 
@@ -1324,10 +1042,6 @@ theorem diag_bergman_le_hardy {p : ℝ} (hp : 2 ≤ p) {f : ℂ × ℂ → ℂ}
 
 /-! ### Extremals: the defect tends to zero -/
 
-/-- The integrand of the defect term of `defect_lower_bound`. -/
-private def defectIntegrand_MainBidisc (p : ℝ) (g : ℂ × ℂ → ℂ) (z : ℂ × ℂ) : ℝ≥0∞ :=
-  ENNReal.ofReal (2 * (p / 2) ^ 2 * (-greenFn z.1 z.2) * defectDensity (p / 2) g z)
-
 /-! ### Extremals: `h_q f ≡ 0` -/
 
 /-! ### Theorem 1.1: extremals -/
@@ -1354,111 +1068,6 @@ theorem exists_log_divDiff₂ {a : ℂ → ℂ} (ha : AnalyticOnNhd ℂ a unitDi
   sorry
 
 end RudinDiag
-
-end -- noncomputable section
-
-end -- module section
-
-/-! ## Module `RudinDiag.WP8.Slices` (SHA-256 `af66c2ce0130c2cc…`) -/
-
-section
-
-/-!
-# Helpers for Theorem 3.2: inserting two coordinates
-
-For `x = (x₁, x₂) ∈ ℂ²` and `ξ ∈ ℂⁿ` we write `ins x ξ = (x₁, x₂, ξ) ∈ ℂ^{n+2}`.  This file
-collects the elementary facts about this map used in the proof of Theorem 3.2:
-norms, scalar multiplication, analyticity of compositions, and the splitting of a product
-measure `μ^{n+2} = (μ × μ) × μⁿ` along `ins`.  It also contains two general measurability
-helpers (a measurable extension of a function continuous on an open set, and a.e.
-measurability of such a function for a measure concentrated on the open set).
-
-All declarations are in the namespace `RudinDiag.WP8` (work package 8, Theorem 3.2).
--/
-
-noncomputable section
-
-open MeasureTheory Set Filter Topology Metric
-open scoped ENNReal
-
-namespace RudinDiag.WP8
-
-/-! ## Norms of `Fin.cons` -/
-
-/-! ## The insertion map -/
-
-/-- `ins x ξ = (x₁, x₂, ξ₁, …, ξₙ)`. -/
-def ins {n : ℕ} (x : ℂ × ℂ) (ξ : Fin n → ℂ) : Fin (n + 2) → ℂ :=
-  Fin.cons x.1 (Fin.cons x.2 ξ)
-
-variable {n : ℕ}
-
-/-- The linear part `x ↦ ins x 0` of `x ↦ ins x ξ`. -/
-def insL (n : ℕ) : ℂ × ℂ →L[ℂ] (Fin (n + 2) → ℂ) :=
-  ContinuousLinearMap.pi (Fin.cons (ContinuousLinearMap.fst ℂ ℂ ℂ)
-    (Fin.cons (ContinuousLinearMap.snd ℂ ℂ ℂ) 0))
-
-/-! ## Analyticity -/
-
-section Analytic
-
-variable {E : Type*} [NormedAddCommGroup E] [NormedSpace ℂ E]
-
-end Analytic
-
-/-! ## Splitting product measures along `ins` -/
-
-/-- The measurable equivalence `(ξ, x) ↦ ins x ξ`. -/
-def insEquiv (n : ℕ) : (Fin n → ℂ) × (ℂ × ℂ) ≃ᵐ (Fin (n + 2) → ℂ) :=
-  (((MeasurableEquiv.prodComm.trans MeasurableEquiv.prodAssoc).trans
-    (MeasurableEquiv.prodCongr (MeasurableEquiv.refl ℂ)
-      (MeasurableEquiv.piFinSuccAbove (fun _ => ℂ) 0).symm)).trans
-    (MeasurableEquiv.piFinSuccAbove (fun _ => ℂ) 0).symm)
-
-/-! ## Measurability helpers -/
-
-section Measurability
-
-variable {X Y : Type*} [TopologicalSpace X] [MeasurableSpace X] [OpensMeasurableSpace X]
-  [TopologicalSpace Y] [MeasurableSpace Y] [BorelSpace Y]
-
-end Measurability
-
-end RudinDiag.WP8
-
-end -- noncomputable section
-
-end -- module section
-
-/-! ## Module `RudinDiag.WP8.Box` (SHA-256 `d49eae90b347f196…`) -/
-
-section
-
-/-!
-# Helpers for Theorem 3.2: the compact `K` of Step B
-
-Step B of the equality case works on `K = D̄(1/4, 1/8) × D̄(-1/4, 1/8)`.  On `K` both
-coordinates have modulus at most `3/8`, `|z₁ - z₂| ≥ 1/4`, the Green function satisfies
-`-G(z₁, z₂) ≥ log(10/9) > 0`, and the Poisson kernel is bounded by `3`.  The open box
-`U = D(1/4, 1/8) × D(-1/4, 1/8) ⊆ K` is a nonempty open subset of the bidisc.
-
-All declarations are in the namespace `RudinDiag.WP8` (work package 8, Theorem 3.2).
--/
-
-noncomputable section
-
-open MeasureTheory Set Filter Topology Metric
-open scoped ComplexConjugate
-
-namespace RudinDiag.WP8
-
-/-- The compact `K = D̄(1/4, 1/8) × D̄(-1/4, 1/8)`. -/
-def boxK : Set (ℂ × ℂ) := closedBall (1 / 4 : ℂ) (1 / 8) ×ˢ closedBall (-1 / 4 : ℂ) (1 / 8)
-
-/-- The open box `U = D(1/4, 1/8) × D(-1/4, 1/8) ⊆ K`. -/
-def boxU : Set (ℂ × ℂ) := ball (1 / 4 : ℂ) (1 / 8) ×ˢ ball (-1 / 4 : ℂ) (1 / 8)
-
-end RudinDiag.WP8
 
 end -- noncomputable section
 
@@ -1523,38 +1132,7 @@ def hPair (q : ℝ) {n : ℕ} (f : (Fin (n + 2) → ℂ) → ℂ) (z : Fin (n + 
 
 /-! ## Step A: the first restriction step has vanishing defect -/
 
-/-- The dilated slice `G_{r,ξ}(x) = f(r • (x, ξ))`. -/
-def WP8.dilSlice {n : ℕ} (f : (Fin (n + 2) → ℂ) → ℂ) (r : ℝ) (ξ : Fin n → ℂ) (x : ℂ × ℂ) : ℂ :=
-  f (r • WP8.ins x ξ)
-
-/-- The integrated defect `ε(r)` of the first restriction step. -/
-def WP8.defectInt (n : ℕ) (p : ℝ) (f : (Fin (n + 2) → ℂ) → ℂ) (r : ℝ) : ℝ≥0∞ :=
-  ∫⁻ ξ, ∫⁻ z, ENNReal.ofReal (2 * (p / 2) ^ 2 * (-greenFn z.1 z.2) *
-    defectDensity (p / 2) (WP8.dilSlice f r ξ) z) ∂(diskMeasure.prod diskMeasure) ∂torusMeasure n
-
 /-! ## Step B: from the vanishing defect to `h ≡ 0` -/
-
-/-- The holomorphic function `H = h f^N`, `N = ⌊p - 2⌋`, of Step B. -/
-def WP8.hPow {n : ℕ} (p : ℝ) (f : (Fin (n + 2) → ℂ) → ℂ) (y : Fin (n + 2) → ℂ) : ℂ :=
-  hPair (p / 2) f y * f y ^ ⌊p - 2⌋₊
-
-/-- The measure `m_n ⊗ (μ ⊗ μ)|_K` of Step B. -/
-def WP8.measNu (n : ℕ) : Measure ((Fin n → ℂ) × (ℂ × ℂ)) :=
-  (torusMeasure n).prod ((diskMeasure.prod diskMeasure).restrict WP8.boxK)
-
-/-- The first Cauchy–Schwarz factor `|h| |f|^{q-2} 1_{f ≠ 0}` at `y = r • (z, ξ)` (measurable
-version, through the extensions by zero). -/
-def WP8.aFun {n : ℕ} (p : ℝ) (f : (Fin (n + 2) → ℂ) → ℂ) (r : ℝ)
-    (x : (Fin n → ℂ) × (ℂ × ℂ)) : ℝ≥0∞ :=
-  ENNReal.ofReal (if (polydisc (n + 2)).indicator f (WP8.ins (r • x.2) (r • x.1)) = 0 then 0
-    else ‖(polydisc (n + 2)).indicator (hPair (p / 2) f) (WP8.ins (r • x.2) (r • x.1))‖ *
-      ‖(polydisc (n + 2)).indicator f (WP8.ins (r • x.2) (r • x.1))‖ ^ (p / 2 - 2))
-
-/-- The second Cauchy–Schwarz factor `|f|^{s/2}`, `s = 2N - p + 4`. -/
-def WP8.bFun {n : ℕ} (p : ℝ) (f : (Fin (n + 2) → ℂ) → ℂ) (r : ℝ)
-    (x : (Fin n → ℂ) × (ℂ × ℂ)) : ℝ≥0∞ :=
-  ‖(polydisc (n + 2)).indicator f (WP8.ins (r • x.2) (r • x.1))‖ₑ ^
-    ((2 * (⌊p - 2⌋₊ : ℝ) - p + 4) / 2)
 
 /-! ## Steps C–D: permutations, rigidity in slices and propagation of zeros -/
 
@@ -1603,10 +1181,6 @@ open scoped ENNReal
 namespace RudinDiag
 
 /-! ### The homogeneous polynomial attached to `P` and `ζ` -/
-
-/-- `f(z₁,z₂) = ∑_{k ≤ n} c_k ζ^k z₁^k z₂^{n-k}`, homogeneous of degree `n`. -/
-private def nikHom_Nikolskii (P : Polynomial ℂ) (n : ℕ) (ζ : ℂ) (z : ℂ × ℂ) : ℂ :=
-  ∑ k ∈ Finset.range (n + 1), P.coeff k * ζ ^ k * z.1 ^ k * z.2 ^ (n - k)
 
 /-- **Corollary 4.1.** -/
 theorem nikolskii {p : ℝ} (hp : 2 < p) {n : ℕ} {P : Polynomial ℂ} (hP : P.natDegree ≤ n)

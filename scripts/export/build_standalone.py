@@ -76,6 +76,24 @@ THEOREMS = [
 ]
 PERMITTED_AXIOMS = ["propext", "Quot.sound", "Classical.choice"]
 
+# The challenge file keeps exactly the definitions of the reviewed scaffold (the commit that
+# fixed all statements); helper definitions added during the implementation are not needed by
+# the statements.
+SCAFFOLD_REV = "83c8610"
+
+
+def scaffold_definitions() -> set[str]:
+    import subprocess
+    files = subprocess.run(["git", "ls-tree", "-r", "--name-only", SCAFFOLD_REV, "RudinDiag"],
+                           cwd=PROJECT, capture_output=True, text=True, check=True).stdout.split()
+    names = set()
+    for f in files:
+        txt = subprocess.run(["git", "show", f"{SCAFFOLD_REV}:{f}"], cwd=PROJECT,
+                             capture_output=True, text=True, check=True).stdout
+        names |= set(re.findall(r"^(?:noncomputable\s+)?(?:def|abbrev|structure)\s+([^\s:({\[]+)",
+                                txt, re.M))
+    return names
+
 DECL_START = re.compile(
     r"^(?:@\[[^\]]*\]\s*)*(?:(?:private|protected|noncomputable|public)\s+)*"
     r"(theorem|lemma|def|abbrev|instance|structure|class|inductive|irreducible_def|opaque)\b"
@@ -129,16 +147,19 @@ def blocks(body: str) -> list[tuple[str, str | None, str]]:
 
     chunks: list[list[str]] = []
     cur: list[str] = []
+    depth = 0  # nesting depth of block comments at the start of the line
     for line in body.splitlines(keepends=True):
-        is_decl = bool(DECL_START.match(line))
-        boundary = (is_decl or DOC_START.match(line) or line.startswith("@[")
-                    or line.startswith(HEADER_KEYWORDS) or line.startswith("/-!"))
+        is_decl = depth == 0 and bool(DECL_START.match(line))
+        boundary = depth == 0 and bool(
+            is_decl or DOC_START.match(line) or line.startswith("@[")
+            or line.startswith(HEADER_KEYWORDS) or line.startswith("/-!"))
         joins = cur and is_prefix_only(cur) and (is_decl or line.startswith("@["))
         if boundary and not joins:
             if cur:
                 chunks.append(cur)
             cur = []
         cur.append(line)
+        depth += line.count("/-") - line.count("-/")
     if cur:
         chunks.append(cur)
     out = []
@@ -170,15 +191,45 @@ def statement_head(text: str) -> str:
     raise ValueError("no proof found in declaration:\n" + text[:200])
 
 
-def challenge_text(body: str, namespace: str, selected: set[str]) -> str:
+SCAFFOLD_DEFS: set[str] = set()
+
+
+def challenge_text(body: str, selected: set[str]) -> str:
     out = []
+    stack: list[tuple[str, str]] = []  # ("ns", name) or ("sec", name)
+
+    def current_ns() -> str:
+        return ".".join(n for k, n in stack if k == "ns")
+
     for kind, name, text in blocks(body):
-        full = f"{namespace}.{name}" if name and namespace else name
+        full = f"{current_ns()}.{name}" if name and current_ns() else name
         if kind in ("def", "abbrev", "structure", "class", "inductive", "irreducible_def", "opaque"):
-            out.append(text)
+            if name in SCAFFOLD_DEFS:
+                out.append(text)
         elif kind in ("theorem", "lemma") and full in selected:
             out.append(statement_head(text) + " := by\n  sorry\n\n")
         elif kind == "other":
+            # track namespaces and sections (commands at column 0, outside comments)
+            depth = 0
+            for line in text.splitlines():
+                if depth == 0:
+                    m = re.match(r"^namespace (\S+)", line)
+                    if m:
+                        stack.extend(("ns", part) for part in m.group(1).split("."))
+                    elif re.match(r"^(noncomputable )?section\b", line):
+                        stack.append(("sec", line.split()[-1] if len(line.split()) > 1 else ""))
+                    elif re.match(r"^end\b", line):
+                        target = line.split()[1] if len(line.split()) > 1 else ""
+                        if stack and stack[-1][0] == "ns" and target:
+                            for _ in target.split("."):
+                                if stack and stack[-1][0] == "ns":
+                                    stack.pop()
+                        elif stack:
+                            stack.pop()
+                depth += line.count("/-") - line.count("-/")
+            # drop `open` of work-package helper namespaces, absent from the challenge
+            text = "".join(l for l in text.splitlines(keepends=True)
+                           if not (l.startswith("open") and re.search(r"\bWP\d", l)))
             out.append(text)
     return "".join(out)
 
@@ -189,20 +240,47 @@ PRIVATE_DECL = re.compile(
 NAME_CHAR = r"[\w'₀-₉ᵢ-ᵪ!?]"
 
 
+DECL_NAME = re.compile(
+    r"^(?:@\[[^\]]*\]\s*)*(?:(?:private|protected|noncomputable|public)\s+)*"
+    r"(?:theorem|lemma|def|abbrev|instance|structure)\s+([^\s:({\[]+)", re.M)
+COLLIDING: set[str] = set()
+
+
+def colliding_privates(ordered) -> set[str]:
+    """Private names that would clash once all modules share one file: names declared privately
+    in some module and declared (privately or publicly) in another module too."""
+    owners: dict[str, set[str]] = {}
+    privates: set[str] = set()
+    for module, text in ordered:
+        for name in DECL_NAME.findall(text):
+            owners.setdefault(name.split(".")[-1], set()).add(module)
+        privates |= set(PRIVATE_DECL.findall(text))
+    return {n for n in privates if "." not in n and len(owners.get(n, ())) > 1}
+
+
 def rename_privates(body: str, tag: str) -> str:
-    """Give the private declarations of one module module-unique names.
+    """Rename the colliding private declarations of one module (short module-specific suffix).
 
     Private names are module-local in separate `.olean` files but would collide once all
     modules share one file.  Only undotted names are renamed (every occurrence that is not
     part of a longer identifier and not preceded by `.` other than `RudinDiag.`).
     """
-    for name in sorted(set(PRIVATE_DECL.findall(body)), key=len, reverse=True):
-        if "." in name:
-            continue
+    for name in sorted(set(PRIVATE_DECL.findall(body)) & COLLIDING, key=len, reverse=True):
         new = f"{name}_{tag}"
         pattern = rf"(?<!{NAME_CHAR})(?<![.])(RudinDiag\.)?{re.escape(name)}(?!{NAME_CHAR})"
         body = re.sub(pattern, lambda m: (m.group(1) or "") + new, body)
-    return body
+    # renaming can push a line over the 100-character limit: wrap such lines at a space
+    lines = []
+    for line in body.splitlines(keepends=True):
+        while len(line.rstrip("\n")) > 100 and f"_{tag}" in line:
+            cut = line.rstrip("\n")[:100].rfind(" ")
+            indent = len(line) - len(line.lstrip(" "))
+            if cut <= indent:
+                break
+            lines.append(line[:cut] + "\n")
+            line = " " * (indent + 4) + line[cut + 1:]
+        lines.append(line)
+    return "".join(lines)
 
 
 def namespace_of(body: str) -> str:
@@ -217,10 +295,12 @@ def assemble(ordered, external, challenge: bool) -> str:
              "Generated by `scripts/export/build_standalone.py` from the modular development\n"
              "(`RudinDiag/*.lean`); do not edit by hand.  Only Mathlib is imported.\n-/\n"]
     selected = set(THEOREMS)
-    for module, text in ordered:
-        body = rename_privates(strip_header(text), module.split(".")[-1])
+    for index, (module, text) in enumerate(ordered):
+        if challenge and ".WP" in module:
+            continue  # helper modules contain no statement-level definitions
+        body = rename_privates(strip_header(text), f"m{index}")
         if challenge:
-            body = challenge_text(body, namespace_of(body), selected)
+            body = challenge_text(body, selected)
         digest = hashlib.sha256(text.encode()).hexdigest()
         closes = len(re.findall(r"^noncomputable section\s*$", body, re.M))
         parts.append(f"\n/-! ## Module `{module}` (SHA-256 `{digest[:16]}…`) -/\n\nsection\n\n{body}"
@@ -232,7 +312,10 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--check", action="store_true", help="fail if the outputs are stale")
     args = ap.parse_args()
+    global SCAFFOLD_DEFS
+    SCAFFOLD_DEFS = scaffold_definitions()
     ordered, external = closure(ROOT)
+    COLLIDING.update(colliding_privates(ordered))
     outputs = {
         PROJECT / "standalone/RudinDiagSolution.lean": assemble(ordered, external, False),
         PROJECT / "standalone/RudinDiagChallenge.lean": assemble(ordered, external, True),

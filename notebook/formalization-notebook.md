@@ -545,3 +545,32 @@ the $H^2$ norm is computed by averaging over the diagonal rotations together wit
 In the formal proof, the diagonal case of $a[z_1,z_2]=(a(z_1)-a(z_2))/(z_1-z_2)$ is the case $d=2$ of $a[w,\dots,w]=a^{(d-1)}(w)/(d-1)!$. That
 identity is the Taylor series of $a^{(d-1)}$ compared termwise with $h_n(w,\dots,w)=\binom{n+d-1}nw^n$.
 
+### N77. Lemma 2.1(b) with an explicit boundary identity and rate — Simplification (WP2; refines N5)
+On $|v|=\rho<1$, with $e=e^{i\theta}$, $V=|v-\zeta|^2\varphi$ and $t=\Re((v-\zeta)\bar e)$:
+$$P\partial_rV-V\partial_rP=2\rho\varphi+P(\cdot,\zeta)\,(4t\varphi+|v-\zeta|^2\partial_r\varphi).$$
+This follows from $\partial_rP=-(2/|v-\zeta|^2)(\rho+Pt)$ and $P|v-\zeta|^2=1-\rho^2$. Since $|t|\le|v-\zeta|$, AM–GM gives
+$\big|\rho\int(P\partial_rV-V\partial_rP)\,d\theta-2\rho^2\int\varphi(\rho e^{i\theta})\,d\theta\big|\le2\pi(4\|\varphi\|_\infty+2\|\nabla\varphi\|_\infty)\sqrt{1-\rho^2}$.
+So Green's identity on smooth centred discs proves 2.1(b) with an explicit rate, avoiding the non-smooth domain
+$\{|w-\zeta|>\varepsilon\}$ and the "standard estimates" of l. 128.
+
+### N78. Lemma 3.3: the boundary terms vanish at rate $(1-\rho^2)^{k-2}$ — Clarification (WP2)
+For $k\ge3$ the boundary integrand on $|v|=\rho$ is bounded by $(10(k-1)\|\varphi\|_\infty+\|\nabla\varphi\|_\infty)(1-\rho^2)^{k-2}$, uniformly in $\theta$.
+
+### N79. The "direct computation" of Lemma 3.3, for every exponent — Confirmation (WP2)
+$\Delta(P^m)=4m(m-1)P^{m-2}/|v-\zeta|^4$ for every $m\ge1$. For $m=1$ this is harmonicity of $P$. Hence
+$|v-\zeta|^{2m}\Delta(P^m)=4m(m-1)(1-|v|^2)^{m-2}=4m\,w_m(v)$, where $w_m$ is the density of $\mu_m$. This is machine-checked.
+
+### N80. $\int G\,d\mu$ without Lemma 2.1(a) — Simplification (WP2)
+The circle means are $⨍_{|v|=r}G(w,v)=\log\max(r,|w|)$ for $0<r\le1$ (Jensen-type formula, in Mathlib). Polar coordinates then give
+$\int_{\mathbb D}G(w,\cdot)\,d\mu=2\int_0^1r\log\max(r,|w|)\,dr=(|w|^2-1)/2$. The same computation gives $G(w,\cdot)\in L^1(\mu)$ and, by Tonelli,
+$G\in L^1(\mu\otimes\mu)$.
+
+### N81. Mollified Green kernel for Lemma 2.1(a) — Clarification (WP2; refines N6)
+Let $K_\eta=\frac12\log(|v-w|^2+\eta)-\log|1-\bar wv|$. Then $\Delta K_\eta=2\eta/(|v-w|^2+\eta)^2$ exactly, and $G(w,\cdot)\le K_\eta\le\frac12\log5-\log(1-|w|)$
+on $\mathbb D$. The radial derivative on $\mathbb T$ converges uniformly to $P(w,\cdot)$. So the classical representation formula is
+a short limit argument from Green's second identity on the unit disc.
+
+### N82. Regularity actually used in Lemmas 2.1 and 3.3 — Clarification (WP2)
+The hypothesis "$C^2$ near $\overline{\mathbb D}$" enters only through two facts: $\varphi$ and $D\varphi$ are bounded on $\overline{\mathbb D}$, and
+$\partial\varphi$, $\bar\partial\varphi$, $\partial\bar\partial\varphi$ are continuous there.
+

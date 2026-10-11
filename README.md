@@ -1,25 +1,78 @@
-# RudinDiag — a Lean formalization of Rudin's diagonal restriction contractivity
+# RudinDiag: contractivity of Rudin's diagonal restriction operator, formalized in Lean
 
-Lean 4 / Mathlib formalization of
+A Lean 4 / Mathlib formalization of
 
 > O. F. Brevig, J. Gómez-Serrano, J. Ortega-Cerdà, K. Seip,
 > *Contractivity of Rudin's diagonal restriction operator for `H^p` of the polydisc*
-> (source: [`paper/rudinfinal.tex`](paper/rudinfinal.tex)).
+> (source: [`paper/rudinfinal.tex`](paper/rudinfinal.tex), SHA-256 `0c1139e0…5f4`).
+
+**Status: complete.** Every numbered result of the paper is formalized and proved, with no
+`sorry`. This covers Theorems 1.1, 2.2, 3.1 and 3.2, Lemmas 1.2, 2.1, 2.3, 2.4, 2.5, 3.3, 3.4
+and 3.5, Corollaries 4.1, 4.2 (lower bound) and 4.3, and the final remark of §4. Every
+declaration depends only on `propext`, `Classical.choice` and `Quot.sound`
+([`reviews/axioms.txt`](reviews/axioms.txt)). The build passes with `warningAsError` and Mathlib's
+standard linter set. Official [Comparator](https://github.com/leanprover/comparator) accepts the
+self-contained solution file against the statement file
+([`standalone/`](standalone/README.md)).
 
 * Toolchain: Lean `v4.33.0`, Mathlib tag `v4.33.0` (`db584cd6`).
-* Blueprint (module-by-module proofs, dependencies and Lean statements):
-  [`blueprint/README.md`](blueprint/README.md).
-* Notebook of corrections, clarifications and simplifications found while formalizing:
-  [`notebook/formalization-notebook.md`](notebook/formalization-notebook.md).
-* Independent reviews: [`reviews/`](reviews/).
+* Size: 29 Lean files, about 12,300 lines, 674 public and 184 private theorems.
 
-## Build
+## Where to look
+
+| What | Where |
+| --- | --- |
+| Definitions and main statements in one Mathlib-only file (for auditing) | [`standalone/RudinDiagChallenge.lean`](standalone/RudinDiagChallenge.lean) |
+| The whole development in one Mathlib-only file | [`standalone/RudinDiagSolution.lean`](standalone/RudinDiagSolution.lean) |
+| Comparator configuration and transcript | [`scripts/export/comparator.json`](scripts/export/comparator.json), [`standalone/comparator.log`](standalone/comparator.log) |
+| Index of the paper's results, with Lean names | [`RudinDiag/MainResults.lean`](RudinDiag/MainResults.lean), [`blueprint/README.md`](blueprint/README.md) |
+| Blueprint: 13 module notes with detailed proofs, dependencies and the exact Lean source | [`blueprint/`](blueprint/README.md) |
+| Notebook of mistakes, gaps, clarifications and simplifications found in the source | [`notebook/formalization-notebook.md`](notebook/formalization-notebook.md) |
+| Independent reviews (blueprint) and implementation reports (one per work package) | [`reviews/`](reviews/README.md) |
+| Formalization metadata (techniques, fidelity, alignment) | [`formalization.yaml`](formalization.yaml) |
+
+## Formalization conventions
+
+* Two complex variables are `ℂ × ℂ`, `d` variables are `Fin d → ℂ` (sup norm), so `ball 0 1` is the
+  open polydisc.
+* `H^p` and `A^p_d` norms enter through their `p`-th powers in `ℝ≥0∞`:
+  * `hardyNormPow₂ p f = sup_{0<r<1} ∫_{𝕋²} |f(rz)|^p dm₂`;
+  * `bergmanNormPow k p g = ∫_𝔻 |g|^p dμ_k`.
+
+  Inequalities therefore hold for every holomorphic `f`. Equality statements carry the paper's
+  finiteness hypothesis.
+* "`f = (a[z])^{2/p}`" is formalized as: there is a holomorphic `ℓ` with `exp ℓ = a[z]` and
+  `f = exp((2/p)ℓ)`.
+* The inequalities are proved for `2 ≤ p`, which includes Rudin's case `p = 2`. Lemmas 2.3/3.5
+  are proved for arbitrary complex constants `c₁, c₂`.
+
+## Main deviations from the paper
+
+All are documented in the notebook and in `formalization.yaml`.
+
+* **Corollary 4.3.** It is formalized in Hardy-norm form for every holomorphic `a`. The paper's
+  boundary-integral form is formalized only for `a` holomorphic near the closed disc, because the
+  general case needs the boundary-value theory of `H^p(𝔻²)`.
+* **Corollary 4.2.** Only the lower bound is formalized. The upper bound is quoted from the
+  literature in the paper.
+* **Several proofs follow different routes from the paper** (blueprint and notebook):
+  * Green's formulas use exhaustion by centred discs and a mollified kernel, instead of excision.
+  * Lemma 2.4 is proved by orders of vanishing.
+  * Branches of `f^{p/2}` are avoided through the holomorphic function `h_q`.
+  * The equality case of Theorem 3.2 uses an interior argument instead of boundary values.
+  * Theorem 3.1 is proved by rotation averaging and one-variable Parseval.
+
+## Build and verify
 
 ```sh
-lake exe cache get   # Mathlib build cache
-lake build
+lake exe cache get                     # Mathlib build cache
+lake build                             # warningAsError, Mathlib standard linters
+lake env lean scripts/AxiomAudit.lean  # every RudinDiag declaration: only the 3 standard axioms
+python3 scripts/sync_blueprint.py --check
+python3 scripts/export/build_standalone.py --check
+bash scripts/export/run_comparator.sh  # needs the tools of standalone/README.md
 ```
 
-`scripts/check_file.sh RudinDiag/Foo.lean` elaborates one module (hiding `sorry` warnings).
-`scripts/checks/` contains the exact symbolic (`sympy`) and numerical checks of the paper's
+`scripts/check_file.sh RudinDiag/Foo.lean` elaborates one module with the project's linter options.
+`scripts/checks/` contains the symbolic (`sympy`), exact and numerical checks of the paper's
 identities that were run before formalizing them.

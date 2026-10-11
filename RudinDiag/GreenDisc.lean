@@ -9,6 +9,7 @@ import RudinDiag.WP2.LemmaG
 import RudinDiag.WP2.Mollifier
 import RudinDiag.WP2.Kernels
 import RudinDiag.WP2.Radial
+import RudinDiag.WP2.Boundary
 
 /-!
 # Green's formulas on the unit disc (Lemmas 2.1 and 3.3)
@@ -263,21 +264,8 @@ theorem integrable_greenFn {w : ℂ} (hw : w ∈ unitDisc) :
 theorem integral_ball_eq_polar {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
     (f : ℂ → E) {ρ : ℝ} :
     ∫ v in ball (0 : ℂ) ρ, f v =
-      ∫ p in Ioo (0 : ℝ) ρ ×ˢ Ioo (-π) π, p.1 • f (circleMap 0 p.1 p.2) := by
-  have ht : polarCoord.target = Ioi (0 : ℝ) ×ˢ Ioo (-π) π := rfl
-  rw [← integral_indicator measurableSet_ball, ← Complex.integral_comp_polarCoord_symm, ht,
-    ← integral_indicator (measurableSet_Ioo.prod measurableSet_Ioo),
-    ← integral_indicator (measurableSet_Ioi.prod measurableSet_Ioo)]
-  congr 1
-  ext ⟨r, θ⟩
-  have hc : (Complex.polarCoord.symm (r, θ)) = circleMap 0 r θ := by
-    simp [circleMap, Complex.exp_mul_I]
-  have hn : ‖circleMap 0 r θ‖ = |r| := by simp
-  simp only [indicator, mem_prod, mem_Ioi, mem_Ioo, mem_ball, dist_zero_right, hc, hn]
-  by_cases h1 : 0 < r
-  · rw [abs_of_pos h1]
-    by_cases h2 : r < ρ <;> by_cases h3 : -π < θ ∧ θ < π <;> simp [h1, h2, h3]
-  · simp [h1]
+      ∫ p in Ioo (0 : ℝ) ρ ×ˢ Ioo (-π) π, p.1 • f (circleMap 0 p.1 p.2) :=
+  WP2.integral_ball_eq_polar' f
 
 /-- **Lemma G**: Green's second identity on the centred disc `|v| < ρ`. -/
 theorem integral_ball_green_second {A B : ℂ → ℂ} {ρ ρ' : ℝ} (hρ : 0 < ρ) (hρρ' : ρ < ρ')
@@ -448,19 +436,6 @@ theorem poisson_ofReal_eq {ζ : ℂ} (hζ : ‖ζ‖ = 1) (u : ℂ) :
   rw [poisson_eq_re hζ, Complex.re_eq_add_conj]
   ring
 
-theorem contDiffAt_poisson_left {ζ u : ℂ} (hu : u ≠ ζ) {n : WithTop ℕ∞} :
-    ContDiffAt ℝ n (fun x => poisson x ζ) u := by
-  have hne : ‖ζ - u‖ ^ 2 ≠ 0 := by
-    have : ζ - u ≠ 0 := sub_ne_zero.2 (Ne.symm hu)
-    positivity
-  unfold poisson
-  exact (contDiffAt_const.sub (contDiff_norm_sq ℝ).contDiffAt).div
-    ((contDiff_norm_sq ℝ).contDiffAt.comp u (contDiffAt_const.sub contDiffAt_id)) hne
-
-theorem contDiffAt_ofReal_comp {f : ℂ → ℝ} {u : ℂ} {n : WithTop ℕ∞} (hf : ContDiffAt ℝ n f u) :
-    ContDiffAt ℝ n (fun x => (f x : ℂ)) u :=
-  ofRealCLM.contDiff.contDiffAt.comp u hf
-
 theorem wirtBar_poisson {ζ u : ℂ} (hζ : ‖ζ‖ = 1) (hu : u ≠ ζ) :
     wirtBar (fun x => ((poisson x ζ : ℝ) : ℂ)) u = (2 : ℂ)⁻¹ * conj (2 * ζ / (ζ - u) ^ 2) := by
   have hH := hasDerivAt_herglotz (ζ := ζ) hu
@@ -514,8 +489,8 @@ theorem laplacian_poisson_pow {ζ v : ℂ} (hζ : ‖ζ‖ = 1) (hv : v ≠ ζ) 
   have hdP1 : DifferentiableAt ℝ (fun u => Pc u ^ (m - 1)) v := hdP.pow _
   have hH'd : DifferentiableAt ℂ H' v := by
     have hne : (ζ - v) ^ 2 ≠ 0 := pow_ne_zero 2 (sub_ne_zero.2 (Ne.symm hv))
-    exact (differentiableAt_const _).div ((differentiableAt_const _).sub differentiableAt_id |>.pow 2)
-      hne
+    exact (differentiableAt_const _).div
+      ((differentiableAt_const _).sub differentiableAt_id |>.pow 2) hne
   have hH'c : DifferentiableAt ℝ (fun u => conj (H' u)) v := (hH'd.restrictScalars ℝ).star
   rw [wirt_congr h1, wirt_mul ((hdP1.const_mul _)) (hH'c.const_mul _),
     wirt_const_mul _ hdP1, wirt_const_mul _ hH'c, wirt_conj, wirtBar_of_differentiableAt hH'd]
@@ -890,13 +865,160 @@ theorem integrable_greenFn_prod :
     rw [Real.norm_eq_abs, abs_le]
     constructor <;> nlinarith [norm_nonneg x]
 
+namespace WP2
+
+/-! ### Interior terms of Green's identity for `P^m` and `|v-ζ|^{2m} φ` -/
+
+/-- `W̃φ`, the bounded factor of `Δ(|v-ζ|^{2m} φ) = |v-ζ|^{2m-2} W̃φ`. -/
+def wTilde (ζ : ℂ) (m : ℕ) (φ : ℂ → ℂ) (v : ℂ) : ℂ :=
+  4 * ((m : ℂ) ^ 2 * φ v + m * (conj (v - ζ) * wirtBar φ v + (v - ζ) * wirt φ v) +
+    ((‖v - ζ‖ ^ 2 : ℝ) : ℂ) * wirt (wirtBar φ) v)
+
+theorem continuousOn_wTilde {φ : ℂ → ℂ} {R : ℝ} (hφ : ContDiffOn ℝ 2 φ (ball 0 R)) (ζ : ℂ)
+    (m : ℕ) : ContinuousOn (wTilde ζ m φ) (ball 0 R) := by
+  intro x hx
+  have hφx : ContDiffAt ℝ 2 φ x := hφ.contDiffAt (isOpen_ball.mem_nhds hx)
+  have c1 : ContinuousAt φ x := hφx.continuousAt
+  have c2 : ContinuousAt (wirtBar φ) x := (contDiffAt_two_wirtBar_one hφx).continuousAt
+  have c3 : ContinuousAt (wirt φ) x := (contDiffAt_two_wirt_one hφx).continuousAt
+  have c4 : ContinuousAt (wirt (wirtBar φ)) x :=
+    (contDiffAt_wirt (n := 0) (by simpa using contDiffAt_two_wirtBar_one hφx)).continuousAt
+  unfold wTilde
+  refine ContinuousAt.continuousWithinAt ?_
+  fun_prop
+
+theorem poisson_mul_norm_sq {ζ v : ℂ} (hv : v ≠ ζ) : poisson v ζ * ‖v - ζ‖ ^ 2 = 1 - ‖v‖ ^ 2 := by
+  have : ‖v - ζ‖ ≠ 0 := norm_ne_zero_iff.2 (sub_ne_zero.2 hv)
+  rw [poisson, norm_sub_rev ζ v]
+  field_simp
+
+theorem interior_A {ζ : ℂ} (hζ : ‖ζ‖ = 1) {m : ℕ} (hm : 1 ≤ m) {φ : ℂ → ℂ} {R : ℝ}
+    (hR : 1 < R) (hφ : ContDiffOn ℝ 2 φ (ball 0 R)) {v : ℂ} (hv : v ∈ unitDisc) :
+    ((poisson v ζ ^ m : ℝ) : ℂ) * Δ (fun x => ((‖x - ζ‖ ^ (2 * m) : ℝ) : ℂ) * φ x) v =
+      ((poisson v ζ * (1 - ‖v‖ ^ 2) ^ (m - 1) : ℝ) : ℂ) * wTilde ζ m φ v := by
+  have hφv : ContDiffAt ℝ 2 φ v :=
+    hφ.contDiffAt (isOpen_ball.mem_nhds (ball_subset_ball hR.le hv))
+  have h := laplacian_norm_sub_pow_mul' (k := m + 1) (by omega) (ζ := ζ) hφv
+  rw [show 2 * (m + 1) - 2 = 2 * m by omega, show 2 * (m + 1) - 4 = 2 * (m - 1) by omega] at h
+  have hvζ : v ≠ ζ := ne_of_mem_unitDisc hζ hv
+  have hpow : poisson v ζ ^ m * ‖v - ζ‖ ^ (2 * (m - 1)) =
+      poisson v ζ * (1 - ‖v‖ ^ 2) ^ (m - 1) := by
+    rw [← poisson_mul_norm_sq hvζ, mul_pow, pow_mul, ← mul_assoc, ← pow_succ',
+      Nat.sub_add_cancel hm]
+  rw [h, ← hpow, wTilde]
+  push_cast
+  ring
+
+theorem interior_B {ζ : ℂ} (hζ : ‖ζ‖ = 1) {m : ℕ} (hm : 1 ≤ m) (φ : ℂ → ℂ) {v : ℂ}
+    (hv : v ∈ unitDisc) :
+    ((‖v - ζ‖ ^ (2 * m) : ℝ) : ℂ) * φ v * Δ (fun x => ((poisson x ζ ^ m : ℝ) : ℂ)) v =
+      4 * m * ((m : ℂ) - 1) * (((1 - ‖v‖ ^ 2) ^ (m - 2) : ℝ) : ℂ) * φ v := by
+  have hvζ : v ≠ ζ := ne_of_mem_unitDisc hζ hv
+  rw [laplacian_poisson_pow hζ hvζ hm]
+  obtain ⟨n, rfl⟩ : ∃ n, m = n + 1 := ⟨m - 1, by omega⟩
+  rcases n with _ | n
+  · simp
+  · have hd : ‖v - ζ‖ ≠ 0 := norm_ne_zero_iff.2 (sub_ne_zero.2 hvζ)
+    have hpd := poisson_mul_norm_sq hvζ
+    rw [show n + 1 + 1 - 2 = n by omega]
+    have key : ‖v - ζ‖ ^ (2 * (n + 1 + 1)) * poisson v ζ ^ n * (4 / ‖ζ - v‖ ^ 4) =
+        4 * (1 - ‖v‖ ^ 2) ^ n := by
+      rw [← hpd, norm_sub_rev ζ v]
+      field_simp
+      ring
+    calc _ = ((n + 1 + 1 : ℕ) : ℂ) * (((n + 1 + 1 : ℕ) : ℂ) - 1) *
+          (((‖v - ζ‖ ^ (2 * (n + 1 + 1)) * poisson v ζ ^ n * (4 / ‖ζ - v‖ ^ 4)) : ℝ) : ℂ) *
+            φ v := by
+          push_cast
+          ring
+      _ = _ := by
+          rw [key]
+          push_cast
+          ring
+
+theorem integrableOn_interior_A {ζ : ℂ} (hζ : ‖ζ‖ = 1) (m : ℕ) {φ : ℂ → ℂ} {R : ℝ}
+    (hR : 1 < R) (hφ : ContDiffOn ℝ 2 φ (ball 0 R)) :
+    IntegrableOn (fun v => ((poisson v ζ * (1 - ‖v‖ ^ 2) ^ (m - 1) : ℝ) : ℂ) * wTilde ζ m φ v)
+      unitDisc := by
+  obtain ⟨CW, hCW⟩ := (isCompact_closedBall (0 : ℂ) 1).exists_bound_of_continuousOn
+    ((continuousOn_wTilde hφ ζ m).mono (closedBall_subset_ball hR))
+  have hP : IntegrableOn (fun v => poisson v ζ) unitDisc :=
+    integrable_diskMeasure_iff.1 (integrable_poisson_left hζ)
+  refine Integrable.mono' (hP.mul_const CW) ?_ ?_
+  · refine ContinuousOn.aestronglyMeasurable ?_ measurableSet_ball
+    have hPc : ContinuousOn (fun v => poisson v ζ) unitDisc :=
+      (continuous_poisson_left_on ζ).mono fun v hv => ne_of_mem_unitDisc hζ hv
+    exact (continuous_ofReal.comp_continuousOn
+      (hPc.mul (Continuous.continuousOn (by fun_prop)))).mul
+      ((continuousOn_wTilde hφ ζ m).mono (ball_subset_ball hR.le))
+  · filter_upwards [ae_restrict_mem measurableSet_ball] with v hv
+    have hv' : ‖v‖ < 1 := by simpa using hv
+    have hP0 : 0 ≤ poisson v ζ := poisson_nonneg_of_norm_le hv'.le
+    have h0 : 0 ≤ 1 - ‖v‖ ^ 2 := by nlinarith [norm_nonneg v]
+    have h1 : (1 - ‖v‖ ^ 2) ^ (m - 1) ≤ 1 := pow_le_one₀ h0 (by nlinarith [norm_nonneg v])
+    rw [norm_mul, Complex.norm_real, Real.norm_eq_abs,
+      abs_of_nonneg (mul_nonneg hP0 (pow_nonneg h0 _))]
+    calc poisson v ζ * (1 - ‖v‖ ^ 2) ^ (m - 1) * ‖wTilde ζ m φ v‖ ≤ poisson v ζ * 1 * CW :=
+          mul_le_mul (mul_le_mul_of_nonneg_left h1 hP0) (hCW v (ball_subset_closedBall hv))
+            (norm_nonneg _) (by positivity)
+      _ = poisson v ζ * CW := by ring
+
+theorem integrableOn_interior_B (m : ℕ) {φ : ℂ → ℂ} {R : ℝ} (hR : 1 < R)
+    (hφ : ContDiffOn ℝ 2 φ (ball 0 R)) :
+    IntegrableOn (fun v => 4 * m * ((m : ℂ) - 1) * (((1 - ‖v‖ ^ 2) ^ (m - 2) : ℝ) : ℂ) * φ v)
+      unitDisc :=
+  integrableOn_unitDisc_of_continuousOn hR
+    ((Continuous.continuousOn (by fun_prop)).mul hφ.continuousOn)
+
+/-- Green's identity for `P(·,ζ)^m` and `|v-ζ|^{2m} φ` on `|v| < ρ`, in the limit `ρ → 1⁻`. -/
+theorem tendsto_green_aux {ζ : ℂ} (hζ : ‖ζ‖ = 1) {m : ℕ} (hm : 1 ≤ m) {φ : ℂ → ℂ} {R : ℝ}
+    (hR : 1 < R) (hφ : ContDiffOn ℝ 2 φ (ball 0 R)) :
+    Tendsto (fun ρ : ℝ => (ρ : ℂ) * ∫ θ in (0 : ℝ)..2 * π, bndTerm ζ m φ ρ θ) (𝓝[<] 1)
+      (𝓝 (∫ v in unitDisc,
+        (((poisson v ζ * (1 - ‖v‖ ^ 2) ^ (m - 1) : ℝ) : ℂ) * wTilde ζ m φ v -
+          4 * m * ((m : ℂ) - 1) * (((1 - ‖v‖ ^ 2) ^ (m - 2) : ℝ) : ℂ) * φ v))) := by
+  have heq : EqOn (fun v => ((poisson v ζ ^ m : ℝ) : ℂ) *
+        Δ (fun v => ((‖v - ζ‖ ^ (2 * m) : ℝ) : ℂ) * φ v) v -
+      ((‖v - ζ‖ ^ (2 * m) : ℝ) : ℂ) * φ v * Δ (fun v => ((poisson v ζ ^ m : ℝ) : ℂ)) v)
+      (fun v => ((poisson v ζ * (1 - ‖v‖ ^ 2) ^ (m - 1) : ℝ) : ℂ) * wTilde ζ m φ v -
+        4 * m * ((m : ℂ) - 1) * (((1 - ‖v‖ ^ 2) ^ (m - 2) : ℝ) : ℂ) * φ v) unitDisc :=
+    fun v hv => by
+      simp only
+      rw [interior_A hζ hm hR hφ hv, interior_B hζ hm φ hv]
+  have hint := (integrableOn_interior_A hζ m hR hφ).sub (integrableOn_interior_B m hR hφ)
+  have h := tendsto_setIntegral_ball (hint.congr_fun heq.symm measurableSet_ball)
+  rw [setIntegral_congr_fun measurableSet_ball heq] at h
+  refine h.congr' ?_
+  filter_upwards [Ioo_mem_nhdsLT one_pos] with ρ hρ
+  exact integral_ball_eq_bndTerm hζ hR hφ m hρ.1 hρ.2
+
+end WP2
+
 /-- **Lemma 2.1(b)** (local Douglas formula). -/
 theorem green_boundary {φ : ℂ → ℂ} (hφ : ∃ R > 1, ContDiffOn ℝ 2 φ (ball 0 R))
     {ζ : ℂ} (hζ : ‖ζ‖ = 1) :
     ∫ ξ, φ ξ ∂circleMeasure =
       (1 / 4 : ℂ) * ∫ w, (poisson w ζ : ℂ) * Δ (fun v => ((‖v - ζ‖ ^ 2 : ℝ) : ℂ) * φ v) w
         ∂diskMeasure := by
-  sorry
+  obtain ⟨R, hR, hφR⟩ := hφ
+  have key := tendsto_nhds_unique (WP2.tendsto_green_aux hζ le_rfl hR hφR)
+    (WP2.tendsto_bndTerm_integral_one hζ hR hφR)
+  have hA : ∫ v in unitDisc, (poisson v ζ : ℂ) * Δ (fun v => ((‖v - ζ‖ ^ 2 : ℝ) : ℂ) * φ v) v =
+      ∫ v in unitDisc, (((poisson v ζ * (1 - ‖v‖ ^ 2) ^ (1 - 1) : ℝ) : ℂ) * WP2.wTilde ζ 1 φ v -
+        4 * ((1 : ℕ) : ℂ) * (((1 : ℕ) : ℂ) - 1) * (((1 - ‖v‖ ^ 2) ^ (1 - 2) : ℝ) : ℂ) * φ v) := by
+    refine setIntegral_congr_fun measurableSet_ball (fun v hv => ?_)
+    have := WP2.interior_A hζ le_rfl hR hφR hv
+    simp only [pow_one, mul_one] at this
+    simp only [this, Nat.cast_one, sub_self, mul_zero, zero_mul, sub_zero]
+  have hcont : ContinuousOn φ (sphere 0 1) :=
+    hφR.continuousOn.mono (sphere_subset_ball hR)
+  rw [integral_circleMeasure (WP2.aestronglyMeasurable_circleMeasure_of_continuousOn hcont),
+    Real.circleAverage_def, WP2.integral_diskMeasure_eq, hA, key, Complex.real_smul,
+    Complex.real_smul]
+  have hπ : (π : ℂ) ≠ 0 := ofReal_ne_zero.2 Real.pi_pos.ne'
+  push_cast
+  field_simp
+  ring
 
 /-- **Lemma 3.3** (weighted local Douglas formula), `k ≥ 3`. -/
 theorem green_boundary_weighted {k : ℕ} (hk : 3 ≤ k) {φ : ℂ → ℂ}
@@ -904,7 +1026,44 @@ theorem green_boundary_weighted {k : ℕ} (hk : 3 ≤ k) {φ : ℂ → ℂ}
     ∫ w, φ w ∂weightedDiskMeasure (k - 1) =
       (4 * ((k : ℂ) - 1))⁻¹ * ∫ w, ((poisson w ζ ^ (k - 1) : ℝ) : ℂ) *
         Δ (fun v => ((‖v - ζ‖ ^ (2 * k - 2) : ℝ) : ℂ) * φ v) w ∂diskMeasure := by
-  sorry
+  obtain ⟨R, hR, hφR⟩ := hφ
+  obtain ⟨m, rfl⟩ : ∃ m, k = m + 1 := ⟨k - 1, by omega⟩
+  have hm : 2 ≤ m := by omega
+  rw [Nat.add_sub_cancel, show 2 * (m + 1) - 2 = 2 * m by omega]
+  have key := tendsto_nhds_unique (WP2.tendsto_green_aux hζ (by omega) hR hφR)
+    (WP2.tendsto_bndTerm_integral_zero hζ hR hφR hm)
+  rw [integral_sub (WP2.integrableOn_interior_A hζ m hR hφR)
+    (WP2.integrableOn_interior_B m hR hφR), sub_eq_zero] at key
+  have hA : ∫ v in unitDisc, ((poisson v ζ ^ m : ℝ) : ℂ) *
+        Δ (fun v => ((‖v - ζ‖ ^ (2 * m) : ℝ) : ℂ) * φ v) v =
+      ∫ v in unitDisc, ((poisson v ζ * (1 - ‖v‖ ^ 2) ^ (m - 1) : ℝ) : ℂ) * WP2.wTilde ζ m φ v :=
+    setIntegral_congr_fun measurableSet_ball (fun v hv => WP2.interior_A hζ (by omega) hR hφR hv)
+  have hdm : Measurable fun w => ENNReal.ofReal (diskWeight m w) :=
+    ENNReal.measurable_ofReal.comp (by unfold diskWeight; fun_prop)
+  have hB : ∫ v in unitDisc, (ENNReal.ofReal (diskWeight m v)).toReal • φ v =
+      ∫ v in unitDisc, ((m : ℂ) - 1) * (((1 - ‖v‖ ^ 2) ^ (m - 2) : ℝ) : ℂ) * φ v := by
+    refine setIntegral_congr_fun measurableSet_ball (fun v hv => ?_)
+    have hv' : ‖v‖ < 1 := by simpa using hv
+    have h0 : 0 ≤ diskWeight m v := by
+      unfold diskWeight
+      have : (1 : ℝ) ≤ m := by exact_mod_cast (by omega : 1 ≤ m)
+      exact mul_nonneg (by linarith) (pow_nonneg (by nlinarith [norm_nonneg v]) _)
+    rw [ENNReal.toReal_ofReal h0, Complex.real_smul, diskWeight]
+    push_cast
+    ring
+  have hB' : ∫ v in unitDisc, 4 * m * ((m : ℂ) - 1) * (((1 - ‖v‖ ^ 2) ^ (m - 2) : ℝ) : ℂ) * φ v =
+      4 * m * ∫ v in unitDisc, ((m : ℂ) - 1) * (((1 - ‖v‖ ^ 2) ^ (m - 2) : ℝ) : ℂ) * φ v := by
+    rw [← integral_const_mul]
+    congr 1
+    ext v
+    ring
+  rw [weightedDiskMeasure, integral_withDensity_eq_integral_toReal_smul hdm
+    (Eventually.of_forall fun _ => ENNReal.ofReal_lt_top), WP2.integral_diskMeasure_eq,
+    WP2.integral_diskMeasure_eq, hA, key, hB, hB', Complex.real_smul, Complex.real_smul]
+  have hm0 : (m : ℂ) ≠ 0 := Nat.cast_ne_zero.2 (by omega)
+  push_cast
+  simp only [add_sub_cancel_right]
+  field_simp
 
 /-- Uniform version of Lemmas 2.1(b) and 3.3: for `k ≥ 2`, with `ν₁ = m` and `ν_k = μ_k`. -/
 theorem green_boundary_chain {k : ℕ} (hk : 2 ≤ k) {φ : ℂ → ℂ}
@@ -912,6 +1071,10 @@ theorem green_boundary_chain {k : ℕ} (hk : 2 ≤ k) {φ : ℂ → ℂ}
     ∫ w, φ w ∂chainMeasure (k - 1) =
       (4 * ((k : ℂ) - 1))⁻¹ * ∫ w, ((poisson w ζ ^ (k - 1) : ℝ) : ℂ) *
         Δ (fun v => ((‖v - ζ‖ ^ (2 * k - 2) : ℝ) : ℂ) * φ v) w ∂diskMeasure := by
-  sorry
+  rcases eq_or_lt_of_le hk with rfl | hk3
+  · rw [show 2 - 1 = 1 from rfl, chainMeasure_one, green_boundary hφ hζ]
+    norm_num
+  · rw [chainMeasure_of_two_le (by omega)]
+    exact green_boundary_weighted hk3 hφ hζ
 
 end RudinDiag
