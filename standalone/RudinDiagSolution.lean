@@ -123,7 +123,7 @@ end -- noncomputable section
 
 end -- module section
 
-/-! ## Module `RudinDiag.Wirtinger` (SHA-256 `5159fbbf40a7ce1d…`) -/
+/-! ## Module `RudinDiag.Wirtinger` (SHA-256 `7ac52932491f52b5…`) -/
 
 section
 
@@ -138,6 +138,13 @@ two complex variables `ℂ × ℂ → ℂ`.  The Laplacian is Mathlib's `Δ`
 These operators are total functions: where the function is not real-differentiable they
 return junk values (Mathlib's `fderiv` is `0` there).  All calculus rules carry the
 appropriate differentiability hypotheses.
+
+Besides the statements of the blueprint, this file provides the calculus API used by
+`RudinDiag.Operators` and `RudinDiag.Positivity`: two-variable Leibniz, sum and chain rules,
+derivatives of `z₁ - z₂` and of its conjugate, conjugation rules, and eventual (germ) versions
+of the commutation rules.  Second-order commutation is proved once for the general
+first-order operators `wop a b s` (`wop_comm`), of which all Wirtinger derivatives are
+instances (`PW`).
 
 Blueprint: `blueprint/modules/02-wirtinger.md`.
 -/
@@ -157,111 +164,295 @@ def wirt (φ : ℂ → ℂ) (z : ℂ) : ℂ := (fderiv ℝ φ z 1 - I * fderiv �
 /-- The conjugate Wirtinger derivative `∂̄φ = (∂ₓφ + i ∂ᵧφ)/2`. -/
 def wirtBar (φ : ℂ → ℂ) (z : ℂ) : ℂ := (fderiv ℝ φ z 1 + I * fderiv ℝ φ z I) / 2
 
+/-- Every real-linear map `L : ℂ → ℂ` is `v ↦ a v + b v̄` with `a = (L 1 - i L i)/2` and
+`b = (L 1 + i L i)/2`. -/
+theorem clm_apply_eq (L : ℂ →L[ℝ] ℂ) (v : ℂ) :
+    L v = (L 1 - I * L I) / 2 * v + (L 1 + I * L I) / 2 * conj v := by
+  have h1 : v = v.re • (1 : ℂ) + v.im • I := by
+    apply Complex.ext <;> simp
+  have h2 : L v = (v.re : ℂ) * L 1 + (v.im : ℂ) * L I := by
+    conv_lhs => rw [h1]
+    rw [map_add, L.map_smul, L.map_smul, Complex.real_smul, Complex.real_smul]
+  have h3 : conj v = (v.re : ℂ) - v.im * I := by apply Complex.ext <;> simp
+  have h4 : v = (v.re : ℂ) + v.im * I := (Complex.re_add_im v).symm
+  rw [h2]
+  linear_combination (-(L 1 - I * L I) / 2) * h4 + (-(L 1 + I * L I) / 2) * h3 +
+    (v.im * L I) * I_sq
+
+/-- The identity `Dφ(z) v = ∂φ(z) v + ∂̄φ(z) v̄` (it holds for every `φ`). -/
+theorem fderiv_apply_eq_wirt (φ : ℂ → ℂ) (z v : ℂ) :
+    fderiv ℝ φ z v = wirt φ z * v + wirtBar φ z * conj v :=
+  clm_apply_eq _ _
+
 theorem wirt_congr {φ ψ : ℂ → ℂ} {z : ℂ} (h : φ =ᶠ[𝓝 z] ψ) : wirt φ z = wirt ψ z := by
-  sorry
+  simp only [wirt, h.fderiv_eq]
 
 theorem wirtBar_congr {φ ψ : ℂ → ℂ} {z : ℂ} (h : φ =ᶠ[𝓝 z] ψ) :
     wirtBar φ z = wirtBar ψ z := by
-  sorry
+  simp only [wirtBar, h.fderiv_eq]
 
 /-- For a complex-differentiable function, `∂φ = φ'`. -/
 theorem wirt_of_differentiableAt {φ : ℂ → ℂ} {z : ℂ} (h : DifferentiableAt ℂ φ z) :
     wirt φ z = deriv φ z := by
-  sorry
+  simp only [wirt, h.hasDerivAt.complexToReal_fderiv.fderiv, smul_apply, one_apply_eq_self,
+    smul_eq_mul]
+  linear_combination (-deriv φ z / 2) * I_sq
 
 /-- For a complex-differentiable function, `∂̄φ = 0`. -/
 theorem wirtBar_of_differentiableAt {φ : ℂ → ℂ} {z : ℂ} (h : DifferentiableAt ℂ φ z) :
     wirtBar φ z = 0 := by
-  sorry
+  simp only [wirtBar, h.hasDerivAt.complexToReal_fderiv.fderiv, smul_apply, one_apply_eq_self,
+    smul_eq_mul]
+  linear_combination (deriv φ z / 2) * I_sq
 
 theorem wirt_conj (φ : ℂ → ℂ) (z : ℂ) :
     wirt (fun w => conj (φ w)) z = conj (wirtBar φ z) := by
-  sorry
+  have : (fun w => conj (φ w)) = conjCLE ∘ φ := rfl
+  simp only [wirt, wirtBar, this, conjCLE.comp_fderiv, ContinuousLinearMap.comp_apply,
+    ContinuousLinearEquiv.coe_coe, conjCLE_apply, map_div₀, map_add, map_mul, conj_I, map_ofNat]
+  ring
 
 theorem wirtBar_conj (φ : ℂ → ℂ) (z : ℂ) :
     wirtBar (fun w => conj (φ w)) z = conj (wirt φ z) := by
-  sorry
+  have : (fun w => conj (φ w)) = conjCLE ∘ φ := rfl
+  simp only [wirt, wirtBar, this, conjCLE.comp_fderiv, ContinuousLinearMap.comp_apply,
+    ContinuousLinearEquiv.coe_coe, conjCLE_apply, map_div₀, map_sub, map_mul, conj_I, map_ofNat]
+  ring
 
 theorem wirt_add {φ ψ : ℂ → ℂ} {z : ℂ} (hφ : DifferentiableAt ℝ φ z)
     (hψ : DifferentiableAt ℝ ψ z) : wirt (fun w => φ w + ψ w) z = wirt φ z + wirt ψ z := by
-  sorry
+  simp only [wirt, fderiv_fun_add hφ hψ, add_apply]
+  ring
 
 theorem wirtBar_add {φ ψ : ℂ → ℂ} {z : ℂ} (hφ : DifferentiableAt ℝ φ z)
     (hψ : DifferentiableAt ℝ ψ z) :
     wirtBar (fun w => φ w + ψ w) z = wirtBar φ z + wirtBar ψ z := by
-  sorry
+  simp only [wirtBar, fderiv_fun_add hφ hψ, add_apply]
+  ring
+
+theorem wirt_sub {φ ψ : ℂ → ℂ} {z : ℂ} (hφ : DifferentiableAt ℝ φ z)
+    (hψ : DifferentiableAt ℝ ψ z) : wirt (fun w => φ w - ψ w) z = wirt φ z - wirt ψ z := by
+  simp only [wirt, fderiv_fun_sub hφ hψ, sub_apply]
+  ring
+
+theorem wirtBar_sub {φ ψ : ℂ → ℂ} {z : ℂ} (hφ : DifferentiableAt ℝ φ z)
+    (hψ : DifferentiableAt ℝ ψ z) :
+    wirtBar (fun w => φ w - ψ w) z = wirtBar φ z - wirtBar ψ z := by
+  simp only [wirtBar, fderiv_fun_sub hφ hψ, sub_apply]
+  ring
+
+theorem wirt_neg (φ : ℂ → ℂ) (z : ℂ) : wirt (fun w => -φ w) z = -wirt φ z := by
+  simp only [wirt, fderiv_fun_neg, neg_apply]
+  ring
+
+theorem wirtBar_neg (φ : ℂ → ℂ) (z : ℂ) : wirtBar (fun w => -φ w) z = -wirtBar φ z := by
+  simp only [wirtBar, fderiv_fun_neg, neg_apply]
+  ring
+
+theorem wirt_const (c z : ℂ) : wirt (fun _ => c) z = 0 := by
+  simp only [wirt, fderiv_const_apply, zero_apply, mul_zero, sub_zero, zero_div]
+
+theorem wirtBar_const (c z : ℂ) : wirtBar (fun _ => c) z = 0 := by
+  simp only [wirtBar, fderiv_const_apply, zero_apply, mul_zero, add_zero, zero_div]
 
 theorem wirt_const_mul (c : ℂ) {φ : ℂ → ℂ} {z : ℂ} (hφ : DifferentiableAt ℝ φ z) :
     wirt (fun w => c * φ w) z = c * wirt φ z := by
-  sorry
+  simp only [wirt, fderiv_const_mul hφ, smul_apply, smul_eq_mul]
+  ring
 
 theorem wirtBar_const_mul (c : ℂ) {φ : ℂ → ℂ} {z : ℂ} (hφ : DifferentiableAt ℝ φ z) :
     wirtBar (fun w => c * φ w) z = c * wirtBar φ z := by
-  sorry
+  simp only [wirtBar, fderiv_const_mul hφ, smul_apply, smul_eq_mul]
+  ring
 
 /-- Leibniz rule for `∂`. -/
 theorem wirt_mul {φ ψ : ℂ → ℂ} {z : ℂ} (hφ : DifferentiableAt ℝ φ z)
     (hψ : DifferentiableAt ℝ ψ z) :
     wirt (fun w => φ w * ψ w) z = wirt φ z * ψ z + φ z * wirt ψ z := by
-  sorry
+  simp only [wirt, fderiv_fun_mul hφ hψ, add_apply, smul_apply, smul_eq_mul]
+  ring
 
 /-- Leibniz rule for `∂̄`. -/
 theorem wirtBar_mul {φ ψ : ℂ → ℂ} {z : ℂ} (hφ : DifferentiableAt ℝ φ z)
     (hψ : DifferentiableAt ℝ ψ z) :
     wirtBar (fun w => φ w * ψ w) z = wirtBar φ z * ψ z + φ z * wirtBar ψ z := by
-  sorry
+  simp only [wirtBar, fderiv_fun_mul hφ hψ, add_apply, smul_apply, smul_eq_mul]
+  ring
 
 /-- Chain rule with a holomorphic outer function. -/
 theorem wirt_comp {F φ : ℂ → ℂ} {z : ℂ} (hF : DifferentiableAt ℂ F (φ z))
     (hφ : DifferentiableAt ℝ φ z) : wirt (fun w => F (φ w)) z = deriv F (φ z) * wirt φ z := by
-  sorry
+  have h := hF.hasDerivAt.complexToReal_fderiv.comp z hφ.hasFDerivAt
+  have e : (fun w => F (φ w)) = F ∘ φ := rfl
+  simp only [wirt, e, h.fderiv, ContinuousLinearMap.comp_apply, smul_apply, one_apply_eq_self,
+    smul_eq_mul]
+  ring
 
 /-- Chain rule with a holomorphic outer function. -/
 theorem wirtBar_comp {F φ : ℂ → ℂ} {z : ℂ} (hF : DifferentiableAt ℂ F (φ z))
     (hφ : DifferentiableAt ℝ φ z) :
     wirtBar (fun w => F (φ w)) z = deriv F (φ z) * wirtBar φ z := by
-  sorry
+  have h := hF.hasDerivAt.complexToReal_fderiv.comp z hφ.hasFDerivAt
+  have e : (fun w => F (φ w)) = F ∘ φ := rfl
+  simp only [wirtBar, e, h.fderiv, ContinuousLinearMap.comp_apply, smul_apply, one_apply_eq_self,
+    smul_eq_mul]
+  ring
+
+/-- The real derivative of `w ↦ (χ (g w) : ℂ)` for a real outer function `χ`. -/
+private theorem fderiv_ofReal_comp_apply_Wirtinger {χ : ℝ → ℝ} {g : ℂ → ℝ} {z : ℂ}
+    (hχ : DifferentiableAt ℝ χ (g z)) (hg : DifferentiableAt ℝ g z) (v : ℂ) :
+    fderiv ℝ (fun w => (χ (g w) : ℂ)) z v =
+      ((deriv χ (g z) : ℝ) : ℂ) * fderiv ℝ (fun w => (g w : ℂ)) z v := by
+  have h1 : HasFDerivAt (fun w => χ (g w)) ((deriv χ (g z)) • fderiv ℝ g z) z :=
+    hχ.hasDerivAt.comp_hasFDerivAt z hg.hasFDerivAt
+  have h2 := ofRealCLM.hasFDerivAt.comp z h1
+  have h3 := ofRealCLM.hasFDerivAt.comp z hg.hasFDerivAt
+  have e1 : (fun w => (χ (g w) : ℂ)) = ofRealCLM ∘ (fun w => χ (g w)) := rfl
+  have e2 : (fun w => (g w : ℂ)) = ofRealCLM ∘ g := rfl
+  simp only [e1, e2, h2.fderiv, h3.fderiv, ContinuousLinearMap.comp_apply, smul_apply,
+    smul_eq_mul, ofRealCLM_apply, ofReal_mul]
 
 /-- Chain rule with a real outer function applied to a real-valued function. -/
 theorem wirt_ofReal_comp {χ : ℝ → ℝ} {g : ℂ → ℝ} {z : ℂ}
     (hχ : DifferentiableAt ℝ χ (g z)) (hg : DifferentiableAt ℝ g z) :
     wirt (fun w => (χ (g w) : ℂ)) z = ((deriv χ (g z) : ℝ) : ℂ) * wirt (fun w => (g w : ℂ)) z := by
-  sorry
+  simp only [wirt, fderiv_ofReal_comp_apply_Wirtinger hχ hg]
+  ring
 
 theorem wirtBar_ofReal_comp {χ : ℝ → ℝ} {g : ℂ → ℝ} {z : ℂ}
     (hχ : DifferentiableAt ℝ χ (g z)) (hg : DifferentiableAt ℝ g z) :
     wirtBar (fun w => (χ (g w) : ℂ)) z =
       ((deriv χ (g z) : ℝ) : ℂ) * wirtBar (fun w => (g w : ℂ)) z := by
-  sorry
+  simp only [wirtBar, fderiv_ofReal_comp_apply_Wirtinger hχ hg]
+  ring
 
 /-- Chain rule with a holomorphic inner function. -/
 theorem wirt_comp_holomorphic {φ g : ℂ → ℂ} {z : ℂ} (hφ : DifferentiableAt ℝ φ (g z))
     (hg : DifferentiableAt ℂ g z) : wirt (fun w => φ (g w)) z = wirt φ (g z) * deriv g z := by
-  sorry
+  have h := hφ.hasFDerivAt.comp z hg.hasDerivAt.complexToReal_fderiv
+  have e : (fun w => φ (g w)) = φ ∘ g := rfl
+  simp only [wirt, e, h.fderiv, ContinuousLinearMap.comp_apply, smul_apply, one_apply_eq_self,
+    smul_eq_mul]
+  rw [mul_one, clm_apply_eq (fderiv ℝ φ (g z)) (deriv g z),
+    clm_apply_eq (fderiv ℝ φ (g z)) (_ * I)]
+  simp only [map_mul, conj_I]
+  linear_combination (((fderiv ℝ φ (g z) 1 + I * fderiv ℝ φ (g z) I) / 2 * conj (deriv g z) -
+    (fderiv ℝ φ (g z) 1 - I * fderiv ℝ φ (g z) I) / 2 * deriv g z) / 2) * I_sq
 
 /-- Chain rule with a holomorphic inner function. -/
 theorem wirtBar_comp_holomorphic {φ g : ℂ → ℂ} {z : ℂ} (hφ : DifferentiableAt ℝ φ (g z))
     (hg : DifferentiableAt ℂ g z) :
     wirtBar (fun w => φ (g w)) z = wirtBar φ (g z) * conj (deriv g z) := by
-  sorry
+  have h := hφ.hasFDerivAt.comp z hg.hasDerivAt.complexToReal_fderiv
+  have e : (fun w => φ (g w)) = φ ∘ g := rfl
+  simp only [wirtBar, e, h.fderiv, ContinuousLinearMap.comp_apply, smul_apply, one_apply_eq_self,
+    smul_eq_mul]
+  rw [mul_one, clm_apply_eq (fderiv ℝ φ (g z)) (deriv g z),
+    clm_apply_eq (fderiv ℝ φ (g z)) (_ * I)]
+  simp only [map_mul, conj_I]
+  linear_combination (((fderiv ℝ φ (g z) 1 - I * fderiv ℝ φ (g z) I) / 2 * deriv g z -
+    (fderiv ℝ φ (g z) 1 + I * fderiv ℝ φ (g z) I) / 2 * conj (deriv g z)) / 2) * I_sq
+
+/-! ### First-order operators `u ↦ (Du a + s Du b)/2`
+
+All Wirtinger derivatives (in one or two variables) are of this form at points of
+differentiability.  Commutation of two such operators on `C²` functions is a consequence of
+the symmetry of the second derivative. -/
+
+section Directional
+
+variable {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
+
+/-- The first-order operator `u ↦ (Du(x) a + s Du(x) b) / 2`. -/
+def wop (a b : E) (s : ℂ) (u : E → ℂ) (x : E) : ℂ :=
+  (fderiv ℝ u x a + s * fderiv ℝ u x b) / 2
+
+private theorem hasFDerivAt_wop_Wirtinger {a b : E} {s : ℂ} {u : E → ℂ} {z : E}
+    (hd : DifferentiableAt ℝ (fderiv ℝ u) z) :
+    HasFDerivAt (wop a b s u) ((2 : ℂ)⁻¹ • ((ContinuousLinearMap.apply ℝ ℂ a).comp
+      (fderiv ℝ (fderiv ℝ u) z) + s • (ContinuousLinearMap.apply ℝ ℂ b).comp
+        (fderiv ℝ (fderiv ℝ u) z))) z := by
+  have h1 := (ContinuousLinearMap.apply ℝ ℂ a).hasFDerivAt.comp z hd.hasFDerivAt
+  have h2 := (ContinuousLinearMap.apply ℝ ℂ b).hasFDerivAt.comp z hd.hasFDerivAt
+  have e : wop a b s u = fun x => (2 : ℂ)⁻¹ * (fderiv ℝ u x a + s * fderiv ℝ u x b) := by
+    funext x
+    rw [wop, div_eq_inv_mul]
+  rw [e]
+  exact (h1.add (h2.const_mul s)).const_mul (2 : ℂ)⁻¹
+
+theorem differentiableAt_wop {a b : E} {s : ℂ} {u : E → ℂ} {z : E}
+    (hd : DifferentiableAt ℝ (fderiv ℝ u) z) : DifferentiableAt ℝ (wop a b s u) z :=
+  (hasFDerivAt_wop_Wirtinger hd).differentiableAt
+
+theorem fderiv_wop_apply {a b : E} {s : ℂ} {u : E → ℂ} {z : E}
+    (hd : DifferentiableAt ℝ (fderiv ℝ u) z) (v : E) :
+    fderiv ℝ (wop a b s u) z v =
+      (fderiv ℝ (fderiv ℝ u) z v a + s * fderiv ℝ (fderiv ℝ u) z v b) / 2 := by
+  rw [(hasFDerivAt_wop_Wirtinger hd).fderiv]
+  simp only [smul_apply, add_apply, ContinuousLinearMap.comp_apply,
+    ContinuousLinearMap.apply_apply, smul_eq_mul]
+  ring
+
+/-- Second-order operators of the form `wop ∘ wop` commute when the second derivative is
+symmetric. -/
+theorem wop_comm {a b a' b' : E} {s s' : ℂ} {u : E → ℂ} {z : E}
+    (hs : IsSymmSndFDerivAt ℝ u z) (hd : DifferentiableAt ℝ (fderiv ℝ u) z) :
+    wop a b s (wop a' b' s' u) z = wop a' b' s' (wop a b s u) z := by
+  simp only [wop, fderiv_wop_apply hd]
+  rw [hs a a', hs a b', hs b a', hs b b']
+  ring
+
+theorem contDiffAt_wop {n : ℕ} {a b : E} {s : ℂ} {u : E → ℂ} {z : E}
+    (h : ContDiffAt ℝ (n + 1) u z) : ContDiffAt ℝ n (wop a b s u) z := by
+  have hf : ContDiffAt ℝ n (fderiv ℝ u) z := h.fderiv_right le_rfl
+  exact ((hf.clm_apply contDiffAt_const).add
+    (contDiffAt_const.mul (hf.clm_apply contDiffAt_const))).div_const 2
+
+/-- A `C²` function has a differentiable derivative. -/
+theorem differentiableAt_fderiv_of_contDiffAt {u : E → ℂ} {z : E} (h : ContDiffAt ℝ 2 u z) :
+    DifferentiableAt ℝ (fderiv ℝ u) z :=
+  (h.fderiv_right (m := 1) (by norm_num)).differentiableAt (by simp)
+
+/-- A function that is `C^{n+1}` at `z` is differentiable near `z`. -/
+theorem eventually_differentiableAt_of_contDiffAt {n : ℕ} {F : Type*} [NormedAddCommGroup F]
+    [NormedSpace ℝ F] {u : E → F} {z : E} (h : ContDiffAt ℝ (n + 1) u z) :
+    ∀ᶠ x in 𝓝 z, DifferentiableAt ℝ u x :=
+  (h.eventually (by simp)).mono fun _ hx => hx.differentiableAt (by simp)
+
+end Directional
+
+theorem wirt_eq_wop : wirt = wop (1 : ℂ) I (-I) := by
+  funext φ z
+  simp only [wirt, wop]
+  ring
+
+theorem wirtBar_eq_wop : wirtBar = wop (1 : ℂ) I I := rfl
 
 /-- Mixed Wirtinger derivatives commute for `C²` functions. -/
 theorem wirt_wirtBar_comm {φ : ℂ → ℂ} {z : ℂ} (h : ContDiffAt ℝ 2 φ z) :
     wirt (wirtBar φ) z = wirtBar (wirt φ) z := by
-  sorry
+  rw [wirt_eq_wop, wirtBar_eq_wop]
+  exact wop_comm (h.isSymmSndFDerivAt (by simp)) (differentiableAt_fderiv_of_contDiffAt h)
 
 /-- `Δ = 4 ∂ ∂̄` for `C²` functions. -/
 theorem laplacian_eq_four_wirt_wirtBar {φ : ℂ → ℂ} {z : ℂ} (h : ContDiffAt ℝ 2 φ z) :
     Δ φ z = 4 * wirt (wirtBar φ) z := by
-  sorry
+  have hs := h.isSymmSndFDerivAt (by simp)
+  have hd := differentiableAt_fderiv_of_contDiffAt h
+  rw [laplacian_eq_iteratedFDeriv_complexPlane, wirt_eq_wop, wirtBar_eq_wop]
+  simp only [iteratedFDeriv_two_apply, Fin.isValue, Matrix.cons_val_zero, Matrix.cons_val_one,
+    wop, fderiv_wop_apply hd]
+  rw [hs 1 I]
+  linear_combination (fderiv ℝ (fderiv ℝ φ) z I I) * I_sq
 
 theorem contDiffAt_wirt {n : ℕ} {φ : ℂ → ℂ} {z : ℂ} (h : ContDiffAt ℝ (n + 1) φ z) :
     ContDiffAt ℝ n (wirt φ) z := by
-  sorry
+  rw [wirt_eq_wop]
+  exact contDiffAt_wop h
 
 theorem contDiffAt_wirtBar {n : ℕ} {φ : ℂ → ℂ} {z : ℂ} (h : ContDiffAt ℝ (n + 1) φ z) :
-    ContDiffAt ℝ n (wirtBar φ) z := by
-  sorry
+    ContDiffAt ℝ n (wirtBar φ) z :=
+  contDiffAt_wop h
 
 /-! ## Two variables: partial Wirtinger derivatives -/
 
@@ -283,45 +474,91 @@ def lap₁ (u : ℂ × ℂ → ℂ) (z : ℂ × ℂ) : ℂ := Δ (fun w => u (w,
 /-- The Laplacian `Δ₂` in the second variable. -/
 def lap₂ (u : ℂ × ℂ → ℂ) (z : ℂ × ℂ) : ℂ := Δ (fun w => u (z.1, w)) z.2
 
+/-! ### Slices -/
+
+section Slices
+
+variable {𝕜 : Type*} [NontriviallyNormedField 𝕜] {E₁ E₂ F : Type*} [NormedAddCommGroup E₁]
+  [NormedSpace 𝕜 E₁] [NormedAddCommGroup E₂] [NormedSpace 𝕜 E₂] [NormedAddCommGroup F]
+  [NormedSpace 𝕜 F]
+
+theorem hasFDerivAt_slice₁ {u : E₁ × E₂ → F} {L : E₁ × E₂ →L[𝕜] F} {z : E₁ × E₂}
+    (h : HasFDerivAt u L z) :
+    HasFDerivAt (fun w => u (w, z.2)) (L.comp (ContinuousLinearMap.inl 𝕜 E₁ E₂)) z.1 :=
+  h.comp z.1 (hasFDerivAt_prodMk_left z.1 z.2)
+
+theorem hasFDerivAt_slice₂ {u : E₁ × E₂ → F} {L : E₁ × E₂ →L[𝕜] F} {z : E₁ × E₂}
+    (h : HasFDerivAt u L z) :
+    HasFDerivAt (fun w => u (z.1, w)) (L.comp (ContinuousLinearMap.inr 𝕜 E₁ E₂)) z.2 :=
+  h.comp z.2 (hasFDerivAt_prodMk_right z.1 z.2)
+
+theorem differentiableAt_slice₁ {u : E₁ × E₂ → F} {z : E₁ × E₂} (h : DifferentiableAt 𝕜 u z) :
+    DifferentiableAt 𝕜 (fun w => u (w, z.2)) z.1 :=
+  (hasFDerivAt_slice₁ h.hasFDerivAt).differentiableAt
+
+theorem differentiableAt_slice₂ {u : E₁ × E₂ → F} {z : E₁ × E₂} (h : DifferentiableAt 𝕜 u z) :
+    DifferentiableAt 𝕜 (fun w => u (z.1, w)) z.2 :=
+  (hasFDerivAt_slice₂ h.hasFDerivAt).differentiableAt
+
+theorem tendsto_slice₁ (z : E₁ × E₂) : Tendsto (fun w : E₁ => (w, z.2)) (𝓝 z.1) (𝓝 z) := by
+  have : Continuous (fun w : E₁ => (w, z.2)) := by fun_prop
+  simpa using this.tendsto z.1
+
+theorem tendsto_slice₂ (z : E₁ × E₂) : Tendsto (fun w : E₂ => (z.1, w)) (𝓝 z.2) (𝓝 z) := by
+  have : Continuous (fun w : E₂ => (z.1, w)) := by fun_prop
+  simpa using this.tendsto z.2
+
+end Slices
+
 /-! ### Germ congruence -/
 
-theorem d₁_congr_nhds {u v : ℂ × ℂ → ℂ} {z : ℂ × ℂ} (h : u =ᶠ[𝓝 z] v) : d₁ u z = d₁ v z := by
-  sorry
+theorem d₁_congr_nhds {u v : ℂ × ℂ → ℂ} {z : ℂ × ℂ} (h : u =ᶠ[𝓝 z] v) : d₁ u z = d₁ v z :=
+  wirt_congr ((tendsto_slice₁ z).eventually h)
 
 theorem d₁b_congr_nhds {u v : ℂ × ℂ → ℂ} {z : ℂ × ℂ} (h : u =ᶠ[𝓝 z] v) :
-    d₁b u z = d₁b v z := by
-  sorry
+    d₁b u z = d₁b v z :=
+  wirtBar_congr ((tendsto_slice₁ z).eventually h)
 
-theorem d₂_congr_nhds {u v : ℂ × ℂ → ℂ} {z : ℂ × ℂ} (h : u =ᶠ[𝓝 z] v) : d₂ u z = d₂ v z := by
-  sorry
+theorem d₂_congr_nhds {u v : ℂ × ℂ → ℂ} {z : ℂ × ℂ} (h : u =ᶠ[𝓝 z] v) : d₂ u z = d₂ v z :=
+  wirt_congr ((tendsto_slice₂ z).eventually h)
 
 theorem d₂b_congr_nhds {u v : ℂ × ℂ → ℂ} {z : ℂ × ℂ} (h : u =ᶠ[𝓝 z] v) :
-    d₂b u z = d₂b v z := by
-  sorry
+    d₂b u z = d₂b v z :=
+  wirtBar_congr ((tendsto_slice₂ z).eventually h)
 
 theorem lap₁_congr_nhds {u v : ℂ × ℂ → ℂ} {z : ℂ × ℂ} (h : u =ᶠ[𝓝 z] v) :
-    lap₁ u z = lap₁ v z := by
-  sorry
+    lap₁ u z = lap₁ v z :=
+  (laplacian_congr_nhds (f₁ := fun w => u (w, z.2)) (f₂ := fun w => v (w, z.2))
+    ((tendsto_slice₁ z).eventually h)).self_of_nhds
 
 theorem lap₂_congr_nhds {u v : ℂ × ℂ → ℂ} {z : ℂ × ℂ} (h : u =ᶠ[𝓝 z] v) :
-    lap₂ u z = lap₂ v z := by
-  sorry
+    lap₂ u z = lap₂ v z :=
+  (laplacian_congr_nhds (f₁ := fun w => u (z.1, w)) (f₂ := fun w => v (z.1, w))
+    ((tendsto_slice₂ z).eventually h)).self_of_nhds
 
 theorem _root_.Filter.EventuallyEq.d₁ {u v : ℂ × ℂ → ℂ} {z : ℂ × ℂ} (h : u =ᶠ[𝓝 z] v) :
     RudinDiag.d₁ u =ᶠ[𝓝 z] RudinDiag.d₁ v := by
-  sorry
+  filter_upwards [h.eventuallyEq_nhds] with y hy using d₁_congr_nhds hy
 
 theorem _root_.Filter.EventuallyEq.d₁b {u v : ℂ × ℂ → ℂ} {z : ℂ × ℂ} (h : u =ᶠ[𝓝 z] v) :
     RudinDiag.d₁b u =ᶠ[𝓝 z] RudinDiag.d₁b v := by
-  sorry
+  filter_upwards [h.eventuallyEq_nhds] with y hy using d₁b_congr_nhds hy
 
 theorem _root_.Filter.EventuallyEq.d₂ {u v : ℂ × ℂ → ℂ} {z : ℂ × ℂ} (h : u =ᶠ[𝓝 z] v) :
     RudinDiag.d₂ u =ᶠ[𝓝 z] RudinDiag.d₂ v := by
-  sorry
+  filter_upwards [h.eventuallyEq_nhds] with y hy using d₂_congr_nhds hy
 
 theorem _root_.Filter.EventuallyEq.d₂b {u v : ℂ × ℂ → ℂ} {z : ℂ × ℂ} (h : u =ᶠ[𝓝 z] v) :
     RudinDiag.d₂b u =ᶠ[𝓝 z] RudinDiag.d₂b v := by
-  sorry
+  filter_upwards [h.eventuallyEq_nhds] with y hy using d₂b_congr_nhds hy
+
+theorem _root_.Filter.EventuallyEq.lap₁ {u v : ℂ × ℂ → ℂ} {z : ℂ × ℂ} (h : u =ᶠ[𝓝 z] v) :
+    RudinDiag.lap₁ u =ᶠ[𝓝 z] RudinDiag.lap₁ v := by
+  filter_upwards [h.eventuallyEq_nhds] with y hy using lap₁_congr_nhds hy
+
+theorem _root_.Filter.EventuallyEq.lap₂ {u v : ℂ × ℂ → ℂ} {z : ℂ × ℂ} (h : u =ᶠ[𝓝 z] v) :
+    RudinDiag.lap₂ u =ᶠ[𝓝 z] RudinDiag.lap₂ v := by
+  filter_upwards [h.eventuallyEq_nhds] with y hy using lap₂_congr_nhds hy
 
 /-! ### Swapping the variables (definitional) -/
 
@@ -336,104 +573,559 @@ theorem d₂b_comp_swap (u : ℂ × ℂ → ℂ) : d₂b (fun x => u x.swap) = f
 /-- The partial Wirtinger derivatives in terms of the joint real derivative. -/
 theorem d₁_eq_fderiv {u : ℂ × ℂ → ℂ} {z : ℂ × ℂ} (h : DifferentiableAt ℝ u z) :
     d₁ u z = (fderiv ℝ u z (1, 0) - I * fderiv ℝ u z (I, 0)) / 2 := by
-  sorry
+  simp only [d₁, wirt, (hasFDerivAt_slice₁ h.hasFDerivAt).fderiv, ContinuousLinearMap.comp_apply,
+    ContinuousLinearMap.inl_apply]
 
 theorem d₁b_eq_fderiv {u : ℂ × ℂ → ℂ} {z : ℂ × ℂ} (h : DifferentiableAt ℝ u z) :
     d₁b u z = (fderiv ℝ u z (1, 0) + I * fderiv ℝ u z (I, 0)) / 2 := by
-  sorry
+  simp only [d₁b, wirtBar, (hasFDerivAt_slice₁ h.hasFDerivAt).fderiv,
+    ContinuousLinearMap.comp_apply, ContinuousLinearMap.inl_apply]
 
 theorem d₂_eq_fderiv {u : ℂ × ℂ → ℂ} {z : ℂ × ℂ} (h : DifferentiableAt ℝ u z) :
     d₂ u z = (fderiv ℝ u z (0, 1) - I * fderiv ℝ u z (0, I)) / 2 := by
-  sorry
+  simp only [d₂, wirt, (hasFDerivAt_slice₂ h.hasFDerivAt).fderiv, ContinuousLinearMap.comp_apply,
+    ContinuousLinearMap.inr_apply]
 
 theorem d₂b_eq_fderiv {u : ℂ × ℂ → ℂ} {z : ℂ × ℂ} (h : DifferentiableAt ℝ u z) :
     d₂b u z = (fderiv ℝ u z (0, 1) + I * fderiv ℝ u z (0, I)) / 2 := by
-  sorry
+  simp only [d₂b, wirtBar, (hasFDerivAt_slice₂ h.hasFDerivAt).fderiv,
+    ContinuousLinearMap.comp_apply, ContinuousLinearMap.inr_apply]
+
+/-! ### The four partial operators as instances of `wop` -/
+
+/-- Labels for the four partial Wirtinger operators `∂₁, ∂̄₁, ∂₂, ∂̄₂`. -/
+inductive PW
+  | d1
+  | d1b
+  | d2
+  | d2b
+
+namespace PW
+
+/-- The operator with a given label. -/
+def op : PW → (ℂ × ℂ → ℂ) → ℂ × ℂ → ℂ
+  | d1 => RudinDiag.d₁
+  | d1b => RudinDiag.d₁b
+  | d2 => RudinDiag.d₂
+  | d2b => RudinDiag.d₂b
+
+/-- First direction. -/
+def a : PW → ℂ × ℂ
+  | d1 => (1, 0)
+  | d1b => (1, 0)
+  | d2 => (0, 1)
+  | d2b => (0, 1)
+
+/-- Second direction. -/
+def b : PW → ℂ × ℂ
+  | d1 => (I, 0)
+  | d1b => (I, 0)
+  | d2 => (0, I)
+  | d2b => (0, I)
+
+/-- The coefficient of the second direction. -/
+def s : PW → ℂ
+  | d1 => -I
+  | d1b => I
+  | d2 => -I
+  | d2b => I
+
+theorem op_eq_wop (o : PW) {u : ℂ × ℂ → ℂ} {x : ℂ × ℂ} (h : DifferentiableAt ℝ u x) :
+    o.op u x = wop o.a o.b o.s u x := by
+  cases o <;> simp only [op, a, b, s, wop, d₁_eq_fderiv h, d₁b_eq_fderiv h, d₂_eq_fderiv h,
+      d₂b_eq_fderiv h] <;> ring
+
+theorem congr_nhds (o : PW) {u v : ℂ × ℂ → ℂ} {z : ℂ × ℂ} (h : u =ᶠ[𝓝 z] v) :
+    o.op u z = o.op v z := by
+  cases o
+  · exact d₁_congr_nhds h
+  · exact d₁b_congr_nhds h
+  · exact d₂_congr_nhds h
+  · exact d₂b_congr_nhds h
+
+theorem eventuallyEq_wop (o : PW) {u : ℂ × ℂ → ℂ} {z : ℂ × ℂ}
+    (h : ∀ᶠ x in 𝓝 z, DifferentiableAt ℝ u x) : o.op u =ᶠ[𝓝 z] wop o.a o.b o.s u :=
+  h.mono fun _ hx => o.op_eq_wop hx
+
+theorem contDiffAt (o : PW) {n : ℕ} {u : ℂ × ℂ → ℂ} {z : ℂ × ℂ}
+    (h : ContDiffAt ℝ (n + 1) u z) : ContDiffAt ℝ n (o.op u) z :=
+  (contDiffAt_wop h).congr_of_eventuallyEq
+    (o.eventuallyEq_wop (eventually_differentiableAt_of_contDiffAt h))
+
+/-- Any two partial Wirtinger operators commute on `C²` functions. -/
+theorem comm (o o' : PW) {u : ℂ × ℂ → ℂ} {z : ℂ × ℂ} (h : ContDiffAt ℝ 2 u z) :
+    o.op (o'.op u) z = o'.op (o.op u) z := by
+  have hev := eventually_differentiableAt_of_contDiffAt (n := 1) h
+  have hd := differentiableAt_fderiv_of_contDiffAt h
+  rw [o.congr_nhds (o'.eventuallyEq_wop hev), o'.congr_nhds (o.eventuallyEq_wop hev),
+    o.op_eq_wop (differentiableAt_wop hd), o'.op_eq_wop (differentiableAt_wop hd)]
+  exact wop_comm (h.isSymmSndFDerivAt (by simp)) hd
+
+/-- Eventual form of `PW.comm`. -/
+theorem comm_eventually (o o' : PW) {u : ℂ × ℂ → ℂ} {z : ℂ × ℂ} (h : ContDiffAt ℝ 2 u z) :
+    o.op (o'.op u) =ᶠ[𝓝 z] o'.op (o.op u) := by
+  filter_upwards [h.eventually (by simp)] with y hy using comm o o' hy
+
+end PW
 
 theorem contDiffAt_d₁ {n : ℕ} {u : ℂ × ℂ → ℂ} {z : ℂ × ℂ} (h : ContDiffAt ℝ (n + 1) u z) :
-    ContDiffAt ℝ n (d₁ u) z := by
-  sorry
+    ContDiffAt ℝ n (d₁ u) z :=
+  PW.d1.contDiffAt h
 
 theorem contDiffAt_d₁b {n : ℕ} {u : ℂ × ℂ → ℂ} {z : ℂ × ℂ} (h : ContDiffAt ℝ (n + 1) u z) :
-    ContDiffAt ℝ n (d₁b u) z := by
-  sorry
+    ContDiffAt ℝ n (d₁b u) z :=
+  PW.d1b.contDiffAt h
 
 theorem contDiffAt_d₂ {n : ℕ} {u : ℂ × ℂ → ℂ} {z : ℂ × ℂ} (h : ContDiffAt ℝ (n + 1) u z) :
-    ContDiffAt ℝ n (d₂ u) z := by
-  sorry
+    ContDiffAt ℝ n (d₂ u) z :=
+  PW.d2.contDiffAt h
 
 theorem contDiffAt_d₂b {n : ℕ} {u : ℂ × ℂ → ℂ} {z : ℂ × ℂ} (h : ContDiffAt ℝ (n + 1) u z) :
-    ContDiffAt ℝ n (d₂b u) z := by
-  sorry
+    ContDiffAt ℝ n (d₂b u) z :=
+  PW.d2b.contDiffAt h
 
 /-- Partial Wirtinger derivatives commute for `C²` functions (all six pairs are recorded). -/
 theorem d₁_d₂_comm {u : ℂ × ℂ → ℂ} {z : ℂ × ℂ} (h : ContDiffAt ℝ 2 u z) :
-    d₁ (d₂ u) z = d₂ (d₁ u) z := by
-  sorry
+    d₁ (d₂ u) z = d₂ (d₁ u) z :=
+  PW.comm .d1 .d2 h
 
 theorem d₁b_d₂b_comm {u : ℂ × ℂ → ℂ} {z : ℂ × ℂ} (h : ContDiffAt ℝ 2 u z) :
-    d₁b (d₂b u) z = d₂b (d₁b u) z := by
-  sorry
+    d₁b (d₂b u) z = d₂b (d₁b u) z :=
+  PW.comm .d1b .d2b h
 
 theorem d₁_d₂b_comm {u : ℂ × ℂ → ℂ} {z : ℂ × ℂ} (h : ContDiffAt ℝ 2 u z) :
-    d₁ (d₂b u) z = d₂b (d₁ u) z := by
-  sorry
+    d₁ (d₂b u) z = d₂b (d₁ u) z :=
+  PW.comm .d1 .d2b h
 
 theorem d₁b_d₂_comm {u : ℂ × ℂ → ℂ} {z : ℂ × ℂ} (h : ContDiffAt ℝ 2 u z) :
-    d₁b (d₂ u) z = d₂ (d₁b u) z := by
-  sorry
+    d₁b (d₂ u) z = d₂ (d₁b u) z :=
+  PW.comm .d1b .d2 h
 
 theorem d₁_d₁b_comm {u : ℂ × ℂ → ℂ} {z : ℂ × ℂ} (h : ContDiffAt ℝ 2 u z) :
-    d₁ (d₁b u) z = d₁b (d₁ u) z := by
-  sorry
+    d₁ (d₁b u) z = d₁b (d₁ u) z :=
+  PW.comm .d1 .d1b h
 
 theorem d₂_d₂b_comm {u : ℂ × ℂ → ℂ} {z : ℂ × ℂ} (h : ContDiffAt ℝ 2 u z) :
-    d₂ (d₂b u) z = d₂b (d₂ u) z := by
-  sorry
+    d₂ (d₂b u) z = d₂b (d₂ u) z :=
+  PW.comm .d2 .d2b h
 
 theorem lap₁_eq {u : ℂ × ℂ → ℂ} {z : ℂ × ℂ} (h : ContDiffAt ℝ 2 u z) :
-    lap₁ u z = 4 * d₁ (d₁b u) z := by
-  sorry
+    lap₁ u z = 4 * d₁ (d₁b u) z :=
+  laplacian_eq_four_wirt_wirtBar (h.comp z.1 (contDiffAt_id.prodMk contDiffAt_const))
 
 theorem lap₂_eq {u : ℂ × ℂ → ℂ} {z : ℂ × ℂ} (h : ContDiffAt ℝ 2 u z) :
-    lap₂ u z = 4 * d₂ (d₂b u) z := by
-  sorry
+    lap₂ u z = 4 * d₂ (d₂b u) z :=
+  laplacian_eq_four_wirt_wirtBar (h.comp z.2 (contDiffAt_const.prodMk contDiffAt_id))
+
+/-! ### Holomorphic functions of two variables -/
+
+theorem hasDerivAt_slice₁_of_differentiableAt {f : ℂ × ℂ → ℂ} {z : ℂ × ℂ}
+    (h : DifferentiableAt ℂ f z) :
+    HasDerivAt (fun w => f (w, z.2)) (fderiv ℂ f z (1, 0)) z.1 := by
+  simpa using (hasFDerivAt_slice₁ h.hasFDerivAt).hasDerivAt
+
+theorem hasDerivAt_slice₂_of_differentiableAt {f : ℂ × ℂ → ℂ} {z : ℂ × ℂ}
+    (h : DifferentiableAt ℂ f z) :
+    HasDerivAt (fun w => f (z.1, w)) (fderiv ℂ f z (0, 1)) z.2 := by
+  simpa using (hasFDerivAt_slice₂ h.hasFDerivAt).hasDerivAt
 
 /-- For a holomorphic function of two variables, `∂̄ⱼ f = 0` and `∂ⱼ f` is the complex
 partial derivative. -/
 theorem d₁b_of_differentiableAt {f : ℂ × ℂ → ℂ} {z : ℂ × ℂ} (h : DifferentiableAt ℂ f z) :
-    d₁b f z = 0 := by
-  sorry
+    d₁b f z = 0 :=
+  wirtBar_of_differentiableAt (hasDerivAt_slice₁_of_differentiableAt h).differentiableAt
 
 theorem d₂b_of_differentiableAt {f : ℂ × ℂ → ℂ} {z : ℂ × ℂ} (h : DifferentiableAt ℂ f z) :
-    d₂b f z = 0 := by
-  sorry
+    d₂b f z = 0 :=
+  wirtBar_of_differentiableAt (hasDerivAt_slice₂_of_differentiableAt h).differentiableAt
 
 theorem d₁_of_differentiableAt {f : ℂ × ℂ → ℂ} {z : ℂ × ℂ} (h : DifferentiableAt ℂ f z) :
-    d₁ f z = fderiv ℂ f z (1, 0) := by
-  sorry
+    d₁ f z = fderiv ℂ f z (1, 0) :=
+  (wirt_of_differentiableAt (hasDerivAt_slice₁_of_differentiableAt h).differentiableAt).trans
+    (hasDerivAt_slice₁_of_differentiableAt h).deriv
 
 theorem d₂_of_differentiableAt {f : ℂ × ℂ → ℂ} {z : ℂ × ℂ} (h : DifferentiableAt ℂ f z) :
-    d₂ f z = fderiv ℂ f z (0, 1) := by
-  sorry
+    d₂ f z = fderiv ℂ f z (0, 1) :=
+  (wirt_of_differentiableAt (hasDerivAt_slice₂_of_differentiableAt h).differentiableAt).trans
+    (hasDerivAt_slice₂_of_differentiableAt h).deriv
+
+theorem d₁_eventuallyEq_fderiv {f : ℂ × ℂ → ℂ} {z : ℂ × ℂ} (hf : AnalyticAt ℂ f z) :
+    d₁ f =ᶠ[𝓝 z] fun x => fderiv ℂ f x (1, 0) := by
+  filter_upwards [hf.eventually_analyticAt] with x hx using
+    d₁_of_differentiableAt hx.differentiableAt
+
+theorem d₂_eventuallyEq_fderiv {f : ℂ × ℂ → ℂ} {z : ℂ × ℂ} (hf : AnalyticAt ℂ f z) :
+    d₂ f =ᶠ[𝓝 z] fun x => fderiv ℂ f x (0, 1) := by
+  filter_upwards [hf.eventually_analyticAt] with x hx using
+    d₂_of_differentiableAt hx.differentiableAt
+
+theorem d₁b_eventuallyEq_zero {f : ℂ × ℂ → ℂ} {z : ℂ × ℂ} (hf : AnalyticAt ℂ f z) :
+    d₁b f =ᶠ[𝓝 z] fun _ => 0 := by
+  filter_upwards [hf.eventually_analyticAt] with x hx using
+    d₁b_of_differentiableAt hx.differentiableAt
+
+theorem d₂b_eventuallyEq_zero {f : ℂ × ℂ → ℂ} {z : ℂ × ℂ} (hf : AnalyticAt ℂ f z) :
+    d₂b f =ᶠ[𝓝 z] fun _ => 0 := by
+  filter_upwards [hf.eventually_analyticAt] with x hx using
+    d₂b_of_differentiableAt hx.differentiableAt
+
+/-- The partial derivatives of a function analytic at `z` are analytic at `z`. -/
+theorem analyticAt_d₁ {f : ℂ × ℂ → ℂ} {z : ℂ × ℂ} (hf : AnalyticAt ℂ f z) :
+    AnalyticAt ℂ (d₁ f) z := by
+  obtain ⟨V, hV, hVo, hzV⟩ := mem_nhds_iff.mp hf.eventually_analyticAt
+  have hfV : AnalyticOnNhd ℂ f V := fun x hx => hV hx
+  have h1 : AnalyticAt ℂ (fun x => fderiv ℂ f x (1, 0)) z :=
+    ((ContinuousLinearMap.apply ℂ ℂ ((1 : ℂ), (0 : ℂ))).analyticAt _).comp
+      (hfV.fderiv z hzV)
+  exact h1.congr (d₁_eventuallyEq_fderiv hf).symm
+
+theorem analyticAt_d₂ {f : ℂ × ℂ → ℂ} {z : ℂ × ℂ} (hf : AnalyticAt ℂ f z) :
+    AnalyticAt ℂ (d₂ f) z := by
+  obtain ⟨V, hV, hVo, hzV⟩ := mem_nhds_iff.mp hf.eventually_analyticAt
+  have hfV : AnalyticOnNhd ℂ f V := fun x hx => hV hx
+  have h1 : AnalyticAt ℂ (fun x => fderiv ℂ f x (0, 1)) z :=
+    ((ContinuousLinearMap.apply ℂ ℂ ((0 : ℂ), (1 : ℂ))).analyticAt _).comp
+      (hfV.fderiv z hzV)
+  exact h1.congr (d₂_eventuallyEq_fderiv hf).symm
 
 /-- The partial derivatives of a holomorphic function are holomorphic. -/
-theorem analyticOnNhd_d₁ {f : ℂ × ℂ → ℂ} {U : Set (ℂ × ℂ)} (hU : IsOpen U)
-    (hf : AnalyticOnNhd ℂ f U) : AnalyticOnNhd ℂ (d₁ f) U := by
-  sorry
+theorem analyticOnNhd_d₁ {f : ℂ × ℂ → ℂ} {U : Set (ℂ × ℂ)} (_hU : IsOpen U)
+    (hf : AnalyticOnNhd ℂ f U) : AnalyticOnNhd ℂ (d₁ f) U :=
+  fun x hx => analyticAt_d₁ (hf x hx)
 
-theorem analyticOnNhd_d₂ {f : ℂ × ℂ → ℂ} {U : Set (ℂ × ℂ)} (hU : IsOpen U)
-    (hf : AnalyticOnNhd ℂ f U) : AnalyticOnNhd ℂ (d₂ f) U := by
-  sorry
+theorem analyticOnNhd_d₂ {f : ℂ × ℂ → ℂ} {U : Set (ℂ × ℂ)} (_hU : IsOpen U)
+    (hf : AnalyticOnNhd ℂ f U) : AnalyticOnNhd ℂ (d₂ f) U :=
+  fun x hx => analyticAt_d₂ (hf x hx)
 
 /-- Derivatives of slices of a holomorphic function. -/
 theorem deriv_slice₁ {u : ℂ × ℂ → ℂ} {z : ℂ × ℂ} (hu : AnalyticAt ℂ u z) :
-    deriv (fun w => u (w, z.2)) z.1 = d₁ u z := by
-  sorry
+    deriv (fun w => u (w, z.2)) z.1 = d₁ u z :=
+  (hasDerivAt_slice₁_of_differentiableAt hu.differentiableAt).deriv.trans
+    (d₁_of_differentiableAt hu.differentiableAt).symm
 
 theorem deriv_slice₂ {u : ℂ × ℂ → ℂ} {z : ℂ × ℂ} (hu : AnalyticAt ℂ u z) :
-    deriv (fun w => u (z.1, w)) z.2 = d₂ u z := by
-  sorry
+    deriv (fun w => u (z.1, w)) z.2 = d₂ u z :=
+  (hasDerivAt_slice₂_of_differentiableAt hu.differentiableAt).deriv.trans
+    (d₂_of_differentiableAt hu.differentiableAt).symm
+
+/-! ## Calculus rules for the partial operators
+
+Two-variable versions of the one-variable rules, obtained on slices, and the derivatives of
+`z₁ - z₂` and of its conjugate. -/
+
+section Rules
+
+variable {u v : ℂ × ℂ → ℂ} {z : ℂ × ℂ}
+
+/-- Complex conjugation preserves real differentiability. -/
+@[fun_prop]
+theorem differentiableAt_conj {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
+    {f : E → ℂ} {x : E} (h : DifferentiableAt ℝ f x) :
+    DifferentiableAt ℝ (fun y => conj (f y)) x :=
+  conjCLE.differentiableAt.comp x h
+
+/-- Complex conjugation preserves real smoothness. -/
+@[fun_prop]
+theorem contDiffAt_conj {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
+    {n : WithTop ℕ∞} {f : E → ℂ} {x : E} (h : ContDiffAt ℝ n f x) :
+    ContDiffAt ℝ n (fun y => conj (f y)) x :=
+  conjCLE.contDiff.contDiffAt.comp x h
+
+theorem d₁_add (hu : DifferentiableAt ℝ u z) (hv : DifferentiableAt ℝ v z) :
+    d₁ (fun x => u x + v x) z = d₁ u z + d₁ v z :=
+  wirt_add (differentiableAt_slice₁ hu) (differentiableAt_slice₁ hv)
+
+theorem d₁b_add (hu : DifferentiableAt ℝ u z) (hv : DifferentiableAt ℝ v z) :
+    d₁b (fun x => u x + v x) z = d₁b u z + d₁b v z :=
+  wirtBar_add (differentiableAt_slice₁ hu) (differentiableAt_slice₁ hv)
+
+theorem d₂_add (hu : DifferentiableAt ℝ u z) (hv : DifferentiableAt ℝ v z) :
+    d₂ (fun x => u x + v x) z = d₂ u z + d₂ v z :=
+  wirt_add (differentiableAt_slice₂ hu) (differentiableAt_slice₂ hv)
+
+theorem d₂b_add (hu : DifferentiableAt ℝ u z) (hv : DifferentiableAt ℝ v z) :
+    d₂b (fun x => u x + v x) z = d₂b u z + d₂b v z :=
+  wirtBar_add (differentiableAt_slice₂ hu) (differentiableAt_slice₂ hv)
+
+theorem d₁_sub (hu : DifferentiableAt ℝ u z) (hv : DifferentiableAt ℝ v z) :
+    d₁ (fun x => u x - v x) z = d₁ u z - d₁ v z :=
+  wirt_sub (differentiableAt_slice₁ hu) (differentiableAt_slice₁ hv)
+
+theorem d₁b_sub (hu : DifferentiableAt ℝ u z) (hv : DifferentiableAt ℝ v z) :
+    d₁b (fun x => u x - v x) z = d₁b u z - d₁b v z :=
+  wirtBar_sub (differentiableAt_slice₁ hu) (differentiableAt_slice₁ hv)
+
+theorem d₂_sub (hu : DifferentiableAt ℝ u z) (hv : DifferentiableAt ℝ v z) :
+    d₂ (fun x => u x - v x) z = d₂ u z - d₂ v z :=
+  wirt_sub (differentiableAt_slice₂ hu) (differentiableAt_slice₂ hv)
+
+theorem d₂b_sub (hu : DifferentiableAt ℝ u z) (hv : DifferentiableAt ℝ v z) :
+    d₂b (fun x => u x - v x) z = d₂b u z - d₂b v z :=
+  wirtBar_sub (differentiableAt_slice₂ hu) (differentiableAt_slice₂ hv)
+
+theorem d₁_neg (u : ℂ × ℂ → ℂ) (z : ℂ × ℂ) : d₁ (fun x => -u x) z = -d₁ u z := wirt_neg _ _
+
+theorem d₁b_neg (u : ℂ × ℂ → ℂ) (z : ℂ × ℂ) : d₁b (fun x => -u x) z = -d₁b u z :=
+  wirtBar_neg _ _
+
+theorem d₂_neg (u : ℂ × ℂ → ℂ) (z : ℂ × ℂ) : d₂ (fun x => -u x) z = -d₂ u z := wirt_neg _ _
+
+theorem d₂b_neg (u : ℂ × ℂ → ℂ) (z : ℂ × ℂ) : d₂b (fun x => -u x) z = -d₂b u z :=
+  wirtBar_neg _ _
+
+theorem d₁_const (c : ℂ) (z : ℂ × ℂ) : d₁ (fun _ => c) z = 0 := wirt_const c z.1
+
+theorem d₁b_const (c : ℂ) (z : ℂ × ℂ) : d₁b (fun _ => c) z = 0 := wirtBar_const c z.1
+
+theorem d₂_const (c : ℂ) (z : ℂ × ℂ) : d₂ (fun _ => c) z = 0 := wirt_const c z.2
+
+theorem d₂b_const (c : ℂ) (z : ℂ × ℂ) : d₂b (fun _ => c) z = 0 := wirtBar_const c z.2
+
+theorem d₁_const_mul (c : ℂ) (hu : DifferentiableAt ℝ u z) :
+    d₁ (fun x => c * u x) z = c * d₁ u z :=
+  wirt_const_mul c (differentiableAt_slice₁ hu)
+
+theorem d₁b_const_mul (c : ℂ) (hu : DifferentiableAt ℝ u z) :
+    d₁b (fun x => c * u x) z = c * d₁b u z :=
+  wirtBar_const_mul c (differentiableAt_slice₁ hu)
+
+theorem d₂_const_mul (c : ℂ) (hu : DifferentiableAt ℝ u z) :
+    d₂ (fun x => c * u x) z = c * d₂ u z :=
+  wirt_const_mul c (differentiableAt_slice₂ hu)
+
+theorem d₂b_const_mul (c : ℂ) (hu : DifferentiableAt ℝ u z) :
+    d₂b (fun x => c * u x) z = c * d₂b u z :=
+  wirtBar_const_mul c (differentiableAt_slice₂ hu)
+
+/-- Leibniz rule for `∂₁`. -/
+theorem d₁_mul (hu : DifferentiableAt ℝ u z) (hv : DifferentiableAt ℝ v z) :
+    d₁ (fun x => u x * v x) z = d₁ u z * v z + u z * d₁ v z :=
+  wirt_mul (differentiableAt_slice₁ hu) (differentiableAt_slice₁ hv)
+
+/-- Leibniz rule for `∂̄₁`. -/
+theorem d₁b_mul (hu : DifferentiableAt ℝ u z) (hv : DifferentiableAt ℝ v z) :
+    d₁b (fun x => u x * v x) z = d₁b u z * v z + u z * d₁b v z :=
+  wirtBar_mul (differentiableAt_slice₁ hu) (differentiableAt_slice₁ hv)
+
+/-- Leibniz rule for `∂₂`. -/
+theorem d₂_mul (hu : DifferentiableAt ℝ u z) (hv : DifferentiableAt ℝ v z) :
+    d₂ (fun x => u x * v x) z = d₂ u z * v z + u z * d₂ v z :=
+  wirt_mul (differentiableAt_slice₂ hu) (differentiableAt_slice₂ hv)
+
+/-- Leibniz rule for `∂̄₂`. -/
+theorem d₂b_mul (hu : DifferentiableAt ℝ u z) (hv : DifferentiableAt ℝ v z) :
+    d₂b (fun x => u x * v x) z = d₂b u z * v z + u z * d₂b v z :=
+  wirtBar_mul (differentiableAt_slice₂ hu) (differentiableAt_slice₂ hv)
+
+theorem d₁_conj (u : ℂ × ℂ → ℂ) (z : ℂ × ℂ) :
+    d₁ (fun x => conj (u x)) z = conj (d₁b u z) := wirt_conj _ _
+
+theorem d₁b_conj (u : ℂ × ℂ → ℂ) (z : ℂ × ℂ) :
+    d₁b (fun x => conj (u x)) z = conj (d₁ u z) := wirtBar_conj _ _
+
+theorem d₂_conj (u : ℂ × ℂ → ℂ) (z : ℂ × ℂ) :
+    d₂ (fun x => conj (u x)) z = conj (d₂b u z) := wirt_conj _ _
+
+theorem d₂b_conj (u : ℂ × ℂ → ℂ) (z : ℂ × ℂ) :
+    d₂b (fun x => conj (u x)) z = conj (d₂ u z) := wirtBar_conj _ _
+
+/-- Function-level forms of the conjugation rules. -/
+theorem d₁_conj_eq (u : ℂ × ℂ → ℂ) : d₁ (fun x => conj (u x)) = fun x => conj (d₁b u x) :=
+  funext (d₁_conj u)
+
+theorem d₁b_conj_eq (u : ℂ × ℂ → ℂ) : d₁b (fun x => conj (u x)) = fun x => conj (d₁ u x) :=
+  funext (d₁b_conj u)
+
+theorem d₂_conj_eq (u : ℂ × ℂ → ℂ) : d₂ (fun x => conj (u x)) = fun x => conj (d₂b u x) :=
+  funext (d₂_conj u)
+
+theorem d₂b_conj_eq (u : ℂ × ℂ → ℂ) : d₂b (fun x => conj (u x)) = fun x => conj (d₂ u x) :=
+  funext (d₂b_conj u)
+
+/-- Chain rule with a holomorphic outer function. -/
+theorem d₁_comp {F : ℂ → ℂ} (hF : DifferentiableAt ℂ F (u z)) (hu : DifferentiableAt ℝ u z) :
+    d₁ (fun x => F (u x)) z = deriv F (u z) * d₁ u z :=
+  wirt_comp hF (differentiableAt_slice₁ hu)
+
+theorem d₁b_comp {F : ℂ → ℂ} (hF : DifferentiableAt ℂ F (u z)) (hu : DifferentiableAt ℝ u z) :
+    d₁b (fun x => F (u x)) z = deriv F (u z) * d₁b u z :=
+  wirtBar_comp hF (differentiableAt_slice₁ hu)
+
+theorem d₂_comp {F : ℂ → ℂ} (hF : DifferentiableAt ℂ F (u z)) (hu : DifferentiableAt ℝ u z) :
+    d₂ (fun x => F (u x)) z = deriv F (u z) * d₂ u z :=
+  wirt_comp hF (differentiableAt_slice₂ hu)
+
+theorem d₂b_comp {F : ℂ → ℂ} (hF : DifferentiableAt ℂ F (u z)) (hu : DifferentiableAt ℝ u z) :
+    d₂b (fun x => F (u x)) z = deriv F (u z) * d₂b u z :=
+  wirtBar_comp hF (differentiableAt_slice₂ hu)
+
+theorem d₁_pow (hu : DifferentiableAt ℝ u z) (n : ℕ) :
+    d₁ (fun x => u x ^ n) z = n * u z ^ (n - 1) * d₁ u z := by
+  rw [d₁_comp (F := fun w => w ^ n) (differentiableAt_pow n) hu, (hasDerivAt_pow n _).deriv]
+
+theorem d₁b_pow (hu : DifferentiableAt ℝ u z) (n : ℕ) :
+    d₁b (fun x => u x ^ n) z = n * u z ^ (n - 1) * d₁b u z := by
+  rw [d₁b_comp (F := fun w => w ^ n) (differentiableAt_pow n) hu, (hasDerivAt_pow n _).deriv]
+
+theorem d₂_pow (hu : DifferentiableAt ℝ u z) (n : ℕ) :
+    d₂ (fun x => u x ^ n) z = n * u z ^ (n - 1) * d₂ u z := by
+  rw [d₂_comp (F := fun w => w ^ n) (differentiableAt_pow n) hu, (hasDerivAt_pow n _).deriv]
+
+theorem d₂b_pow (hu : DifferentiableAt ℝ u z) (n : ℕ) :
+    d₂b (fun x => u x ^ n) z = n * u z ^ (n - 1) * d₂b u z := by
+  rw [d₂b_comp (F := fun w => w ^ n) (differentiableAt_pow n) hu, (hasDerivAt_pow n _).deriv]
+
+/-- Chain rule with a real outer function applied to a real-valued function. -/
+theorem d₁_ofReal_comp {χ : ℝ → ℝ} {g : ℂ × ℂ → ℝ} (hχ : DifferentiableAt ℝ χ (g z))
+    (hg : DifferentiableAt ℝ g z) :
+    d₁ (fun x => (χ (g x) : ℂ)) z = ((deriv χ (g z) : ℝ) : ℂ) * d₁ (fun x => (g x : ℂ)) z :=
+  wirt_ofReal_comp hχ (differentiableAt_slice₁ hg)
+
+theorem d₁b_ofReal_comp {χ : ℝ → ℝ} {g : ℂ × ℂ → ℝ} (hχ : DifferentiableAt ℝ χ (g z))
+    (hg : DifferentiableAt ℝ g z) :
+    d₁b (fun x => (χ (g x) : ℂ)) z = ((deriv χ (g z) : ℝ) : ℂ) * d₁b (fun x => (g x : ℂ)) z :=
+  wirtBar_ofReal_comp hχ (differentiableAt_slice₁ hg)
+
+theorem d₂_ofReal_comp {χ : ℝ → ℝ} {g : ℂ × ℂ → ℝ} (hχ : DifferentiableAt ℝ χ (g z))
+    (hg : DifferentiableAt ℝ g z) :
+    d₂ (fun x => (χ (g x) : ℂ)) z = ((deriv χ (g z) : ℝ) : ℂ) * d₂ (fun x => (g x : ℂ)) z :=
+  wirt_ofReal_comp hχ (differentiableAt_slice₂ hg)
+
+theorem d₂b_ofReal_comp {χ : ℝ → ℝ} {g : ℂ × ℂ → ℝ} (hχ : DifferentiableAt ℝ χ (g z))
+    (hg : DifferentiableAt ℝ g z) :
+    d₂b (fun x => (χ (g x) : ℂ)) z = ((deriv χ (g z) : ℝ) : ℂ) * d₂b (fun x => (g x : ℂ)) z :=
+  wirtBar_ofReal_comp hχ (differentiableAt_slice₂ hg)
+
+/-! ### The functions `z₁ - z₂` and `z̄₁ - z̄₂` -/
+
+theorem d₁_fst_sub_snd (z : ℂ × ℂ) : d₁ (fun x => x.1 - x.2) z = 1 := by
+  have h : HasDerivAt (fun w : ℂ => w - z.2) 1 z.1 := (hasDerivAt_id _).sub_const _
+  exact (wirt_of_differentiableAt h.differentiableAt).trans h.deriv
+
+theorem d₂_fst_sub_snd (z : ℂ × ℂ) : d₂ (fun x => x.1 - x.2) z = -1 := by
+  have h : HasDerivAt (fun w : ℂ => z.1 - w) (-1) z.2 := (hasDerivAt_id _).const_sub _
+  exact (wirt_of_differentiableAt h.differentiableAt).trans h.deriv
+
+theorem d₁b_fst_sub_snd (z : ℂ × ℂ) : d₁b (fun x => x.1 - x.2) z = 0 := by
+  have h : HasDerivAt (fun w : ℂ => w - z.2) 1 z.1 := (hasDerivAt_id _).sub_const _
+  exact wirtBar_of_differentiableAt h.differentiableAt
+
+theorem d₂b_fst_sub_snd (z : ℂ × ℂ) : d₂b (fun x => x.1 - x.2) z = 0 := by
+  have h : HasDerivAt (fun w : ℂ => z.1 - w) (-1) z.2 := (hasDerivAt_id _).const_sub _
+  exact wirtBar_of_differentiableAt h.differentiableAt
+
+theorem d₁_conj_fst_sub_snd (z : ℂ × ℂ) : d₁ (fun x => conj (x.1 - x.2)) z = 0 := by
+  rw [d₁_conj, d₁b_fst_sub_snd, map_zero]
+
+theorem d₂_conj_fst_sub_snd (z : ℂ × ℂ) : d₂ (fun x => conj (x.1 - x.2)) z = 0 := by
+  rw [d₂_conj, d₂b_fst_sub_snd, map_zero]
+
+theorem d₁b_conj_fst_sub_snd (z : ℂ × ℂ) : d₁b (fun x => conj (x.1 - x.2)) z = 1 := by
+  rw [d₁b_conj, d₁_fst_sub_snd, map_one]
+
+theorem d₂b_conj_fst_sub_snd (z : ℂ × ℂ) : d₂b (fun x => conj (x.1 - x.2)) z = -1 := by
+  rw [d₂b_conj, d₂_fst_sub_snd, map_neg, map_one]
+
+/-- `|w|²` as a complex number is `w w̄`. -/
+theorem ofReal_norm_sq_eq_mul_conj (w : ℂ) : ((‖w‖ ^ 2 : ℝ) : ℂ) = w * conj w := by
+  rw [Complex.mul_conj', ofReal_pow]
+
+/-! ### Antiholomorphic factors -/
+
+/-- The conjugate of a holomorphic function has vanishing holomorphic partial derivatives. -/
+theorem d₁_conj_of_differentiableAt {f : ℂ × ℂ → ℂ} (hf : DifferentiableAt ℂ f z) :
+    d₁ (fun x => conj (f x)) z = 0 := by
+  rw [d₁_conj, d₁b_of_differentiableAt hf, map_zero]
+
+theorem d₂_conj_of_differentiableAt {f : ℂ × ℂ → ℂ} (hf : DifferentiableAt ℂ f z) :
+    d₂ (fun x => conj (f x)) z = 0 := by
+  rw [d₂_conj, d₂b_of_differentiableAt hf, map_zero]
+
+/-! ### Dilations -/
+
+theorem d₁_comp_smul {r : ℝ} (hu : DifferentiableAt ℝ u (r • z)) :
+    d₁ (fun x => u (r • x)) z = r * d₁ u (r • z) := by
+  have e : (fun w => u (r • (w, z.2))) = fun w => (fun w' => u (w', (r • z).2)) ((r : ℂ) * w) := by
+    funext w
+    simp only [Prod.smul_mk, Prod.smul_snd, Complex.real_smul]
+  have h1 : (r • z).1 = (r : ℂ) * z.1 := by simp only [Prod.smul_fst, Complex.real_smul]
+  have hg : HasDerivAt (fun w : ℂ => (r : ℂ) * w) r z.1 := by
+    simpa using (hasDerivAt_id z.1).const_mul (r : ℂ)
+  have hs : DifferentiableAt ℝ (fun w' => u (w', (r • z).2)) ((r : ℂ) * z.1) :=
+    h1 ▸ differentiableAt_slice₁ hu
+  change wirt (fun w => u (r • (w, z.2))) z.1 = r * wirt (fun w => u (w, (r • z).2)) (r • z).1
+  rw [e, wirt_comp_holomorphic hs hg.differentiableAt, hg.deriv, h1]
+  ring
+
+theorem d₂_comp_smul {r : ℝ} (hu : DifferentiableAt ℝ u (r • z)) :
+    d₂ (fun x => u (r • x)) z = r * d₂ u (r • z) := by
+  have e : (fun w => u (r • (z.1, w))) = fun w => (fun w' => u ((r • z).1, w')) ((r : ℂ) * w) := by
+    funext w
+    simp only [Prod.smul_mk, Prod.smul_fst, Complex.real_smul]
+  have h1 : (r • z).2 = (r : ℂ) * z.2 := by simp only [Prod.smul_snd, Complex.real_smul]
+  have hg : HasDerivAt (fun w : ℂ => (r : ℂ) * w) r z.2 := by
+    simpa using (hasDerivAt_id z.2).const_mul (r : ℂ)
+  have hs : DifferentiableAt ℝ (fun w' => u ((r • z).1, w')) ((r : ℂ) * z.2) :=
+    h1 ▸ differentiableAt_slice₂ hu
+  change wirt (fun w => u (r • (z.1, w))) z.2 = r * wirt (fun w => u ((r • z).1, w)) (r • z).2
+  rw [e, wirt_comp_holomorphic hs hg.differentiableAt, hg.deriv, h1]
+  ring
+
+end Rules
+
+/-! ### Regularity of iterated partial derivatives -/
+
+namespace PW
+
+variable {u : ℂ × ℂ → ℂ} {z : ℂ × ℂ}
+
+theorem contDiffAt_three (o : PW) (h : ContDiffAt ℝ 4 u z) : ContDiffAt ℝ 3 (o.op u) z := by
+  exact_mod_cast o.contDiffAt (n := 3) (by exact_mod_cast h)
+
+theorem contDiffAt_two (o : PW) (h : ContDiffAt ℝ 3 u z) : ContDiffAt ℝ 2 (o.op u) z := by
+  exact_mod_cast o.contDiffAt (n := 2) (by exact_mod_cast h)
+
+theorem contDiffAt_one (o : PW) (h : ContDiffAt ℝ 2 u z) : ContDiffAt ℝ 1 (o.op u) z := by
+  exact_mod_cast o.contDiffAt (n := 1) (by exact_mod_cast h)
+
+theorem differentiableAt (o : PW) (h : ContDiffAt ℝ 2 u z) : DifferentiableAt ℝ (o.op u) z :=
+  (o.contDiffAt_one h).differentiableAt (by simp)
+
+theorem differentiableAt₂ (o o' : PW) (h : ContDiffAt ℝ 3 u z) :
+    DifferentiableAt ℝ (o.op (o'.op u)) z :=
+  o.differentiableAt (o'.contDiffAt_two h)
+
+theorem differentiableAt₃ (o o' o'' : PW) (h : ContDiffAt ℝ 4 u z) :
+    DifferentiableAt ℝ (o.op (o'.op (o''.op u))) z :=
+  o.differentiableAt₂ o' (o''.contDiffAt_three h)
+
+theorem congr_eventually (o : PW) {v : ℂ × ℂ → ℂ} (h : u =ᶠ[𝓝 z] v) :
+    o.op u =ᶠ[𝓝 z] o.op v := by
+  filter_upwards [h.eventuallyEq_nhds] with y hy using o.congr_nhds hy
+
+/-! Adjacent transpositions in compositions of three or four partial operators. -/
+
+theorem swap₁₂ (o₁ o₂ o₃ : PW) (h : ContDiffAt ℝ 3 u z) :
+    o₁.op (o₂.op (o₃.op u)) z = o₂.op (o₁.op (o₃.op u)) z :=
+  comm o₁ o₂ (o₃.contDiffAt_two h)
+
+theorem swap₂₃ (o₁ o₂ o₃ : PW) (h : ContDiffAt ℝ 2 u z) :
+    o₁.op (o₂.op (o₃.op u)) z = o₁.op (o₃.op (o₂.op u)) z :=
+  o₁.congr_nhds (comm_eventually o₂ o₃ h)
+
+theorem swap₁₂₄ (o₁ o₂ o₃ o₄ : PW) (h : ContDiffAt ℝ 4 u z) :
+    o₁.op (o₂.op (o₃.op (o₄.op u))) z = o₂.op (o₁.op (o₃.op (o₄.op u))) z :=
+  comm o₁ o₂ (o₃.contDiffAt_two (o₄.contDiffAt_three h))
+
+theorem swap₂₃₄ (o₁ o₂ o₃ o₄ : PW) (h : ContDiffAt ℝ 3 u z) :
+    o₁.op (o₂.op (o₃.op (o₄.op u))) z = o₁.op (o₃.op (o₂.op (o₄.op u))) z :=
+  o₁.congr_nhds (comm_eventually o₂ o₃ (o₄.contDiffAt_two h))
+
+theorem swap₃₄₄ (o₁ o₂ o₃ o₄ : PW) (h : ContDiffAt ℝ 2 u z) :
+    o₁.op (o₂.op (o₃.op (o₄.op u))) z = o₁.op (o₂.op (o₄.op (o₃.op u))) z :=
+  o₁.congr_nhds (o₂.congr_eventually (comm_eventually o₃ o₄ h))
+
+end PW
 
 end RudinDiag
 
@@ -441,7 +1133,7 @@ end -- noncomputable section
 
 end -- module section
 
-/-! ## Module `RudinDiag.Operators` (SHA-256 `233a41d95db760b6…`) -/
+/-! ## Module `RudinDiag.Operators` (SHA-256 `d9f920271145134a…`) -/
 
 section
 
@@ -455,6 +1147,10 @@ For constants `c₁ c₂ : ℂ` we consider
 * `𝓛 = 𝓛_{-1,1}` is the paper's `𝓛u = ∂₁∂₂((z₁-z₂)u)` (`Lop_eq_paper`);
 * `𝓛_k = 𝓛_{-1,k-1}` is the paper's `(eq:Lkdef)` (`Lop_weighted_eq_paper`);
 * `𝒬 = 𝒬_{-1,1}`, `𝒬_k = 𝒬_{-1,k-1}`.
+
+The fourth-order identities (`sixteen_Qop_eq_lap₂_Wk`, `Qop_eq_Lbar_L`) are proved by
+expanding both sides into derivative monomials (`Qop_expand`, `d₂_d₂b_Wk`) and normalizing the
+order of the partial derivatives with the second-order commutation rules `PW.swap…`.
 
 Blueprint: `blueprint/modules/03-operators.md`.
 -/
@@ -481,10 +1177,121 @@ def Qop (c₁ c₂ : ℂ) (u : ℂ × ℂ → ℂ) : ℂ × ℂ → ℂ :=
 /-- The weight index of `𝓛_k`: the constants are `c₁ = -1`, `c₂ = k - 1`. -/
 abbrev weightConst (k : ℕ) : ℂ := (k : ℂ) - 1
 
+/-! ### Explicit forms and first derivatives of `𝓛u`, `𝓛̄u` -/
+
+/-- `𝓛u` as an explicit function. -/
+theorem Lop_eq_fun (c₁ c₂ : ℂ) (u : ℂ × ℂ → ℂ) :
+    Lop c₁ c₂ u = fun x => (x.1 - x.2) * d₁ (d₂ u) x + c₁ * d₁ u x + c₂ * d₂ u x := rfl
+
+/-- `𝓛̄u` as an explicit function. -/
+theorem LbarOp_eq_fun (c₁ c₂ : ℂ) (u : ℂ × ℂ → ℂ) :
+    LbarOp c₁ c₂ u = fun x => conj (x.1 - x.2) * d₁b (d₂b u) x + conj c₁ * d₁b u x +
+      conj c₂ * d₂b u x := rfl
+
+private theorem d₁_LbarOp_Operators {c₁ c₂ : ℂ} {u : ℂ × ℂ → ℂ} {y : ℂ × ℂ} (hy : ContDiffAt ℝ 3 u y) :
+    d₁ (LbarOp c₁ c₂ u) y = conj (y.1 - y.2) * d₁ (d₁b (d₂b u)) y + conj c₁ * d₁ (d₁b u) y +
+      conj c₂ * d₁ (d₂b u) y := by
+  have hP : DifferentiableAt ℝ (d₁b (d₂b u)) y := PW.differentiableAt₂ .d1b .d2b hy
+  have h1 : DifferentiableAt ℝ (d₁b u) y := PW.d1b.differentiableAt (hy.of_le (by norm_num))
+  have h2 : DifferentiableAt ℝ (d₂b u) y := PW.d2b.differentiableAt (hy.of_le (by norm_num))
+  rw [LbarOp_eq_fun]
+  simp (disch := fun_prop) only [d₁_add, d₁_mul, d₁_const, d₁_conj_fst_sub_snd, zero_mul,
+    zero_add]
+
+private theorem d₂_LbarOp_Operators {c₁ c₂ : ℂ} {u : ℂ × ℂ → ℂ} {y : ℂ × ℂ} (hy : ContDiffAt ℝ 3 u y) :
+    d₂ (LbarOp c₁ c₂ u) y = conj (y.1 - y.2) * d₂ (d₁b (d₂b u)) y + conj c₁ * d₂ (d₁b u) y +
+      conj c₂ * d₂ (d₂b u) y := by
+  have hP : DifferentiableAt ℝ (d₁b (d₂b u)) y := PW.differentiableAt₂ .d1b .d2b hy
+  have h1 : DifferentiableAt ℝ (d₁b u) y := PW.d1b.differentiableAt (hy.of_le (by norm_num))
+  have h2 : DifferentiableAt ℝ (d₂b u) y := PW.d2b.differentiableAt (hy.of_le (by norm_num))
+  rw [LbarOp_eq_fun]
+  simp (disch := fun_prop) only [d₂_add, d₂_mul, d₂_const, d₂_conj_fst_sub_snd, zero_mul,
+    zero_add]
+
+private theorem d₁b_Lop_Operators {c₁ c₂ : ℂ} {u : ℂ × ℂ → ℂ} {y : ℂ × ℂ} (hy : ContDiffAt ℝ 3 u y) :
+    d₁b (Lop c₁ c₂ u) y = (y.1 - y.2) * d₁b (d₁ (d₂ u)) y + c₁ * d₁b (d₁ u) y +
+      c₂ * d₁b (d₂ u) y := by
+  have hP : DifferentiableAt ℝ (d₁ (d₂ u)) y := PW.differentiableAt₂ .d1 .d2 hy
+  have h1 : DifferentiableAt ℝ (d₁ u) y := PW.d1.differentiableAt (hy.of_le (by norm_num))
+  have h2 : DifferentiableAt ℝ (d₂ u) y := PW.d2.differentiableAt (hy.of_le (by norm_num))
+  rw [Lop_eq_fun]
+  simp (disch := fun_prop) only [d₁b_add, d₁b_mul, d₁b_const, d₁b_fst_sub_snd, zero_mul,
+    zero_add]
+
+private theorem d₂b_Lop_Operators {c₁ c₂ : ℂ} {u : ℂ × ℂ → ℂ} {y : ℂ × ℂ} (hy : ContDiffAt ℝ 3 u y) :
+    d₂b (Lop c₁ c₂ u) y = (y.1 - y.2) * d₂b (d₁ (d₂ u)) y + c₁ * d₂b (d₁ u) y +
+      c₂ * d₂b (d₂ u) y := by
+  have hP : DifferentiableAt ℝ (d₁ (d₂ u)) y := PW.differentiableAt₂ .d1 .d2 hy
+  have h1 : DifferentiableAt ℝ (d₁ u) y := PW.d1.differentiableAt (hy.of_le (by norm_num))
+  have h2 : DifferentiableAt ℝ (d₂ u) y := PW.d2.differentiableAt (hy.of_le (by norm_num))
+  rw [Lop_eq_fun]
+  simp (disch := fun_prop) only [d₂b_add, d₂b_mul, d₂b_const, d₂b_fst_sub_snd, zero_mul,
+    zero_add]
+
+/-- Expansion of `𝒬u = 𝓛(𝓛̄u)` into nine derivative monomials. -/
+theorem Qop_expand (c₁ c₂ : ℂ) {u : ℂ × ℂ → ℂ} {z : ℂ × ℂ} (hu : ContDiffAt ℝ 4 u z) :
+    Qop c₁ c₂ u z =
+      (z.1 - z.2) * (conj (z.1 - z.2) * d₁ (d₂ (d₁b (d₂b u))) z +
+          conj c₁ * d₁ (d₂ (d₁b u)) z + conj c₂ * d₁ (d₂ (d₂b u)) z) +
+        c₁ * (conj (z.1 - z.2) * d₁ (d₁b (d₂b u)) z + conj c₁ * d₁ (d₁b u) z +
+          conj c₂ * d₁ (d₂b u) z) +
+        c₂ * (conj (z.1 - z.2) * d₂ (d₁b (d₂b u)) z + conj c₁ * d₂ (d₁b u) z +
+          conj c₂ * d₂ (d₂b u) z) := by
+  have hu3 : ContDiffAt ℝ 3 u z := hu.of_le (by norm_num)
+  have hev : d₂ (LbarOp c₁ c₂ u) =ᶠ[𝓝 z] fun y => conj (y.1 - y.2) * d₂ (d₁b (d₂b u)) y +
+      conj c₁ * d₂ (d₁b u) y + conj c₂ * d₂ (d₂b u) y := by
+    filter_upwards [hu3.eventually (by simp)] with y hy using d₂_LbarOp_Operators hy
+  have hP : DifferentiableAt ℝ (d₂ (d₁b (d₂b u))) z := PW.differentiableAt₃ .d2 .d1b .d2b hu
+  have h1 : DifferentiableAt ℝ (d₂ (d₁b u)) z := PW.differentiableAt₂ .d2 .d1b hu3
+  have h2 : DifferentiableAt ℝ (d₂ (d₂b u)) z := PW.differentiableAt₂ .d2 .d2b hu3
+  rw [Qop, Lop, d₁_congr_nhds hev, d₁_LbarOp_Operators hu3, d₂_LbarOp_Operators hu3]
+  simp (disch := fun_prop) only [d₁_add, d₁_mul, d₁_const, d₁_conj_fst_sub_snd, zero_mul,
+    zero_add]
+
+/-! ### Regularity -/
+
+private theorem natCast_succ_add_one_Operators (n : ℕ) :
+    (((n + 1 : ℕ) : WithTop ℕ∞) + 1) = (n : WithTop ℕ∞) + 2 := by
+  rw [Nat.cast_add, Nat.cast_one, add_assoc, one_add_one_eq_two]
+
+/-- `𝓛u` is `Cⁿ` where `u` is `Cⁿ⁺²`. -/
+theorem contDiffAt_Lop (c₁ c₂ : ℂ) {n : ℕ} {u : ℂ × ℂ → ℂ} {z : ℂ × ℂ}
+    (hu : ContDiffAt ℝ (n + 2) u z) : ContDiffAt ℝ n (Lop c₁ c₂ u) z := by
+  have hu1 : ContDiffAt ℝ ((n + 1 : ℕ) + 1) u z := by rwa [natCast_succ_add_one_Operators]
+  have h1 : ContDiffAt ℝ (n + 1 : ℕ) (d₂ u) z := PW.d2.contDiffAt hu1
+  have h2 : ContDiffAt ℝ n (d₁ (d₂ u)) z := PW.d1.contDiffAt (by exact_mod_cast h1)
+  have h3 : ContDiffAt ℝ n (d₁ u) z := (PW.d1.contDiffAt hu1).of_le (by simp)
+  have h4 : ContDiffAt ℝ n (d₂ u) z := h1.of_le (by simp)
+  rw [Lop_eq_fun]
+  fun_prop
+
+/-- `𝓛̄u` is `Cⁿ` where `u` is `Cⁿ⁺²`. -/
+theorem contDiffAt_LbarOp (c₁ c₂ : ℂ) {n : ℕ} {u : ℂ × ℂ → ℂ} {z : ℂ × ℂ}
+    (hu : ContDiffAt ℝ (n + 2) u z) : ContDiffAt ℝ n (LbarOp c₁ c₂ u) z := by
+  have hu1 : ContDiffAt ℝ ((n + 1 : ℕ) + 1) u z := by rwa [natCast_succ_add_one_Operators]
+  have h1 : ContDiffAt ℝ (n + 1 : ℕ) (d₂b u) z := PW.d2b.contDiffAt hu1
+  have h2 : ContDiffAt ℝ n (d₁b (d₂b u)) z := PW.d1b.contDiffAt (by exact_mod_cast h1)
+  have h3 : ContDiffAt ℝ n (d₁b u) z := (PW.d1b.contDiffAt hu1).of_le (by simp)
+  have h4 : ContDiffAt ℝ n (d₂b u) z := h1.of_le (by simp)
+  rw [LbarOp_eq_fun]
+  fun_prop
+
 /-- The paper's `𝓛 u = ∂₁∂₂((z₁-z₂)u)`, for `u` of class `C²` near `z`. -/
 theorem Lop_eq_paper {u : ℂ × ℂ → ℂ} {z : ℂ × ℂ} (hu : ContDiffAt ℝ 2 u z) :
     Lop (-1) 1 u z = d₁ (d₂ fun x => (x.1 - x.2) * u x) z := by
-  sorry
+  have hev : d₂ (fun x => (x.1 - x.2) * u x) =ᶠ[𝓝 z] fun y => (y.1 - y.2) * d₂ u y - u y := by
+    filter_upwards [eventually_differentiableAt_of_contDiffAt (n := 1) hu] with y hy
+    simp (disch := fun_prop) only [d₂_mul, d₂_fst_sub_snd]
+    ring
+  have h0 : DifferentiableAt ℝ u z := hu.differentiableAt (by simp)
+  have h1 : DifferentiableAt ℝ (d₂ u) z := PW.d2.differentiableAt hu
+  rw [d₁_congr_nhds hev, Lop]
+  simp (disch := fun_prop) only [↓d₁_fst_sub_snd, d₁_sub, d₁_mul]
+  ring
+
+/-- Off the diagonal, `δ ≠ 0` near `z`. -/
+theorem eventually_fst_ne_snd {z : ℂ × ℂ} (hz : z.1 ≠ z.2) : ∀ᶠ y in 𝓝 z, y.1 ≠ y.2 :=
+  (isOpen_ne_fun continuous_fst continuous_snd).mem_nhds hz
 
 /-- The paper's `(eq:Lkdef)` off the diagonal:
 `𝓛_k u = ∂₂((z₁-z₂)^{2-k} ∂₁((z₁-z₂)^{k-1} u))`. -/
@@ -493,12 +1300,57 @@ theorem Lop_weighted_eq_paper {k : ℕ} (hk : 2 ≤ k) {u : ℂ × ℂ → ℂ} 
     Lop (-1) (weightConst k) u z =
       d₂ (fun x => (x.1 - x.2) ^ (2 - (k : ℤ)) *
         d₁ (fun y => (y.1 - y.2) ^ (k - 1) * u y) x) z := by
-  sorry
+  obtain ⟨n, rfl⟩ : ∃ n, k = n + 2 := ⟨k - 2, by omega⟩
+  have hev : (fun x => (x.1 - x.2) ^ (2 - ((n + 2 : ℕ) : ℤ)) *
+      d₁ (fun y => (y.1 - y.2) ^ (n + 2 - 1) * u y) x) =ᶠ[𝓝 z]
+      fun y => ((n : ℂ) + 1) * u y + (y.1 - y.2) * d₁ u y := by
+    filter_upwards [eventually_fst_ne_snd hz,
+      eventually_differentiableAt_of_contDiffAt (n := 1) hu] with y hy hd
+    have hδ : y.1 - y.2 ≠ 0 := sub_ne_zero.mpr hy
+    simp (disch := fun_prop) only [d₁_mul, d₁_pow, d₁_fst_sub_snd]
+    rw [show n + 2 - 1 = n + 1 by omega, Nat.add_sub_cancel,
+      show (2 : ℤ) - ((n + 2 : ℕ) : ℤ) = -(n : ℤ) by push_cast; ring, zpow_neg, zpow_natCast]
+    field_simp
+    push_cast
+    ring
+  have h0 : DifferentiableAt ℝ u z := hu.differentiableAt (by simp)
+  have h1 : DifferentiableAt ℝ (d₁ u) z := PW.d1.differentiableAt hu
+  rw [d₂_congr_nhds hev, Lop, d₁_d₂_comm hu]
+  simp (disch := fun_prop) only [d₂_add, d₂_mul, d₂_const, d₂_fst_sub_snd]
+  push_cast [weightConst]
+  ring
 
 /-- `𝓛` and `𝓛̄` commute on `C⁴` functions, so `𝒬 = 𝓛𝓛̄ = 𝓛̄𝓛`. -/
 theorem Qop_eq_Lbar_L (c₁ c₂ : ℂ) {u : ℂ × ℂ → ℂ} {z : ℂ × ℂ} (hu : ContDiffAt ℝ 4 u z) :
     Qop c₁ c₂ u z = LbarOp c₁ c₂ (Lop c₁ c₂ u) z := by
-  sorry
+  have hu3 : ContDiffAt ℝ 3 u z := hu.of_le (by norm_num)
+  have hu2 : ContDiffAt ℝ 2 u z := hu.of_le (by norm_num)
+  have hev : d₂b (Lop c₁ c₂ u) =ᶠ[𝓝 z] fun y => (y.1 - y.2) * d₂b (d₁ (d₂ u)) y +
+      c₁ * d₂b (d₁ u) y + c₂ * d₂b (d₂ u) y := by
+    filter_upwards [hu3.eventually (by simp)] with y hy using d₂b_Lop_Operators hy
+  have hP : DifferentiableAt ℝ (d₂b (d₁ (d₂ u))) z := PW.differentiableAt₃ .d2b .d1 .d2 hu
+  have h1 : DifferentiableAt ℝ (d₂b (d₁ u)) z := PW.differentiableAt₂ .d2b .d1 hu3
+  have h2 : DifferentiableAt ℝ (d₂b (d₂ u)) z := PW.differentiableAt₂ .d2b .d2 hu3
+  have e1 : d₁b (d₂b (d₁ (d₂ u))) z = d₁ (d₂ (d₁b (d₂b u))) z :=
+    (PW.swap₂₃₄ .d1b .d2b .d1 .d2 hu3).trans ((PW.swap₁₂₄ .d1b .d1 .d2b .d2 hu).trans
+      ((PW.swap₃₄₄ .d1 .d1b .d2b .d2 hu2).trans (PW.swap₂₃₄ .d1 .d1b .d2 .d2b hu3)))
+  have e2 : d₁b (d₁ (d₂ u)) z = d₁ (d₂ (d₁b u)) z :=
+    (PW.swap₁₂ .d1b .d1 .d2 hu3).trans (PW.swap₂₃ .d1 .d1b .d2 hu2)
+  have e3 : d₂b (d₁ (d₂ u)) z = d₁ (d₂ (d₂b u)) z :=
+    (PW.swap₁₂ .d2b .d1 .d2 hu3).trans (PW.swap₂₃ .d1 .d2b .d2 hu2)
+  have e4 : d₁b (d₂b (d₁ u)) z = d₁ (d₁b (d₂b u)) z :=
+    (PW.swap₂₃ .d1b .d2b .d1 hu2).trans (PW.swap₁₂ .d1b .d1 .d2b hu3)
+  have e5 : d₁b (d₂b (d₂ u)) z = d₂ (d₁b (d₂b u)) z :=
+    (PW.swap₂₃ .d1b .d2b .d2 hu2).trans (PW.swap₁₂ .d1b .d2 .d2b hu3)
+  have e6 : d₁b (d₁ u) z = d₁ (d₁b u) z := PW.comm .d1b .d1 hu2
+  have e7 : d₂b (d₁ u) z = d₁ (d₂b u) z := PW.comm .d2b .d1 hu2
+  have e8 : d₁b (d₂ u) z = d₂ (d₁b u) z := PW.comm .d1b .d2 hu2
+  have e9 : d₂b (d₂ u) z = d₂ (d₂b u) z := PW.comm .d2b .d2 hu2
+  rw [Qop_expand _ _ hu, LbarOp, d₁b_congr_nhds hev, d₁b_Lop_Operators hu3, d₂b_Lop_Operators hu3]
+  simp (disch := fun_prop) only [d₁b_add, d₁b_mul, d₁b_const, d₁b_fst_sub_snd, zero_mul,
+    zero_add]
+  rw [e1, e2, e3, e4, e5, e6, e7, e8, e9]
+  ring
 
 /-- The regular function `W_k u = |z₁-z₂|^{4-2k} Δ₁(|z₁-z₂|^{2k-2} u)`, written without
 negative powers:
@@ -508,36 +1360,154 @@ def Wk (k : ℕ) (u : ℂ × ℂ → ℂ) (z : ℂ × ℂ) : ℂ :=
     ((k : ℂ) - 1) * (conj (z.1 - z.2) * d₁b u z + (z.1 - z.2) * d₁ u z) +
     ((‖z.1 - z.2‖ ^ 2 : ℝ) : ℂ) * d₁ (d₁b u) z)
 
+/-- `W_k u` with `|z₁ - z₂|²` written as `(z₁ - z₂)(z̄₁ - z̄₂)`. -/
+theorem Wk_eq_fun (k : ℕ) (u : ℂ × ℂ → ℂ) :
+    Wk k u = fun x => 4 * (((k : ℂ) - 1) ^ 2 * u x +
+      ((k : ℂ) - 1) * (conj (x.1 - x.2) * d₁b u x + (x.1 - x.2) * d₁ u x) +
+      (x.1 - x.2) * conj (x.1 - x.2) * d₁ (d₁b u) x) := by
+  funext x
+  rw [Wk, ofReal_norm_sq_eq_mul_conj]
+
+private theorem contDiffAt_Wk_aux_Operators (k : ℕ) {n : ℕ} {u : ℂ × ℂ → ℂ} {z : ℂ × ℂ}
+    (hu : ContDiffAt ℝ (n + 2) u z) : ContDiffAt ℝ n (Wk k u) z := by
+  have hu1 : ContDiffAt ℝ ((n + 1 : ℕ) + 1) u z := by rwa [natCast_succ_add_one_Operators]
+  have h0 : ContDiffAt ℝ n u z := hu.of_le (by simp)
+  have h1 : ContDiffAt ℝ (n + 1 : ℕ) (d₁b u) z := PW.d1b.contDiffAt hu1
+  have h2 : ContDiffAt ℝ n (d₁ u) z := (PW.d1.contDiffAt hu1).of_le (by simp)
+  have h3 : ContDiffAt ℝ n (d₁b u) z := h1.of_le (by simp)
+  have h4 : ContDiffAt ℝ n (d₁ (d₁b u)) z := PW.d1.contDiffAt (by exact_mod_cast h1)
+  rw [Wk_eq_fun]
+  fun_prop
+
+private theorem d₂b_Wk_Operators (k : ℕ) {u : ℂ × ℂ → ℂ} {y : ℂ × ℂ} (hy : ContDiffAt ℝ 3 u y) :
+    d₂b (Wk k u) y = 4 * (((k : ℂ) - 1) ^ 2 * d₂b u y +
+      ((k : ℂ) - 1) * (-d₁b u y + conj (y.1 - y.2) * d₂b (d₁b u) y +
+        (y.1 - y.2) * d₂b (d₁ u) y) +
+      (-(y.1 - y.2) * d₁ (d₁b u) y +
+        (y.1 - y.2) * conj (y.1 - y.2) * d₂b (d₁ (d₁b u)) y)) := by
+  have h0 : DifferentiableAt ℝ u y := hy.differentiableAt (by simp)
+  have h1 : DifferentiableAt ℝ (d₁b u) y := PW.d1b.differentiableAt (hy.of_le (by norm_num))
+  have h2 : DifferentiableAt ℝ (d₁ u) y := PW.d1.differentiableAt (hy.of_le (by norm_num))
+  have h3 : DifferentiableAt ℝ (d₁ (d₁b u)) y := PW.differentiableAt₂ .d1 .d1b hy
+  rw [Wk_eq_fun]
+  simp (disch := fun_prop) only [d₂b_add, d₂b_mul, d₂b_conj_fst_sub_snd, d₂b_fst_sub_snd,
+    d₂b_const]
+  ring
+
+/-- `∂₂∂̄₂ W_k u` in terms of derivatives of `u`. -/
+theorem d₂_d₂b_Wk (k : ℕ) {u : ℂ × ℂ → ℂ} {z : ℂ × ℂ} (hu : ContDiffAt ℝ 4 u z) :
+    d₂ (d₂b (Wk k u)) z = 4 * (((k : ℂ) - 1) ^ 2 * d₂ (d₂b u) z +
+      ((k : ℂ) - 1) * (-d₂ (d₁b u) z + conj (z.1 - z.2) * d₂ (d₂b (d₁b u)) z -
+        d₂b (d₁ u) z + (z.1 - z.2) * d₂ (d₂b (d₁ u)) z) +
+      d₁ (d₁b u) z - (z.1 - z.2) * d₂ (d₁ (d₁b u)) z -
+        conj (z.1 - z.2) * d₂b (d₁ (d₁b u)) z +
+        (z.1 - z.2) * conj (z.1 - z.2) * d₂ (d₂b (d₁ (d₁b u))) z) := by
+  have hu3 : ContDiffAt ℝ 3 u z := hu.of_le (by norm_num)
+  have hev : d₂b (Wk k u) =ᶠ[𝓝 z] fun y => 4 * (((k : ℂ) - 1) ^ 2 * d₂b u y +
+      ((k : ℂ) - 1) * (-d₁b u y + conj (y.1 - y.2) * d₂b (d₁b u) y +
+        (y.1 - y.2) * d₂b (d₁ u) y) +
+      (-(y.1 - y.2) * d₁ (d₁b u) y +
+        (y.1 - y.2) * conj (y.1 - y.2) * d₂b (d₁ (d₁b u)) y)) := by
+    filter_upwards [hu3.eventually (by simp)] with y hy using d₂b_Wk_Operators k hy
+  have h1 : DifferentiableAt ℝ (d₂b u) z := PW.d2b.differentiableAt (hu.of_le (by norm_num))
+  have h2 : DifferentiableAt ℝ (d₁b u) z := PW.d1b.differentiableAt (hu.of_le (by norm_num))
+  have h3 : DifferentiableAt ℝ (d₂b (d₁b u)) z := PW.differentiableAt₂ .d2b .d1b hu3
+  have h4 : DifferentiableAt ℝ (d₂b (d₁ u)) z := PW.differentiableAt₂ .d2b .d1 hu3
+  have h5 : DifferentiableAt ℝ (d₁ (d₁b u)) z := PW.differentiableAt₂ .d1 .d1b hu3
+  have h6 : DifferentiableAt ℝ (d₂b (d₁ (d₁b u))) z := PW.differentiableAt₃ .d2b .d1 .d1b hu
+  rw [d₂_congr_nhds hev]
+  simp (disch := fun_prop) only [d₂_add, d₂_mul, d₂_conj_fst_sub_snd, d₂_fst_sub_snd, d₂_const,
+    d₂_neg]
+  ring
+
+private theorem lap₁_normPow_mul_eq_aux_Operators {k : ℕ} (hk : 2 ≤ k) {u : ℂ × ℂ → ℂ} {z : ℂ × ℂ}
+    (hu : ContDiffAt ℝ 2 u z) :
+    lap₁ (fun x => ((‖x.1 - x.2‖ ^ (2 * k - 2) : ℝ) : ℂ) * u x) z =
+      ((‖z.1 - z.2‖ ^ (2 * k - 4) : ℝ) : ℂ) * Wk k u z := by
+  obtain ⟨n, rfl⟩ : ∃ n, k = n + 2 := ⟨k - 2, by omega⟩
+  have e1 : (fun x => ((‖x.1 - x.2‖ ^ (2 * (n + 2) - 2) : ℝ) : ℂ) * u x) =
+      fun x => (x.1 - x.2) ^ (n + 1) * (conj (x.1 - x.2) ^ (n + 1) * u x) := by
+    funext x
+    rw [show 2 * (n + 2) - 2 = 2 * (n + 1) by omega, pow_mul, ofReal_pow,
+      ofReal_norm_sq_eq_mul_conj, mul_pow, mul_assoc]
+  have e2 : ((‖z.1 - z.2‖ ^ (2 * (n + 2) - 4) : ℝ) : ℂ) =
+      (z.1 - z.2) ^ n * conj (z.1 - z.2) ^ n := by
+    rw [show 2 * (n + 2) - 4 = 2 * n by omega, pow_mul, ofReal_pow, ofReal_norm_sq_eq_mul_conj,
+      mul_pow]
+  have hev : d₁b (fun x => (x.1 - x.2) ^ (n + 1) * (conj (x.1 - x.2) ^ (n + 1) * u x)) =ᶠ[𝓝 z]
+      fun y => (y.1 - y.2) ^ (n + 1) * (((n : ℂ) + 1) * conj (y.1 - y.2) ^ n * u y +
+        conj (y.1 - y.2) ^ (n + 1) * d₁b u y) := by
+    filter_upwards [eventually_differentiableAt_of_contDiffAt (n := 1) hu] with y hy
+    simp (disch := fun_prop) only [d₁b_mul, d₁b_pow, d₁b_fst_sub_snd, d₁b_conj_fst_sub_snd,
+      Nat.add_sub_cancel]
+    push_cast
+    ring
+  have hC : ContDiffAt ℝ 2
+      (fun x => (x.1 - x.2) ^ (n + 1) * (conj (x.1 - x.2) ^ (n + 1) * u x)) z := by
+    fun_prop
+  have h0 : DifferentiableAt ℝ u z := hu.differentiableAt (by simp)
+  have h1 : DifferentiableAt ℝ (d₁b u) z := PW.d1b.differentiableAt hu
+  rw [e1, lap₁_eq hC, d₁_congr_nhds hev, e2, Wk, ofReal_norm_sq_eq_mul_conj]
+  simp (disch := fun_prop) only [d₁_mul, d₁_add, d₁_pow, d₁_fst_sub_snd, d₁_conj_fst_sub_snd,
+    d₁_const, Nat.add_sub_cancel]
+  push_cast
+  ring
+
 /-- `W_k u` agrees with `|z₁-z₂|^{4-2k} Δ₁(|z₁-z₂|^{2k-2} u)` off the diagonal. -/
 theorem Wk_eq_paper {k : ℕ} (hk : 2 ≤ k) {u : ℂ × ℂ → ℂ} {z : ℂ × ℂ}
     (hu : ContDiffAt ℝ 2 u z) (hz : z.1 ≠ z.2) :
     Wk k u z = ((‖z.1 - z.2‖ ^ (4 - 2 * (k : ℤ)) : ℝ) : ℂ) *
       lap₁ (fun x => ((‖x.1 - x.2‖ ^ (2 * k - 2) : ℝ) : ℂ) * u x) z := by
-  sorry
+  have ha : ‖z.1 - z.2‖ ≠ 0 := norm_ne_zero_iff.mpr (sub_ne_zero.mpr hz)
+  have hpow : ‖z.1 - z.2‖ ^ (4 - 2 * (k : ℤ)) * ‖z.1 - z.2‖ ^ (2 * k - 4) = 1 := by
+    rw [← zpow_natCast, ← zpow_add₀ ha, show (4 - 2 * (k : ℤ)) + ((2 * k - 4 : ℕ) : ℤ) = 0 by
+      push_cast [Nat.cast_sub (by omega : 4 ≤ 2 * k)]; ring, zpow_zero]
+  rw [lap₁_normPow_mul_eq_aux_Operators hk hu, ← mul_assoc, ← ofReal_mul, hpow, ofReal_one, one_mul]
 
 /-- The form of `Wk_eq_paper` used in the proof of Lemma 3.4, valid everywhere:
 `Δ₁(|z₁-z₂|^{2k-2} u) = |z₁-z₂|^{2k-4} W_k u`. -/
 theorem lap₁_normPow_mul_eq {k : ℕ} (hk : 2 ≤ k) {u : ℂ × ℂ → ℂ} {z : ℂ × ℂ}
     (hu : ContDiffAt ℝ 2 u z) :
     lap₁ (fun x => ((‖x.1 - x.2‖ ^ (2 * k - 2) : ℝ) : ℂ) * u x) z =
-      ((‖z.1 - z.2‖ ^ (2 * k - 4) : ℝ) : ℂ) * Wk k u z := by
-  sorry
+      ((‖z.1 - z.2‖ ^ (2 * k - 4) : ℝ) : ℂ) * Wk k u z :=
+  lap₁_normPow_mul_eq_aux_Operators hk hu
 
 /-- For `k = 2`: `W₂ u = Δ₁(|z₁-z₂|² u)` everywhere. -/
 theorem Wk_two_eq {u : ℂ × ℂ → ℂ} {z : ℂ × ℂ} (hu : ContDiffAt ℝ 2 u z) :
     Wk 2 u z = lap₁ (fun x => ((‖x.1 - x.2‖ ^ 2 : ℝ) : ℂ) * u x) z := by
-  sorry
+  have h := lap₁_normPow_mul_eq (k := 2) le_rfl hu
+  rw [show 2 * 2 - 2 = 2 by norm_num, show 2 * 2 - 4 = 0 by norm_num, pow_zero, ofReal_one,
+    one_mul] at h
+  exact h.symm
 
 /-- On the diagonal, `W_k u(w,w) = 4(k-1)² u(w,w)`. -/
 theorem Wk_diag (k : ℕ) (u : ℂ × ℂ → ℂ) (w : ℂ) :
     Wk k u (w, w) = 4 * ((k : ℂ) - 1) ^ 2 * u (w, w) := by
-  sorry
+  simp only [Wk, sub_self, map_zero, zero_mul, add_zero, norm_zero, ne_eq, OfNat.ofNat_ne_zero,
+    not_false_eq_true, zero_pow, ofReal_zero, mul_zero]
+  ring
 
 /-- `16 𝒬_k u = Δ₂ W_k u` everywhere, for `u` of class `C⁴` near `z`. -/
 theorem sixteen_Qop_eq_lap₂_Wk {k : ℕ} {u : ℂ × ℂ → ℂ} {z : ℂ × ℂ}
     (hu : ContDiffAt ℝ 4 u z) :
     16 * Qop (-1) (weightConst k) u z = lap₂ (Wk k u) z := by
-  sorry
+  have hu3 : ContDiffAt ℝ 3 u z := hu.of_le (by norm_num)
+  have hu2 : ContDiffAt ℝ 2 u z := hu.of_le (by norm_num)
+  have hW : ContDiffAt ℝ 2 (Wk k u) z := by
+    exact_mod_cast contDiffAt_Wk_aux_Operators k (n := 2) (by exact_mod_cast hu)
+  have e1 : d₁ (d₂b u) z = d₂b (d₁ u) z := d₁_d₂b_comm hu2
+  have e2 : d₁ (d₂ (d₁b u)) z = d₂ (d₁ (d₁b u)) z := PW.swap₁₂ .d1 .d2 .d1b hu3
+  have e3 : d₂ (d₁b (d₂b u)) z = d₂ (d₂b (d₁b u)) z := PW.swap₂₃ .d2 .d1b .d2b hu2
+  have e4 : d₁ (d₂ (d₂b u)) z = d₂ (d₂b (d₁ u)) z :=
+    (PW.swap₁₂ .d1 .d2 .d2b hu3).trans (PW.swap₂₃ .d2 .d1 .d2b hu2)
+  have e5 : d₁ (d₁b (d₂b u)) z = d₂b (d₁ (d₁b u)) z :=
+    (PW.swap₂₃ .d1 .d1b .d2b hu2).trans (PW.swap₁₂ .d1 .d2b .d1b hu3)
+  have e6 : d₁ (d₂ (d₁b (d₂b u))) z = d₂ (d₂b (d₁ (d₁b u))) z :=
+    (PW.swap₁₂₄ .d1 .d2 .d1b .d2b hu).trans
+      ((PW.swap₃₄₄ .d2 .d1 .d1b .d2b hu2).trans (PW.swap₂₃₄ .d2 .d1 .d2b .d1b hu3))
+  rw [lap₂_eq hW, d₂_d₂b_Wk k hu, Qop_expand _ _ hu, e1, e2, e3, e4, e5, e6]
+  simp only [weightConst, map_neg, map_one, map_sub, map_natCast]
+  ring
 
 /-- The paper's identity `16 𝒬_k u = Δ₂(|z₁-z₂|^{4-2k} Δ₁(|z₁-z₂|^{2k-2} u))`, off the
 diagonal. -/
@@ -546,52 +1516,163 @@ theorem sixteen_Qop_weighted_eq_paper {k : ℕ} (hk : 2 ≤ k) {u : ℂ × ℂ �
     16 * Qop (-1) (weightConst k) u z =
       lap₂ (fun x => ((‖x.1 - x.2‖ ^ (4 - 2 * (k : ℤ)) : ℝ) : ℂ) *
         lap₁ (fun y => ((‖y.1 - y.2‖ ^ (2 * k - 2) : ℝ) : ℂ) * u y) x) z := by
-  sorry
+  have hev : (fun x => ((‖x.1 - x.2‖ ^ (4 - 2 * (k : ℤ)) : ℝ) : ℂ) *
+      lap₁ (fun y => ((‖y.1 - y.2‖ ^ (2 * k - 2) : ℝ) : ℂ) * u y) x) =ᶠ[𝓝 z] Wk k u := by
+    filter_upwards [eventually_fst_ne_snd hz, hu.eventually (by simp)] with y hy hy4
+    exact (Wk_eq_paper hk (hy4.of_le (by norm_num)) hy).symm
+  rw [lap₂_congr_nhds hev, sixteen_Qop_eq_lap₂_Wk hu]
+
+/-- `Δ₁` and `Δ₂` commute on `C⁴` functions. -/
+theorem lap₁_lap₂_comm {u : ℂ × ℂ → ℂ} {z : ℂ × ℂ} (hu : ContDiffAt ℝ 4 u z) :
+    lap₁ (lap₂ u) z = lap₂ (lap₁ u) z := by
+  have hu3 : ContDiffAt ℝ 3 u z := hu.of_le (by norm_num)
+  have hu2 : ContDiffAt ℝ 2 u z := hu.of_le (by norm_num)
+  have ev2 : lap₂ u =ᶠ[𝓝 z] fun y => 4 * d₂ (d₂b u) y := by
+    filter_upwards [hu2.eventually (by simp)] with y hy using lap₂_eq hy
+  have ev1 : lap₁ u =ᶠ[𝓝 z] fun y => 4 * d₁ (d₁b u) y := by
+    filter_upwards [hu2.eventually (by simp)] with y hy using lap₁_eq hy
+  have c2 : ContDiffAt ℝ 2 (d₂ (d₂b u)) z := PW.d2.contDiffAt_two (PW.d2b.contDiffAt_three hu)
+  have c1 : ContDiffAt ℝ 2 (d₁ (d₁b u)) z := PW.d1.contDiffAt_two (PW.d1b.contDiffAt_three hu)
+  have ev2' : d₁b (fun y => 4 * d₂ (d₂b u) y) =ᶠ[𝓝 z] fun y => 4 * d₁b (d₂ (d₂b u)) y := by
+    filter_upwards [c2.eventually (by simp)] with y hy using
+      d₁b_const_mul 4 (hy.differentiableAt (by simp))
+  have ev1' : d₂b (fun y => 4 * d₁ (d₁b u) y) =ᶠ[𝓝 z] fun y => 4 * d₂b (d₁ (d₁b u)) y := by
+    filter_upwards [c1.eventually (by simp)] with y hy using
+      d₂b_const_mul 4 (hy.differentiableAt (by simp))
+  have d2' : DifferentiableAt ℝ (d₁b (d₂ (d₂b u))) z := PW.differentiableAt₃ .d1b .d2 .d2b hu
+  have d1' : DifferentiableAt ℝ (d₂b (d₁ (d₁b u))) z := PW.differentiableAt₃ .d2b .d1 .d1b hu
+  have e : d₁ (d₁b (d₂ (d₂b u))) z = d₂ (d₂b (d₁ (d₁b u))) z :=
+    (PW.swap₂₃₄ .d1 .d1b .d2 .d2b hu3).trans ((PW.swap₁₂₄ .d1 .d2 .d1b .d2b hu).trans
+      ((PW.swap₃₄₄ .d2 .d1 .d1b .d2b hu2).trans (PW.swap₂₃₄ .d2 .d1 .d2b .d1b hu3)))
+  rw [lap₁_congr_nhds ev2, lap₂_congr_nhds ev1, lap₁_eq (contDiffAt_const.mul c2),
+    lap₂_eq (contDiffAt_const.mul c1), d₁_congr_nhds ev2', d₂_congr_nhds ev1',
+    d₁_const_mul 4 d2', d₂_const_mul 4 d1', e]
 
 /-- The identity `16 𝒬u = Δ₁Δ₂(|z₁-z₂|² u)` from the introduction. -/
 theorem sixteen_Qop_eq_lap_lap {u : ℂ × ℂ → ℂ} {z : ℂ × ℂ} (hu : ContDiffAt ℝ 4 u z) :
     16 * Qop (-1) 1 u z = lap₁ (lap₂ fun x => ((‖x.1 - x.2‖ ^ 2 : ℝ) : ℂ) * u x) z := by
-  sorry
+  have hU : ContDiffAt ℝ 4 (fun x => ((‖x.1 - x.2‖ ^ 2 : ℝ) : ℂ) * u x) z := by
+    have e : (fun x => ((‖x.1 - x.2‖ ^ 2 : ℝ) : ℂ) * u x) =
+        fun x => (x.1 - x.2) * conj (x.1 - x.2) * u x := by
+      funext x
+      rw [ofReal_norm_sq_eq_mul_conj]
+    rw [e]
+    fun_prop
+  have hev : Wk 2 u =ᶠ[𝓝 z] lap₁ (fun x => ((‖x.1 - x.2‖ ^ 2 : ℝ) : ℂ) * u x) := by
+    filter_upwards [hu.eventually (by simp)] with y hy using Wk_two_eq (hy.of_le (by norm_num))
+  have h2 : weightConst 2 = 1 := by norm_num
+  rw [lap₁_lap₂_comm hU, ← lap₂_congr_nhds hev, ← sixteen_Qop_eq_lap₂_Wk hu, h2]
 
 /-- `𝓛̄ v = conj (𝓛 (conj v))`, with no hypotheses. -/
 theorem LbarOp_eq_conj_Lop (c₁ c₂ : ℂ) (u : ℂ × ℂ → ℂ) (z : ℂ × ℂ) :
     LbarOp c₁ c₂ u z = conj (Lop c₁ c₂ (fun x => conj (u x)) z) := by
-  sorry
+  rw [Lop, LbarOp, d₂_conj_eq, d₁_conj, d₁_conj]
+  simp only [map_add, map_mul, conj_conj]
 
 /-- For real-valued `u`, `𝒬u = 𝓛(conj (𝓛u))`. -/
 theorem Qop_eq_Lop_conj_Lop_of_real (c₁ c₂ : ℂ) {u : ℂ × ℂ → ℂ} (hu : ∀ x, conj (u x) = u x)
     (z : ℂ × ℂ) : Qop c₁ c₂ u z = Lop c₁ c₂ (fun x => conj (Lop c₁ c₂ u x)) z := by
-  sorry
+  have hu' : (fun x => conj (u x)) = u := funext hu
+  have h : LbarOp c₁ c₂ u = fun x => conj (Lop c₁ c₂ u x) := by
+    funext x
+    rw [LbarOp_eq_conj_Lop, hu']
+  rw [Qop, h]
 
 /-- `𝓛` only depends on the germ. -/
 theorem Lop_congr {c₁ c₂ : ℂ} {u v : ℂ × ℂ → ℂ} {z : ℂ × ℂ} (h : u =ᶠ[𝓝 z] v) :
     Lop c₁ c₂ u z = Lop c₁ c₂ v z := by
-  sorry
+  rw [Lop, Lop, d₁_congr_nhds h.d₂, d₁_congr_nhds h, d₂_congr_nhds h]
+
+/-- `𝓛_{c₁,c₂} f` is holomorphic at points where `f` is. -/
+theorem analyticAt_Lop (c₁ c₂ : ℂ) {f : ℂ × ℂ → ℂ} {z : ℂ × ℂ} (hf : AnalyticAt ℂ f z) :
+    AnalyticAt ℂ (Lop c₁ c₂ f) z := by
+  have hδ : AnalyticAt ℂ (fun x : ℂ × ℂ => x.1 - x.2) z := analyticAt_fst.sub analyticAt_snd
+  rw [Lop_eq_fun]
+  exact ((hδ.mul (analyticAt_d₁ (analyticAt_d₂ hf))).add
+    (analyticAt_const.mul (analyticAt_d₁ hf))).add (analyticAt_const.mul (analyticAt_d₂ hf))
 
 /-- `𝓛_{c₁,c₂} f` is holomorphic where `f` is. -/
-theorem analyticOnNhd_Lop (c₁ c₂ : ℂ) {f : ℂ × ℂ → ℂ} {U : Set (ℂ × ℂ)} (hU : IsOpen U)
-    (hf : AnalyticOnNhd ℂ f U) : AnalyticOnNhd ℂ (Lop c₁ c₂ f) U := by
-  sorry
+theorem analyticOnNhd_Lop (c₁ c₂ : ℂ) {f : ℂ × ℂ → ℂ} {U : Set (ℂ × ℂ)} (_hU : IsOpen U)
+    (hf : AnalyticOnNhd ℂ f U) : AnalyticOnNhd ℂ (Lop c₁ c₂ f) U :=
+  fun x hx => analyticAt_Lop c₁ c₂ (hf x hx)
 
 theorem contDiffAt_Wk (k : ℕ) {n : ℕ} {u : ℂ × ℂ → ℂ} {z : ℂ × ℂ}
-    (hu : ContDiffAt ℝ (n + 2) u z) : ContDiffAt ℝ n (Wk k u) z := by
-  sorry
+    (hu : ContDiffAt ℝ (n + 2) u z) : ContDiffAt ℝ n (Wk k u) z :=
+  contDiffAt_Wk_aux_Operators k hu
 
 theorem continuousAt_Qop (c₁ c₂ : ℂ) {u : ℂ × ℂ → ℂ} {z : ℂ × ℂ} (hu : ContDiffAt ℝ 4 u z) :
     ContinuousAt (Qop c₁ c₂ u) z := by
-  sorry
+  have h : ContDiffAt ℝ (0 + 2 : ℕ) (LbarOp c₁ c₂ u) z := by
+    exact_mod_cast contDiffAt_LbarOp c₁ c₂ (n := 2) (by exact_mod_cast hu)
+  exact (contDiffAt_Lop c₁ c₂ (n := 0) (by exact_mod_cast h)).continuousAt
+
+/-- `𝓛` is additive on `C²` functions. -/
+theorem Lop_add (c₁ c₂ : ℂ) {u v : ℂ × ℂ → ℂ} {z : ℂ × ℂ} (hu : ContDiffAt ℝ 2 u z)
+    (hv : ContDiffAt ℝ 2 v z) :
+    Lop c₁ c₂ (fun x => u x + v x) z = Lop c₁ c₂ u z + Lop c₁ c₂ v z := by
+  have hev : d₂ (fun x => u x + v x) =ᶠ[𝓝 z] fun y => d₂ u y + d₂ v y := by
+    filter_upwards [eventually_differentiableAt_of_contDiffAt (n := 1) hu,
+      eventually_differentiableAt_of_contDiffAt (n := 1) hv] with y hu' hv' using d₂_add hu' hv'
+  have hu0 : DifferentiableAt ℝ u z := hu.differentiableAt (by simp)
+  have hv0 : DifferentiableAt ℝ v z := hv.differentiableAt (by simp)
+  have hu2 : DifferentiableAt ℝ (d₂ u) z := PW.d2.differentiableAt hu
+  have hv2 : DifferentiableAt ℝ (d₂ v) z := PW.d2.differentiableAt hv
+  rw [Lop, Lop, Lop, d₁_congr_nhds hev, d₁_add hu2 hv2, d₁_add hu0 hv0, d₂_add hu0 hv0]
+  ring
+
+/-- `𝓛(H K̄) = (𝓛H) K̄` when `K` is holomorphic: antiholomorphic factors behave as constants
+for `𝓛`. -/
+theorem Lop_mul_conj (c₁ c₂ : ℂ) {H K : ℂ × ℂ → ℂ} {z : ℂ × ℂ} (hH : ContDiffAt ℝ 2 H z)
+    (hK : AnalyticAt ℂ K z) :
+    Lop c₁ c₂ (fun x => H x * conj (K x)) z = Lop c₁ c₂ H z * conj (K z) := by
+  have hKr : ∀ y, DifferentiableAt ℂ K y → DifferentiableAt ℝ (fun x => conj (K x)) y :=
+    fun y h => differentiableAt_conj (h.restrictScalars ℝ)
+  have hev : d₂ (fun x => H x * conj (K x)) =ᶠ[𝓝 z] fun y => d₂ H y * conj (K y) := by
+    filter_upwards [hK.eventually_analyticAt,
+      eventually_differentiableAt_of_contDiffAt (n := 1) hH] with y hy hHy
+    rw [d₂_mul hHy (hKr y hy.differentiableAt), d₂_conj_of_differentiableAt hy.differentiableAt,
+      mul_zero, add_zero]
+  have hH0 : DifferentiableAt ℝ H z := hH.differentiableAt (by simp)
+  have hH2 : DifferentiableAt ℝ (d₂ H) z := PW.d2.differentiableAt hH
+  have hK0 := hK.differentiableAt
+  rw [Lop, Lop, d₁_congr_nhds hev, d₁_mul hH2 (hKr z hK0), d₁_mul hH0 (hKr z hK0),
+    d₂_mul hH0 (hKr z hK0), d₁_conj_of_differentiableAt hK0, d₂_conj_of_differentiableAt hK0]
+  ring
 
 /-- `𝒬|f|² = |𝓛f|²` for holomorphic `f`. -/
 theorem Qop_normSq {c₁ c₂ : ℂ} {f : ℂ × ℂ → ℂ} {z : ℂ × ℂ}
     (hf : AnalyticAt ℂ f z) :
     Qop c₁ c₂ (fun x => ((‖f x‖ ^ 2 : ℝ) : ℂ)) z = ((‖Lop c₁ c₂ f z‖ ^ 2 : ℝ) : ℂ) := by
-  sorry
+  have hreal : ∀ x, conj (((‖f x‖ ^ 2 : ℝ) : ℂ)) = ((‖f x‖ ^ 2 : ℝ) : ℂ) := fun x => conj_ofReal _
+  have hN : (fun x => ((‖f x‖ ^ 2 : ℝ) : ℂ)) = fun x => f x * conj (f x) :=
+    funext fun x => ofReal_norm_sq_eq_mul_conj _
+  have hev : (fun x => conj (Lop c₁ c₂ (fun x => ((‖f x‖ ^ 2 : ℝ) : ℂ)) x)) =ᶠ[𝓝 z]
+      fun x => f x * conj (Lop c₁ c₂ f x) := by
+    filter_upwards [hf.eventually_analyticAt] with y hy
+    rw [hN, Lop_mul_conj c₁ c₂ (hy.contDiffAt.restrict_scalars ℝ) hy, map_mul, conj_conj,
+      mul_comm]
+  rw [Qop_eq_Lop_conj_Lop_of_real _ _ hreal, Lop_congr hev,
+    Lop_mul_conj c₁ c₂ (hf.contDiffAt.restrict_scalars ℝ) (analyticAt_Lop c₁ c₂ hf),
+    ← ofReal_norm_sq_eq_mul_conj]
 
 /-- Dilations: `𝓛(f_r)(z) = r (𝓛f)(r z)` for the dilation `f_r(z) = f(r z)`. -/
 theorem Lop_dilation {c₁ c₂ : ℂ} {f : ℂ × ℂ → ℂ} {r : ℝ} {z : ℂ × ℂ}
     (hf : AnalyticAt ℂ f (r • z)) :
     Lop c₁ c₂ (fun x => f (r • x)) z = r * Lop c₁ c₂ f (r • z) := by
-  sorry
+  have hcont : Tendsto (fun x : ℂ × ℂ => r • x) (𝓝 z) (𝓝 (r • z)) :=
+    (continuous_const_smul r).tendsto z
+  have hd₂ : d₂ (fun x => f (r • x)) =ᶠ[𝓝 z] fun x => r * d₂ f (r • x) := by
+    filter_upwards [hcont.eventually hf.eventually_analyticAt] with x hx using
+      d₂_comp_smul (hx.differentiableAt.restrictScalars ℝ)
+  have h2 : DifferentiableAt ℝ (d₂ f) (r • z) :=
+    (analyticAt_d₂ hf).differentiableAt.restrictScalars ℝ
+  have h2' : DifferentiableAt ℝ (fun x => d₂ f (r • x)) z :=
+    h2.comp z (differentiableAt_id.const_smul r)
+  have hf' : DifferentiableAt ℝ f (r • z) := hf.differentiableAt.restrictScalars ℝ
+  rw [Lop, Lop, d₁_congr_nhds hd₂, d₁_const_mul _ h2', d₁_comp_smul h2, d₁_comp_smul hf',
+    d₂_comp_smul hf']
+  simp only [Prod.smul_fst, Prod.smul_snd, Complex.real_smul]
+  ring
 
 /-! ## The function `h_q` -/
 
@@ -601,9 +1682,16 @@ def hq (q : ℝ) (f : ℂ × ℂ → ℂ) (z : ℂ × ℂ) : ℂ :=
   f z * Lop (-1) 1 f z + ((q : ℂ) - 1) * (z.1 - z.2) * d₁ f z * d₂ f z
 
 /-- `h_q f` is analytic where `f` is. -/
-theorem analyticOnNhd_hq {q : ℝ} {f : ℂ × ℂ → ℂ} {U : Set (ℂ × ℂ)} (hU : IsOpen U)
+theorem analyticOnNhd_hq {q : ℝ} {f : ℂ × ℂ → ℂ} {U : Set (ℂ × ℂ)} (_hU : IsOpen U)
     (hf : AnalyticOnNhd ℂ f U) : AnalyticOnNhd ℂ (hq q f) U := by
-  sorry
+  intro x hx
+  have hfx := hf x hx
+  have hδ : AnalyticAt ℂ (fun y : ℂ × ℂ => y.1 - y.2) x := analyticAt_fst.sub analyticAt_snd
+  have e : hq q f = fun y => f y * Lop (-1) 1 f y +
+      ((q : ℂ) - 1) * (y.1 - y.2) * d₁ f y * d₂ f y := rfl
+  rw [e]
+  exact (hfx.mul (analyticAt_Lop _ _ hfx)).add
+    (((analyticAt_const.mul hδ).mul (analyticAt_d₁ hfx)).mul (analyticAt_d₂ hfx))
 
 /-- Explicit form of `h_q f` through complex derivatives (gives the joint analyticity of
 parametric versions, as needed for Theorem 3.2). -/
@@ -611,25 +1699,71 @@ theorem hq_eq_fderiv {q : ℝ} {f : ℂ × ℂ → ℂ} {z : ℂ × ℂ} (hf : A
     hq q f z = f z * ((z.1 - z.2) * fderiv ℂ (fun x => fderiv ℂ f x (0, 1)) z (1, 0)
         - fderiv ℂ f z (1, 0) + fderiv ℂ f z (0, 1)) +
       ((q : ℂ) - 1) * (z.1 - z.2) * fderiv ℂ f z (1, 0) * fderiv ℂ f z (0, 1) := by
-  sorry
+  have hA : AnalyticAt ℂ (fun x => fderiv ℂ f x (0, 1)) z :=
+    (analyticAt_d₂ hf).congr (d₂_eventuallyEq_fderiv hf)
+  have h12 : d₁ (d₂ f) z = fderiv ℂ (fun x => fderiv ℂ f x (0, 1)) z (1, 0) := by
+    rw [d₁_congr_nhds (d₂_eventuallyEq_fderiv hf)]
+    exact d₁_of_differentiableAt hA.differentiableAt
+  rw [hq, Lop, h12, d₁_of_differentiableAt hf.differentiableAt,
+    d₂_of_differentiableAt hf.differentiableAt]
+  ring
+
+private theorem d₁_exp_mul_Operators (c : ℂ) {ℓ : ℂ × ℂ → ℂ} {y : ℂ × ℂ} (hℓ : DifferentiableAt ℝ ℓ y) :
+    d₁ (fun x => exp (c * ℓ x)) y = exp (c * ℓ y) * (c * d₁ ℓ y) := by
+  rw [d₁_comp (F := exp) differentiableAt_exp (hℓ.const_mul c), Complex.deriv_exp,
+    d₁_const_mul c hℓ]
+
+private theorem d₂_exp_mul_Operators (c : ℂ) {ℓ : ℂ × ℂ → ℂ} {y : ℂ × ℂ} (hℓ : DifferentiableAt ℝ ℓ y) :
+    d₂ (fun x => exp (c * ℓ x)) y = exp (c * ℓ y) * (c * d₂ ℓ y) := by
+  rw [d₂_comp (F := exp) differentiableAt_exp (hℓ.const_mul c), Complex.deriv_exp,
+    d₂_const_mul c hℓ]
+
+private theorem d₁_d₂_exp_mul_Operators (c : ℂ) {ℓ : ℂ × ℂ → ℂ} {z : ℂ × ℂ} (hℓ : AnalyticAt ℂ ℓ z) :
+    d₁ (d₂ fun x => exp (c * ℓ x)) z =
+      exp (c * ℓ z) * (c * d₁ ℓ z) * (c * d₂ ℓ z) + exp (c * ℓ z) * (c * d₁ (d₂ ℓ) z) := by
+  have hev : d₂ (fun x => exp (c * ℓ x)) =ᶠ[𝓝 z] fun y => exp (c * ℓ y) * (c * d₂ ℓ y) := by
+    filter_upwards [hℓ.eventually_analyticAt] with y hy using
+      d₂_exp_mul_Operators c (hy.differentiableAt.restrictScalars ℝ)
+  have hℓr : DifferentiableAt ℝ ℓ z := hℓ.differentiableAt.restrictScalars ℝ
+  have h2 : DifferentiableAt ℝ (d₂ ℓ) z := (analyticAt_d₂ hℓ).differentiableAt.restrictScalars ℝ
+  have hE : DifferentiableAt ℝ (fun x => exp (c * ℓ x)) z := (hℓr.const_mul c).cexp
+  rw [d₁_congr_nhds hev, d₁_mul hE (h2.const_mul c), d₁_exp_mul_Operators c hℓr, d₁_const_mul c h2]
 
 /-- For an analytic logarithm `ℓ` of `f` on an open set `V`, `exp(qℓ)` is a branch of `f^q` and
 `𝓛(exp(qℓ)) = q exp((q-2)ℓ) h_q f` on `V`. -/
 theorem Lop_exp_mul_log {q : ℝ} {f ℓ : ℂ × ℂ → ℂ} {V : Set (ℂ × ℂ)} (hV : IsOpen V)
-    (hf : AnalyticOnNhd ℂ f V) (hℓ : AnalyticOnNhd ℂ ℓ V) (hexp : ∀ z ∈ V, exp (ℓ z) = f z)
+    (_hf : AnalyticOnNhd ℂ f V) (hℓ : AnalyticOnNhd ℂ ℓ V) (hexp : ∀ z ∈ V, exp (ℓ z) = f z)
     {z : ℂ × ℂ} (hz : z ∈ V) :
     Lop (-1) 1 (fun x => exp (q * ℓ x)) z = q * exp ((q - 2) * ℓ z) * hq q f z := by
-  sorry
+  have hℓz := hℓ z hz
+  have hℓr : DifferentiableAt ℝ ℓ z := hℓz.differentiableAt.restrictScalars ℝ
+  have hfe : f =ᶠ[𝓝 z] fun x => exp (1 * ℓ x) := by
+    filter_upwards [hV.mem_nhds hz] with x hx
+    rw [one_mul, hexp x hx]
+  have hexpq : exp (q * ℓ z) = exp ((q - 2) * ℓ z) * exp (1 * ℓ z) * exp (1 * ℓ z) := by
+    rw [← Complex.exp_add, ← Complex.exp_add]
+    ring_nf
+  rw [hq, Lop, Lop, ← hexp z hz, d₁_congr_nhds hfe.d₂, d₁_congr_nhds hfe, d₂_congr_nhds hfe,
+    d₁_d₂_exp_mul_Operators _ hℓz, d₁_d₂_exp_mul_Operators _ hℓz, d₁_exp_mul_Operators _ hℓr, d₂_exp_mul_Operators _ hℓr,
+    d₁_exp_mul_Operators _ hℓr, d₂_exp_mul_Operators _ hℓr, hexpq]
+  simp only [one_mul]
+  ring
 
 /-- Swapping the variables changes the sign of `h_q`. -/
 theorem hq_swap {q : ℝ} {f : ℂ × ℂ → ℂ} {z : ℂ × ℂ} (hf : AnalyticAt ℂ f z.swap) :
     hq q (fun x => f x.swap) z = -hq q f z.swap := by
-  sorry
+  have hC : ContDiffAt ℝ 2 f z.swap := hf.contDiffAt.restrict_scalars ℝ
+  simp only [hq, Lop, d₁_comp_swap, d₂_comp_swap, Prod.fst_swap, Prod.snd_swap]
+  rw [← d₁_d₂_comm hC]
+  ring
 
 /-- Dilations: `h_q(f_r)(z) = r · (h_q f)(r z)`. -/
 theorem hq_dilation {q : ℝ} {f : ℂ × ℂ → ℂ} {r : ℝ} {z : ℂ × ℂ} (hf : AnalyticAt ℂ f (r • z)) :
     hq q (fun x => f (r • x)) z = r * hq q f (r • z) := by
-  sorry
+  have hf' : DifferentiableAt ℝ f (r • z) := hf.differentiableAt.restrictScalars ℝ
+  rw [hq, hq, Lop_dilation hf, d₁_comp_smul hf', d₂_comp_smul hf']
+  simp only [Prod.smul_fst, Prod.smul_snd, Complex.real_smul]
+  ring
 
 end RudinDiag
 
@@ -637,7 +1771,7 @@ end -- noncomputable section
 
 end -- module section
 
-/-! ## Module `RudinDiag.Basic.Measures` (SHA-256 `cec5c48b49bbc2e1…`) -/
+/-! ## Module `RudinDiag.Basic.Measures` (SHA-256 `1e9f21edb709e4c3…`) -/
 
 section
 
@@ -659,18 +1793,20 @@ open scoped ENNReal NNReal Real
 namespace RudinDiag
 
 instance isProbabilityMeasure_circleMeasure : IsProbabilityMeasure circleMeasure := by
-  sorry
+  constructor
+  rw [circleMeasure, Measure.smul_apply, Measure.map_apply (continuous_circleMap 0 1).measurable
+    MeasurableSet.univ]
+  simp only [preimage_univ, Measure.restrict_apply MeasurableSet.univ, univ_inter,
+    Real.volume_Ioc, sub_zero, smul_eq_mul]
+  exact ENNReal.inv_mul_cancel (by simp [Real.pi_pos]) ENNReal.ofReal_ne_top
 
 instance isProbabilityMeasure_diskMeasure : IsProbabilityMeasure diskMeasure := by
-  sorry
-
-theorem isProbabilityMeasure_weightedDiskMeasure {k : ℕ} (hk : 2 ≤ k) :
-    IsProbabilityMeasure (weightedDiskMeasure k) := by
-  sorry
-
-theorem isProbabilityMeasure_chainMeasure {k : ℕ} (hk : 1 ≤ k) :
-    IsProbabilityMeasure (chainMeasure k) := by
-  sorry
+  constructor
+  rw [diskMeasure, Measure.smul_apply, Measure.restrict_apply MeasurableSet.univ, univ_inter,
+    Complex.volume_ball]
+  simp only [ENNReal.ofReal_one, one_pow, one_mul, smul_eq_mul]
+  rw [← ENNReal.ofReal_coe_nnreal, NNReal.coe_real_pi]
+  exact ENNReal.inv_mul_cancel (by simp [Real.pi_pos]) ENNReal.ofReal_ne_top
 
 instance isFiniteMeasure_weightedDiskMeasure (k : ℕ) :
     IsFiniteMeasure (weightedDiskMeasure k) := by
@@ -699,13 +1835,15 @@ instance isFiniteMeasure_chainMeasure (k : ℕ) : IsFiniteMeasure (chainMeasure 
   unfold chainMeasure; split_ifs <;> infer_instance
 
 instance isProbabilityMeasure_torusMeasure (d : ℕ) : IsProbabilityMeasure (torusMeasure d) := by
-  sorry
+  unfold torusMeasure; infer_instance
 
 instance isProbabilityMeasure_torusMeasure₂ : IsProbabilityMeasure torusMeasure₂ := by
-  sorry
+  unfold torusMeasure₂; infer_instance
 
 theorem weightedDiskMeasure_two : weightedDiskMeasure 2 = diskMeasure := by
-  sorry
+  have : (fun w => ENNReal.ofReal (diskWeight 2 w)) = 1 := by
+    funext w; norm_num [diskWeight]
+  rw [weightedDiskMeasure, this, withDensity_one]
 
 theorem chainMeasure_one : chainMeasure 1 = circleMeasure := by
   simp [chainMeasure]
@@ -715,14 +1853,38 @@ theorem chainMeasure_of_two_le {k : ℕ} (hk : 2 ≤ k) : chainMeasure k = weigh
 
 /-- `m` is concentrated on the unit circle. -/
 theorem ae_circleMeasure_norm_eq_one : ∀ᵐ ζ ∂circleMeasure, ‖ζ‖ = 1 := by
-  sorry
+  rw [circleMeasure]
+  refine Measure.ae_smul_measure ?_ _
+  rw [ae_map_iff (continuous_circleMap 0 1).aemeasurable
+    (measurableSet_eq_fun continuous_norm.measurable measurable_const)]
+  exact Eventually.of_forall fun θ => by simp
+
+/-- `m` has no atoms. -/
+instance nullSingletonClass_circleMeasure : NullSingletonClass circleMeasure := by
+  constructor
+  intro x
+  rw [circleMeasure, Measure.smul_apply, Measure.map_apply (continuous_circleMap 0 1).measurable
+    (measurableSet_singleton x), Measure.restrict_apply' measurableSet_Ioc, smul_eq_mul]
+  have : (circleMap 0 1 ⁻¹' {x} ∩ Ioc 0 (2 * π)).Subsingleton := by
+    intro a ha b hb
+    have hinj := injOn_circleMap_of_abs_sub_le (c := 0) one_ne_zero
+      (a := 0) (b := 2 * π) (by simp [abs_of_pos Real.pi_pos])
+    have hle : (0 : ℝ) ≤ 2 * π := by positivity
+    refine hinj ?_ ?_ (ha.1.trans hb.1.symm)
+    · rw [Set.uIoc_of_le hle]; exact ha.2
+    · rw [Set.uIoc_of_le hle]; exact hb.2
+  simp [this.measure_zero]
 
 /-- `μ_k` is concentrated on the open unit disc. -/
 theorem ae_weightedDiskMeasure_mem {k : ℕ} : ∀ᵐ w ∂weightedDiskMeasure k, w ∈ unitDisc := by
-  sorry
+  rw [weightedDiskMeasure]
+  refine (withDensity_absolutelyContinuous _ _).ae_le ?_
+  rw [diskMeasure]
+  exact Measure.smul_absolutelyContinuous.ae_le (ae_restrict_mem measurableSet_ball)
 
 theorem ae_diskMeasure_mem : ∀ᵐ w ∂diskMeasure, w ∈ unitDisc := by
-  sorry
+  rw [diskMeasure]
+  exact Measure.smul_absolutelyContinuous.ae_le (ae_restrict_mem measurableSet_ball)
 
 /-- `m_d` is concentrated on the torus `𝕋^d`. -/
 theorem ae_torusMeasure_norm_eq_one (d : ℕ) : ∀ᵐ z ∂torusMeasure d, ∀ j, ‖z j‖ = 1 := by
@@ -732,11 +1894,23 @@ theorem ae_torusMeasure_norm_eq_one (d : ℕ) : ∀ᵐ z ∂torusMeasure d, ∀ 
     ae_circleMeasure_norm_eq_one
 
 theorem ae_torusMeasure₂_norm_eq_one : ∀ᵐ z ∂torusMeasure₂, ‖z.1‖ = 1 ∧ ‖z.2‖ = 1 := by
-  sorry
+  have h1 := (Measure.quasiMeasurePreserving_fst (μ := circleMeasure)
+    (ν := circleMeasure)).ae ae_circleMeasure_norm_eq_one
+  have h2 := (Measure.quasiMeasurePreserving_snd (μ := circleMeasure)
+    (ν := circleMeasure)).ae ae_circleMeasure_norm_eq_one
+  exact h1.and h2
 
 /-- The diagonal of `𝕋²` is `m₂`-null (`m` has no atoms). -/
 theorem ae_torusMeasure₂_ne : ∀ᵐ z ∂torusMeasure₂, z.1 ≠ z.2 := by
-  sorry
+  have hs : MeasurableSet {z : ℂ × ℂ | z.1 = z.2} :=
+    measurableSet_eq_fun measurable_fst measurable_snd
+  rw [ae_iff]
+  simp only [ne_eq, not_not]
+  rw [torusMeasure₂, Measure.measure_prod_null hs]
+  refine Eventually.of_forall fun x => ?_
+  have : Prod.mk x ⁻¹' {z : ℂ × ℂ | z.1 = z.2} = {x} := by
+    ext y; simp [eq_comm]
+  simp [this]
 
 /-- A function continuous on an open neighbourhood of the torus is `m_d`-a.e. measurable. -/
 theorem aemeasurable_torusMeasure_of_continuousOn {d : ℕ} {F : (Fin d → ℂ) → ℝ≥0∞}
@@ -749,30 +1923,20 @@ theorem aemeasurable_torusMeasure_of_continuousOn {d : ℕ} {F : (Fin d → ℂ)
 theorem aemeasurable_torusMeasure₂_of_continuousOn {F : ℂ × ℂ → ℝ≥0∞} {U : Set (ℂ × ℂ)}
     (hU : IsOpen U) (hT : ∀ z : ℂ × ℂ, ‖z.1‖ = 1 → ‖z.2‖ = 1 → z ∈ U) (hF : ContinuousOn F U) :
     AEMeasurable F torusMeasure₂ := by
-  sorry
+  have h := hF.aemeasurable (μ := torusMeasure₂) hU.measurableSet
+  rwa [Measure.restrict_eq_self_of_ae_mem
+    (ae_torusMeasure₂_norm_eq_one.mono fun z hz => hT z hz.1 hz.2)] at h
 
 theorem aemeasurable_circleMeasure_of_continuousOn {F : ℂ → ℝ≥0∞} {U : Set ℂ} (hU : IsOpen U)
     (hT : ∀ z : ℂ, ‖z‖ = 1 → z ∈ U) (hF : ContinuousOn F U) : AEMeasurable F circleMeasure := by
-  sorry
+  have h := hF.aemeasurable (μ := circleMeasure) hU.measurableSet
+  rwa [Measure.restrict_eq_self_of_ae_mem
+    (ae_circleMeasure_norm_eq_one.mono fun z hz => hT z hz)] at h
 
 theorem aemeasurable_weightedDiskMeasure_of_continuousOn {k : ℕ} {F : ℂ → ℝ≥0∞}
     (hF : ContinuousOn F unitDisc) : AEMeasurable F (weightedDiskMeasure k) := by
-  sorry
-
-/-- `m` charges every nonempty relatively open arc: positivity on open sets meeting `𝕋`. -/
-theorem circleMeasure_pos_of_isOpen {U : Set ℂ} (hU : IsOpen U) (hne : ∃ z ∈ U, ‖z‖ = 1) :
-    0 < circleMeasure U := by
-  sorry
-
-/-- `m_d` charges every open set meeting `𝕋^d`. -/
-theorem torusMeasure_pos_of_isOpen {d : ℕ} {U : Set (Fin d → ℂ)} (hU : IsOpen U)
-    (hne : ∃ z ∈ U, ∀ j, ‖z j‖ = 1) : 0 < torusMeasure d U := by
-  sorry
-
-/-- `μ ⊗ μ` charges every nonempty open subset of the bidisc. -/
-theorem diskMeasure_prod_pos_of_isOpen {U : Set (ℂ × ℂ)} (hU : IsOpen U) (hsub : U ⊆ bidisc)
-    (hne : U.Nonempty) : 0 < (diskMeasure.prod diskMeasure) U := by
-  sorry
+  have h := hF.aemeasurable (μ := weightedDiskMeasure k) isOpen_ball.measurableSet
+  rwa [Measure.restrict_eq_self_of_ae_mem ae_weightedDiskMeasure_mem] at h
 
 /-- Base-point independence of the circle parametrization. -/
 theorem setLIntegral_Ioc_circleMap (F : ℂ → ℝ≥0∞) (t : ℝ) :
@@ -803,7 +1967,12 @@ theorem lintegral_comp_ofReal_mul {F : ℂ → ℝ≥0∞} {r : ℝ} (hr : 0 < r
 theorem integral_circleMeasure {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
     [CompleteSpace E] {f : ℂ → E} (hf : AEStronglyMeasurable f circleMeasure) :
     ∫ ζ, f ζ ∂circleMeasure = Real.circleAverage f 0 1 := by
-  sorry
+  have hc : (ENNReal.ofReal (2 * π))⁻¹ ≠ 0 := ENNReal.inv_ne_zero.2 ENNReal.ofReal_ne_top
+  rw [circleMeasure] at hf ⊢
+  have hf' := hf.mono_ac (Measure.absolutelyContinuous_smul hc)
+  rw [integral_smul_measure, integral_map (continuous_circleMap 0 1).aemeasurable hf',
+    Real.circleAverage_def, intervalIntegral.integral_of_le (by positivity),
+    ENNReal.toReal_inv, ENNReal.toReal_ofReal (by positivity)]
 
 theorem lintegral_circleMeasure {f : ℂ → ℝ≥0∞} (hf : AEMeasurable f circleMeasure) :
     ∫⁻ ζ, f ζ ∂circleMeasure =
@@ -813,21 +1982,170 @@ theorem lintegral_circleMeasure {f : ℂ → ℝ≥0∞} (hf : AEMeasurable f ci
   rw [lintegral_smul_measure, lintegral_map' ((aemeasurable_smul_measure_iff hc).1 hf)
     (continuous_circleMap 0 1).aemeasurable, smul_eq_mul]
 
+/-- `m` charges every nonempty relatively open arc: positivity on open sets meeting `𝕋`. -/
+theorem circleMeasure_pos_of_isOpen {U : Set ℂ} (hU : IsOpen U) (hne : ∃ z ∈ U, ‖z‖ = 1) :
+    0 < circleMeasure U := by
+  obtain ⟨z, hzU, hz⟩ := hne
+  set α := arg z
+  have hzα : circleMap 0 1 α = z := by
+    have := Complex.norm_mul_exp_arg_mul_I z
+    rw [hz] at this
+    simpa [circleMap] using this
+  have hmeas : Measurable (U.indicator (1 : ℂ → ℝ≥0∞)) :=
+    measurable_one.indicator hU.measurableSet
+  rw [← lintegral_indicator_one hU.measurableSet, lintegral_circleMeasure hmeas.aemeasurable,
+    ← setLIntegral_Ioc_circleMap _ (α - π)]
+  refine ENNReal.mul_pos (ENNReal.inv_ne_zero.2 ENNReal.ofReal_ne_top) (ne_of_gt ?_)
+  set V := circleMap 0 1 ⁻¹' U ∩ Ioo (α - π) (α + π)
+  have hpre : MeasurableSet (circleMap 0 1 ⁻¹' U) :=
+    (hU.preimage (continuous_circleMap 0 1)).measurableSet
+  have hV : IsOpen V := (hU.preimage (continuous_circleMap 0 1)).inter isOpen_Ioo
+  have hαV : α ∈ V := ⟨by simpa [hzα] using hzU, by constructor <;> linarith [Real.pi_pos]⟩
+  have hsub : V ⊆ circleMap 0 1 ⁻¹' U ∩ Ioc (α - π) (α - π + 2 * π) := by
+    rintro θ ⟨h1, h2, h3⟩
+    exact ⟨h1, h2, by linarith⟩
+  calc 0 < volume V := hV.measure_pos volume ⟨α, hαV⟩
+    _ ≤ volume (circleMap 0 1 ⁻¹' U ∩ Ioc (α - π) (α - π + 2 * π)) := measure_mono hsub
+    _ = ∫⁻ θ in Ioc (α - π) (α - π + 2 * π), U.indicator 1 (circleMap 0 1 θ) := by
+      have : (fun θ => U.indicator (1 : ℂ → ℝ≥0∞) (circleMap 0 1 θ)) =
+          (circleMap 0 1 ⁻¹' U).indicator 1 := by
+        funext θ; exact (Set.indicator_comp_right (circleMap 0 1) (x := θ)).symm
+      rw [this, lintegral_indicator_one hpre, Measure.restrict_apply hpre]
+
+/-- `m_d` charges every open set meeting `𝕋^d`. -/
+theorem torusMeasure_pos_of_isOpen {d : ℕ} {U : Set (Fin d → ℂ)} (hU : IsOpen U)
+    (hne : ∃ z ∈ U, ∀ j, ‖z j‖ = 1) : 0 < torusMeasure d U := by
+  obtain ⟨z, hzU, hz⟩ := hne
+  obtain ⟨ε, hε, hball⟩ := Metric.isOpen_iff.1 hU z hzU
+  have hpi : (Set.univ.pi fun j => ball (z j) ε) ⊆ U := by
+    rw [← ball_pi z hε]; exact hball
+  refine lt_of_lt_of_le ?_ (measure_mono hpi)
+  rw [torusMeasure, Measure.pi_pi, pos_iff_ne_zero, Finset.prod_ne_zero_iff]
+  intro j _
+  exact (circleMeasure_pos_of_isOpen isOpen_ball ⟨z j, mem_ball_self hε, hz j⟩).ne'
+
+/-- `μ ⊗ μ` charges every nonempty open subset of the bidisc. -/
+theorem diskMeasure_prod_pos_of_isOpen {U : Set (ℂ × ℂ)} (hU : IsOpen U) (hsub : U ⊆ bidisc)
+    (hne : U.Nonempty) : 0 < (diskMeasure.prod diskMeasure) U := by
+  obtain ⟨⟨z₁, z₂⟩, hzU⟩ := hne
+  obtain ⟨ε, hε, hball⟩ := Metric.isOpen_iff.1 hU _ hzU
+  have hz := hsub hzU
+  simp only [mem_ball_zero_iff, Prod.norm_def, max_lt_iff] at hz
+  rw [← ball_prod_same] at hball
+  refine lt_of_lt_of_le ?_ (measure_mono hball)
+  rw [Measure.prod_prod]
+  have key : ∀ w ∈ unitDisc, 0 < diskMeasure (ball w ε) := by
+    intro w hw
+    rw [diskMeasure, Measure.smul_apply, Measure.restrict_apply measurableSet_ball, smul_eq_mul]
+    refine ENNReal.mul_pos (ENNReal.inv_ne_zero.2 ENNReal.ofReal_ne_top) (ne_of_gt ?_)
+    exact (isOpen_ball.inter isOpen_ball).measure_pos volume ⟨w, mem_ball_self hε, hw⟩
+  exact ENNReal.mul_pos (key z₁ (mem_ball_zero_iff.2 hz.1)).ne'
+    (key z₂ (mem_ball_zero_iff.2 hz.2)).ne'
+
 /-- Rotation invariance of `m`. -/
 theorem circleMeasure_map_mul {c : ℂ} (hc : ‖c‖ = 1) :
     circleMeasure.map (fun ζ => c * ζ) = circleMeasure := by
-  sorry
+  set α := arg c
+  have hcα : c = circleMap 0 1 α := by
+    have := Complex.norm_mul_exp_arg_mul_I c
+    rw [hc] at this
+    simpa [circleMap] using this.symm
+  have hmul : Measurable fun ζ : ℂ => c * ζ := measurable_const_mul c
+  ext s hs
+  rw [Measure.map_apply hmul hs, ← lintegral_indicator_one (hmul hs), ← lintegral_indicator_one hs,
+    lintegral_circleMeasure ((measurable_one.indicator (hmul hs)).aemeasurable),
+    lintegral_circleMeasure ((measurable_one.indicator hs).aemeasurable)]
+  congr 1
+  have h1 : ∀ θ, ((fun ζ => c * ζ) ⁻¹' s).indicator (1 : ℂ → ℝ≥0∞) (circleMap 0 1 θ) =
+      s.indicator 1 (circleMap 0 1 (θ + α)) := by
+    intro θ
+    have : c * circleMap 0 1 θ = circleMap 0 1 (θ + α) := by
+      rw [hcα]
+      simp only [circleMap, zero_add, ofReal_one, one_mul, ofReal_add, add_mul, Complex.exp_add]
+      ring
+    rw [← this]
+    exact Set.indicator_comp_right (fun ζ => c * ζ) (g := (1 : ℂ → ℝ≥0∞)) (x := circleMap 0 1 θ)
+  have h2 : ∫⁻ θ in Ioc 0 (2 * π), s.indicator (1 : ℂ → ℝ≥0∞) (circleMap 0 1 (θ + α)) =
+      ∫⁻ θ in Ioc α (α + 2 * π), s.indicator (1 : ℂ → ℝ≥0∞) (circleMap 0 1 θ) := by
+    have := (measurePreserving_add_right volume α).setLIntegral_comp_preimage_emb
+      (measurableEmbedding_addRight α) (fun θ => s.indicator (1 : ℂ → ℝ≥0∞) (circleMap 0 1 θ))
+      (Ioc α (α + 2 * π))
+    rw [Set.preimage_add_const_Ioc] at this
+    simpa using this
+  simp_rw [h1]
+  rw [h2, setLIntegral_Ioc_circleMap]
+
+/-- Mathlib's inverse polar coordinates in terms of `circleMap`. -/
+private theorem polarCoord_symm_eq_mul_circleMap_Measures (p : ℝ × ℝ) :
+    Complex.polarCoord.symm p = p.1 * circleMap 0 1 p.2 := by
+  simp [circleMap, Complex.exp_mul_I, ← Complex.ofReal_cos, ← Complex.ofReal_sin]
 
 /-- Polar coordinates for `μ`: `∫_𝔻 f dμ = ∫₀¹ 2r ∫_𝕋 f(rζ) dm(ζ) dr`. -/
 theorem lintegral_diskMeasure_polar {f : ℂ → ℝ≥0∞} (hf : Measurable f) :
     ∫⁻ w, f w ∂diskMeasure =
       ∫⁻ r in Ioo (0 : ℝ) 1, ENNReal.ofReal (2 * r) * ∫⁻ ζ, f (r * ζ) ∂circleMeasure := by
-  sorry
+  set H : ℝ × ℝ → ℝ≥0∞ := fun p => ENNReal.ofReal p.1 • unitDisc.indicator f
+    (Complex.polarCoord.symm p)
+  have hsymm : ⇑Complex.polarCoord.symm = fun p : ℝ × ℝ => (p.1 : ℂ) * circleMap 0 1 p.2 :=
+    funext polarCoord_symm_eq_mul_circleMap_Measures
+  have hH : Measurable H := by
+    refine (ENNReal.measurable_ofReal.comp measurable_fst).smul ?_
+    refine (hf.indicator measurableSet_ball).comp ?_
+    rw [hsymm]
+    exact (by fun_prop : Continuous fun p : ℝ × ℝ => (p.1 : ℂ) * circleMap 0 1 p.2).measurable
+  have hdisj : Disjoint (Ioo (0 : ℝ) 1) (Ici 1) :=
+    Set.disjoint_left.2 fun x hx hx' => lt_irrefl _ (hx.2.trans_le hx')
+  have hnorm : ∀ p : ℝ × ℝ, ‖Complex.polarCoord.symm p‖ = |p.1| := fun p => by
+    rw [polarCoord_symm_eq_mul_circleMap_Measures]; simp
+  have hzero : ∫⁻ x in Ici (1 : ℝ), ∫⁻ y in Ioo (-π) π, H (x, y) = 0 := by
+    refine (setLIntegral_congr_fun measurableSet_Ici fun x hx => ?_).trans lintegral_zero
+    refine (lintegral_congr fun y => ?_).trans lintegral_zero
+    have : Complex.polarCoord.symm (x, y) ∉ unitDisc := by
+      rw [mem_ball_zero_iff, hnorm, not_lt]
+      exact hx.trans (le_abs_self x)
+    simp only [H]
+    rw [Set.indicator_of_notMem this, smul_zero]
+  have hc : (ENNReal.ofReal π)⁻¹ ≠ ⊤ := ENNReal.inv_ne_top.2 (by simp [Real.pi_pos])
+  rw [diskMeasure, lintegral_smul_measure, ← lintegral_indicator measurableSet_ball,
+    ← Complex.lintegral_comp_polarCoord_symm, polarCoord_target, Measure.volume_eq_prod,
+    ← Measure.prod_restrict, lintegral_prod _ hH.aemeasurable,
+    ← Set.Ioo_union_Ici_eq_Ioi zero_lt_one, lintegral_union measurableSet_Ici hdisj, hzero,
+    add_zero, smul_eq_mul, ← lintegral_const_mul' _ _ hc]
+  refine setLIntegral_congr_fun measurableSet_Ioo fun r hr => ?_
+  have hmeas : Measurable fun ζ : ℂ => f (r * ζ) := hf.comp (measurable_const_mul _)
+  have h1 : ∫⁻ y in Ioo (-π) π, H (r, y) =
+      ENNReal.ofReal r * ∫⁻ θ in Ioo (-π) π, f (r * circleMap 0 1 θ) := by
+    rw [← lintegral_const_mul' _ _ ENNReal.ofReal_ne_top]
+    refine lintegral_congr fun y => ?_
+    have : Complex.polarCoord.symm (r, y) ∈ unitDisc := by
+      rw [mem_ball_zero_iff, hnorm, abs_of_pos hr.1]; exact hr.2
+    simp only [H]
+    rw [Set.indicator_of_mem this, polarCoord_symm_eq_mul_circleMap_Measures, smul_eq_mul]
+  have h2 : ∫⁻ ζ, f (r * ζ) ∂circleMeasure =
+      (ENNReal.ofReal (2 * π))⁻¹ * ∫⁻ θ in Ioo (-π) π, f (r * circleMap 0 1 θ) := by
+    have hcirc := setLIntegral_Ioc_circleMap (fun z => f (r * z)) (-π)
+    rw [show -π + 2 * π = π by ring] at hcirc
+    rw [lintegral_circleMeasure hmeas.aemeasurable, ← hcirc, setLIntegral_congr Ioo_ae_eq_Ioc]
+  rw [h1, h2, ENNReal.ofReal_mul (by norm_num : (0 : ℝ) ≤ 2),
+    ENNReal.ofReal_mul (by norm_num : (0 : ℝ) ≤ 2),
+    ENNReal.mul_inv (Or.inl (by simp)) (Or.inl ENNReal.ofReal_ne_top)]
+  have h22 : ENNReal.ofReal 2 * (ENNReal.ofReal 2)⁻¹ = 1 :=
+    ENNReal.mul_inv_cancel (by simp) ENNReal.ofReal_ne_top
+  calc (ENNReal.ofReal π)⁻¹ * (ENNReal.ofReal r * ∫⁻ θ in Ioo (-π) π, f (r * circleMap 0 1 θ))
+      = (ENNReal.ofReal 2 * (ENNReal.ofReal 2)⁻¹) * ((ENNReal.ofReal π)⁻¹ *
+          (ENNReal.ofReal r * ∫⁻ θ in Ioo (-π) π, f (r * circleMap 0 1 θ))) := by
+        rw [h22, one_mul]
+    _ = _ := by ring
+
 
 theorem lintegral_weightedDiskMeasure {k : ℕ} (f : ℂ → ℝ≥0∞) :
     ∫⁻ w, f w ∂weightedDiskMeasure k =
       ∫⁻ w, ENNReal.ofReal (diskWeight k w) * f w ∂diskMeasure := by
-  sorry
+  have hmeas : Measurable fun w => ENNReal.ofReal (diskWeight k w) :=
+    ENNReal.measurable_ofReal.comp (by unfold diskWeight; fun_prop)
+  rw [weightedDiskMeasure, lintegral_withDensity_eq_lintegral_mul_non_measurable _ hmeas
+    (Eventually.of_forall fun _ => ENNReal.ofReal_lt_top)]
+  rfl
 
 /-- The splitting `m_{n+1} ≅ m × m_n` along `Fin.cons`. -/
 theorem lintegral_torusMeasure_succ {n : ℕ} {f : (Fin (n + 1) → ℂ) → ℝ≥0∞}
@@ -860,22 +2178,163 @@ theorem measurePreserving_torusMeasure_perm (d : ℕ) (σ : Equiv.Perm (Fin d)) 
   ext z i
   simp [MeasurableEquiv.arrowCongr', Equiv.arrowCongr']
 
+/-- The Beta integral `∫₀¹ t^s (1-t)^n dt = Γ(s+1)Γ(n+1)/Γ(s+n+2)` in `ℝ≥0∞` form. -/
+private theorem lintegral_beta_Measures {s : ℝ} (hs : -1 < s) (n : ℕ) :
+    ∫⁻ t in Ioo (0 : ℝ) 1, ENNReal.ofReal (t ^ s * (1 - t) ^ n) =
+      ENNReal.ofReal (Real.Gamma (s + 1) * Real.Gamma (n + 1) / Real.Gamma (s + n + 2)) := by
+  have hα : 0 < s + 1 := by linarith
+  have hβ : (0 : ℝ) < n + 1 := by positivity
+  have h := ProbabilityTheory.lintegral_betaPDF_eq_one hα hβ
+  rw [ProbabilityTheory.lintegral_betaPDF] at h
+  have hB := ProbabilityTheory.beta_pos hα hβ
+  have hcongr : ∀ t ∈ Ioo (0 : ℝ) 1, ENNReal.ofReal (1 / ProbabilityTheory.beta (s + 1) (n + 1) *
+      t ^ (s + 1 - 1) * (1 - t) ^ ((n : ℝ) + 1 - 1)) =
+      ENNReal.ofReal (1 / ProbabilityTheory.beta (s + 1) (n + 1)) *
+        ENNReal.ofReal (t ^ s * (1 - t) ^ n) := by
+    intro t ht
+    rw [← ENNReal.ofReal_mul (by positivity), add_sub_cancel_right, add_sub_cancel_right,
+      Real.rpow_natCast, mul_assoc]
+  rw [setLIntegral_congr_fun measurableSet_Ioo hcongr, lintegral_const_mul' _ _
+    ENNReal.ofReal_ne_top] at h
+  have hB' : ProbabilityTheory.beta (s + 1) (n + 1) =
+      Real.Gamma (s + 1) * Real.Gamma (n + 1) / Real.Gamma (s + n + 2) := by
+    rw [ProbabilityTheory.beta]; congr 2; ring
+  have hc0 : ENNReal.ofReal (1 / ProbabilityTheory.beta (s + 1) (n + 1)) ≠ 0 := by simp [hB]
+  rw [← hB']
+  calc ∫⁻ t in Ioo (0 : ℝ) 1, ENNReal.ofReal (t ^ s * (1 - t) ^ n)
+      = (ENNReal.ofReal (1 / ProbabilityTheory.beta (s + 1) (n + 1)))⁻¹ *
+          (ENNReal.ofReal (1 / ProbabilityTheory.beta (s + 1) (n + 1)) *
+            ∫⁻ t in Ioo (0 : ℝ) 1, ENNReal.ofReal (t ^ s * (1 - t) ^ n)) := by
+        rw [← mul_assoc, ENNReal.inv_mul_cancel hc0 ENNReal.ofReal_ne_top, one_mul]
+    _ = _ := by rw [h, mul_one, one_div, ENNReal.ofReal_inv_of_pos hB, inv_inv]
+
 /-- `(eq:binom)` in `ℝ≥0∞` form; the case `s = 0` gives that `μ_d` is a probability measure. -/
 theorem lintegral_enorm_rpow_weightedDiskMeasure {d : ℕ} (hd : 2 ≤ d) {s : ℝ} (hs : -1 < s) :
     ∫⁻ w, ‖w‖ₑ ^ (2 * s) ∂weightedDiskMeasure d =
       ENNReal.ofReal (Real.Gamma d * Real.Gamma (1 + s) / Real.Gamma (d + s)) := by
-  sorry
+  have hd1 : (1 : ℝ) ≤ d - 1 := by
+    have : (2 : ℝ) ≤ d := by exact_mod_cast hd
+    linarith
+  set g : ℝ → ℝ≥0∞ := fun t => ENNReal.ofReal ((d - 1) * (t ^ s * (1 - t) ^ (d - 2)))
+  have hmeasF : Measurable fun w : ℂ => ENNReal.ofReal (diskWeight d w) * ‖w‖ₑ ^ (2 * s) :=
+    (ENNReal.measurable_ofReal.comp (by unfold diskWeight; fun_prop)).mul
+      (measurable_enorm.pow_const _)
+  rw [lintegral_weightedDiskMeasure, lintegral_diskMeasure_polar hmeasF]
+  have h1 : ∀ r ∈ Ioo (0 : ℝ) 1, ENNReal.ofReal (2 * r) * ∫⁻ ζ, ENNReal.ofReal
+      (diskWeight d (r * ζ)) * ‖(r : ℂ) * ζ‖ₑ ^ (2 * s) ∂circleMeasure =
+        ENNReal.ofReal |2 * r| * g (r ^ 2) := by
+    intro r hr
+    have hae : ∀ᵐ ζ ∂circleMeasure, ENNReal.ofReal (diskWeight d (r * ζ)) *
+        ‖(r : ℂ) * ζ‖ₑ ^ (2 * s) = g (r ^ 2) := by
+      filter_upwards [ae_circleMeasure_norm_eq_one] with ζ hζ
+      have hn : ‖(r : ℂ) * ζ‖ = r := by
+        rw [norm_mul, hζ, mul_one, Complex.norm_real, Real.norm_of_nonneg hr.1.le]
+      have hw : 0 ≤ diskWeight d (r * ζ) := by
+        rw [diskWeight, hn]
+        have : 0 ≤ 1 - r ^ 2 := by nlinarith [hr.1, hr.2]
+        positivity
+      rw [← ofReal_norm, hn, ENNReal.ofReal_rpow_of_pos hr.1, ← ENNReal.ofReal_mul hw,
+        diskWeight, hn]
+      simp only [g]
+      congr 1
+      rw [← Real.rpow_natCast r 2, ← Real.rpow_mul hr.1.le]
+      push_cast
+      ring
+    rw [lintegral_congr_ae hae, lintegral_const, measure_univ, mul_one,
+      abs_of_pos (by linarith [hr.1] : (0 : ℝ) < 2 * r)]
+  rw [setLIntegral_congr_fun measurableSet_Ioo h1]
+  have himg : (fun r : ℝ => r ^ 2) '' Ioo 0 1 = Ioo 0 1 := by
+    ext t
+    constructor
+    · rintro ⟨r, hr, rfl⟩
+      exact ⟨pow_pos hr.1 2, by nlinarith [hr.1, hr.2]⟩
+    · intro ht
+      refine ⟨Real.sqrt t, ⟨Real.sqrt_pos.2 ht.1, ?_⟩, Real.sq_sqrt ht.1.le⟩
+      rw [Real.sqrt_lt' one_pos]; simpa using ht.2
+  have hinj : InjOn (fun r : ℝ => r ^ 2) (Ioo 0 1) := fun a ha b hb h =>
+    (pow_left_inj₀ ha.1.le hb.1.le two_ne_zero).1 h
+  have hderiv : ∀ r ∈ Ioo (0 : ℝ) 1, HasDerivWithinAt (fun r : ℝ => r ^ 2) (2 * r) (Ioo 0 1) r :=
+    fun r _ => by simpa using (hasDerivAt_pow 2 r).hasDerivWithinAt
+  rw [← lintegral_image_eq_lintegral_abs_deriv_mul measurableSet_Ioo hderiv hinj g, himg]
+  have hg : ∀ t ∈ Ioo (0 : ℝ) 1, g t = ENNReal.ofReal (d - 1) *
+      ENNReal.ofReal (t ^ s * (1 - t) ^ (d - 2)) := fun t _ =>
+    ENNReal.ofReal_mul (by linarith)
+  rw [setLIntegral_congr_fun measurableSet_Ioo hg, lintegral_const_mul' _ _ ENNReal.ofReal_ne_top,
+    lintegral_beta_Measures hs, ← ENNReal.ofReal_mul (by linarith)]
+  congr 1
+  have hcast : ((d - 2 : ℕ) : ℝ) = d - 2 := by
+    rw [Nat.cast_sub hd]; norm_num
+  rw [hcast, show (d : ℝ) - 2 + 1 = d - 1 by ring, show s + (d - 2) + 2 = d + s by ring,
+    show 1 + s = s + 1 by ring]
+  have hG : Real.Gamma d = (d - 1) * Real.Gamma (d - 1) := by
+    rw [← Real.Gamma_add_one (by linarith)]; ring_nf
+  rw [hG]
+  ring
+
+theorem isProbabilityMeasure_weightedDiskMeasure {k : ℕ} (hk : 2 ≤ k) :
+    IsProbabilityMeasure (weightedDiskMeasure k) := by
+  constructor
+  have h := lintegral_enorm_rpow_weightedDiskMeasure hk (s := 0) (by norm_num)
+  simp only [mul_zero, ENNReal.rpow_zero, lintegral_one, add_zero] at h
+  have hk0 : (0 : ℝ) < k := by exact_mod_cast (by omega : 0 < k)
+  rw [h, Real.Gamma_one, mul_one, div_self (Real.Gamma_pos_of_pos hk0).ne', ENNReal.ofReal_one]
+
+theorem isProbabilityMeasure_chainMeasure {k : ℕ} (hk : 1 ≤ k) :
+    IsProbabilityMeasure (chainMeasure k) := by
+  rcases eq_or_lt_of_le hk with h | h
+  · subst h; rw [chainMeasure_one]; infer_instance
+  · rw [chainMeasure_of_two_le h]; exact isProbabilityMeasure_weightedDiskMeasure h
 
 /-- **(eq:binom)**: `∫_𝔻 |w|^{2s} dμ_d = Γ(d)Γ(1+s)/Γ(d+s)` for `s > -1`, `d ≥ 2`. -/
 theorem integral_norm_rpow_weightedDiskMeasure {d : ℕ} (hd : 2 ≤ d) {s : ℝ} (hs : -1 < s) :
     ∫ w, ‖w‖ ^ (2 * s) ∂weightedDiskMeasure d =
       Real.Gamma d * Real.Gamma (1 + s) / Real.Gamma (d + s) := by
-  sorry
+  have hd2 : (2 : ℝ) ≤ d := by exact_mod_cast hd
+  have hd0 : (0 : ℝ) < d := by linarith
+  have hpos : 0 ≤ Real.Gamma d * Real.Gamma (1 + s) / Real.Gamma (d + s) :=
+    (div_pos (mul_pos (Real.Gamma_pos_of_pos hd0) (Real.Gamma_pos_of_pos (by linarith)))
+      (Real.Gamma_pos_of_pos (by linarith))).le
+  have hdisk : ∀ᵐ w ∂diskMeasure, w ≠ 0 := by
+    rw [diskMeasure]
+    exact Measure.smul_absolutelyContinuous.ae_le (ae_restrict_of_ae (Measure.ae_ne volume 0))
+  have hae0 : ∀ᵐ w ∂weightedDiskMeasure d, w ≠ 0 :=
+    (withDensity_absolutelyContinuous _ _).ae_le hdisk
+  rw [integral_eq_lintegral_of_nonneg_ae (Eventually.of_forall fun w => by positivity)
+    (continuous_norm.measurable.pow_const _).aestronglyMeasurable]
+  have : ∫⁻ w, ENNReal.ofReal (‖w‖ ^ (2 * s)) ∂weightedDiskMeasure d =
+      ∫⁻ w, ‖w‖ₑ ^ (2 * s) ∂weightedDiskMeasure d := by
+    refine lintegral_congr_ae ?_
+    filter_upwards [hae0] with w hw
+    rw [← ofReal_norm, ENNReal.ofReal_rpow_of_pos (norm_pos_iff.2 hw)]
+  rw [this, lintegral_enorm_rpow_weightedDiskMeasure hd hs, ENNReal.toReal_ofReal hpos]
 
 /-- The case `s = n` of `(eq:binom)`: `∫_𝔻 |w|^{2n} dμ_d = 1 / binom(n+d-1, n)`. -/
 theorem integral_norm_pow_weightedDiskMeasure {d : ℕ} (hd : 2 ≤ d) (n : ℕ) :
     ∫ w, ‖w‖ ^ (2 * n) ∂weightedDiskMeasure d = 1 / ((n + d - 1).choose n : ℝ) := by
-  sorry
+  have h := integral_norm_rpow_weightedDiskMeasure hd (s := n)
+    (by linarith [(Nat.cast_nonneg n : (0 : ℝ) ≤ n)])
+  have hc : (fun w : ℂ => ‖w‖ ^ (2 * (n : ℝ))) = fun w => ‖w‖ ^ (2 * n) := by
+    funext w
+    rw [← Real.rpow_natCast]
+    push_cast
+    ring_nf
+  rw [hc] at h
+  rw [h]
+  obtain ⟨k, rfl⟩ : ∃ k, d = k + 1 := ⟨d - 1, by omega⟩
+  have e1 : Real.Gamma ((k + 1 : ℕ) : ℝ) = k.factorial := by
+    rw [Nat.cast_succ]; exact Real.Gamma_nat_eq_factorial k
+  have e2 : Real.Gamma (1 + n) = n.factorial := by
+    rw [add_comm]; exact Real.Gamma_nat_eq_factorial n
+  have e3 : Real.Gamma ((k + 1 : ℕ) + n) = (n + k).factorial := by
+    rw [← Real.Gamma_nat_eq_factorial]; push_cast; ring_nf
+  have e4 : n + (k + 1) - 1 = n + k := by omega
+  have e5 := Nat.choose_mul_factorial_mul_factorial (Nat.le_add_right n k)
+  rw [Nat.add_sub_cancel_left] at e5
+  rw [e1, e2, e3, e4, ← e5]
+  push_cast
+  have : ((n + k).choose n : ℝ) ≠ 0 := by
+    exact_mod_cast (Nat.choose_pos (Nat.le_add_right n k)).ne'
+  field_simp
 
 end RudinDiag
 
@@ -883,7 +2342,1180 @@ end -- noncomputable section
 
 end -- module section
 
-/-! ## Module `RudinDiag.GreenDisc` (SHA-256 `ad505565a723cf8f…`) -/
+/-! ## Module `RudinDiag.WP2.LemmaG` (SHA-256 `37ac0c7ffadd76c6…`) -/
+
+section
+
+/-!
+# Green's second identity on centred discs (Lemma G)
+
+For `A, B` of class `C²` on a disc `|v| < ρ'` and `0 < ρ < ρ'`,
+`∫_{|v|<ρ} (A ΔB - B ΔA) = ρ ∫₀^{2π} (A ∂ᵣB - B ∂ᵣA)(ρ e^{iθ}) dθ`.
+
+The proof works in polar coordinates `(r, θ) ∈ (0, ρ) × (-π, π)`.  With `z = r e^{iθ}`,
+`e = e^{iθ}`, the integrand `r (A ΔB - B ΔA)(z)` is `∂ᵣ h + ∂_θ g` with
+`h = r (A DB(z) e - B DA(z) e)` and `g = A DB(z)(ie) - B DA(z)(ie)`, both of which are
+`C¹` up to `r = 0`.  The fundamental theorem of calculus in `r` (for `h`) and in `θ` (for `g`,
+using `2π`-periodicity) then gives the formula.
+
+Blueprint: `blueprint/modules/05-green-disc.md`, §2.
+-/
+
+noncomputable section
+
+open MeasureTheory Complex Metric Set Filter Topology InnerProductSpace
+open scoped Laplacian Real
+
+namespace RudinDiag.WP2
+
+/-! ## Polar coordinates on a centred disc -/
+
+/-- Polar coordinates on a centred disc. -/
+theorem integral_ball_eq_polar' {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
+    (f : ℂ → E) {ρ : ℝ} :
+    ∫ v in ball (0 : ℂ) ρ, f v =
+      ∫ p in Ioo (0 : ℝ) ρ ×ˢ Ioo (-π) π, p.1 • f (circleMap 0 p.1 p.2) := by
+  have ht : polarCoord.target = Ioi (0 : ℝ) ×ˢ Ioo (-π) π := rfl
+  rw [← integral_indicator measurableSet_ball, ← Complex.integral_comp_polarCoord_symm, ht,
+    ← integral_indicator (measurableSet_Ioo.prod measurableSet_Ioo),
+    ← integral_indicator (measurableSet_Ioi.prod measurableSet_Ioo)]
+  congr 1
+  ext ⟨r, θ⟩
+  have hc : (Complex.polarCoord.symm (r, θ)) = circleMap 0 r θ := by
+    simp [circleMap, Complex.exp_mul_I]
+  have hn : ‖circleMap 0 r θ‖ = |r| := by simp
+  simp only [indicator, mem_prod, mem_Ioi, mem_Ioo, mem_ball, dist_zero_right, hc, hn]
+  by_cases h1 : 0 < r
+  · rw [abs_of_pos h1]
+    by_cases h2 : r < ρ <;> by_cases h3 : -π < θ ∧ θ < π <;> simp [h1, h2, h3]
+  · simp [h1]
+
+/-! ## Derivatives along rays and circles -/
+
+theorem circleMap_zero_eq_mul (r θ : ℝ) : circleMap 0 r θ = (r : ℂ) * circleMap 0 1 θ := by
+  simp [circleMap_zero]
+
+theorem hasDerivAt_circleMap_radius (r θ : ℝ) :
+    HasDerivAt (fun s : ℝ => circleMap 0 s θ) (circleMap 0 1 θ) r := by
+  have e : (fun s : ℝ => circleMap 0 s θ) = fun s : ℝ => (s : ℂ) * circleMap 0 1 θ :=
+    funext fun s => circleMap_zero_eq_mul s θ
+  rw [e]
+  simpa using ((hasDerivAt_id r).ofReal_comp).mul_const (circleMap 0 1 θ)
+
+theorem hasDerivAt_circleMap_angle (r θ : ℝ) :
+    HasDerivAt (fun t : ℝ => circleMap 0 r t) ((r : ℂ) * (I * circleMap 0 1 θ)) θ := by
+  refine (hasDerivAt_circleMap 0 r θ).congr_deriv ?_
+  rw [circleMap_zero_eq_mul r θ]
+  ring
+
+theorem clm_ofReal_mul {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
+    (L : ℂ →L[ℝ] E) (r : ℝ) (x : ℂ) : L ((r : ℂ) * x) = r • L x := by
+  rw [← Complex.real_smul, map_smul]
+
+variable {F : ℂ → ℂ} {r θ : ℝ}
+
+/-- Radial derivative of `F(r e^{iθ})`. -/
+theorem hasDerivAt_radial (hF : DifferentiableAt ℝ F (circleMap 0 r θ)) :
+    HasDerivAt (fun s : ℝ => F (circleMap 0 s θ))
+      (fderiv ℝ F (circleMap 0 r θ) (circleMap 0 1 θ)) r :=
+  hF.hasFDerivAt.comp_hasDerivAt r (hasDerivAt_circleMap_radius r θ)
+
+/-- Angular derivative of `F(r e^{iθ})`. -/
+theorem hasDerivAt_angular (hF : DifferentiableAt ℝ F (circleMap 0 r θ)) :
+    HasDerivAt (fun t : ℝ => F (circleMap 0 r t))
+      ((r : ℂ) * fderiv ℝ F (circleMap 0 r θ) (I * circleMap 0 1 θ)) θ := by
+  refine (hF.hasFDerivAt.comp_hasDerivAt θ (hasDerivAt_circleMap_angle r θ)).congr_deriv ?_
+  rw [clm_ofReal_mul, Complex.real_smul]
+
+/-- Radial derivative of `DF(r e^{iθ})(e^{iθ})`. -/
+theorem hasDerivAt_radial_fderiv (hF : DifferentiableAt ℝ (fderiv ℝ F) (circleMap 0 r θ)) :
+    HasDerivAt (fun s : ℝ => fderiv ℝ F (circleMap 0 s θ) (circleMap 0 1 θ))
+      (fderiv ℝ (fderiv ℝ F) (circleMap 0 r θ) (circleMap 0 1 θ) (circleMap 0 1 θ)) r := by
+  have h1 : HasDerivAt (fun s : ℝ => fderiv ℝ F (circleMap 0 s θ))
+      (fderiv ℝ (fderiv ℝ F) (circleMap 0 r θ) (circleMap 0 1 θ)) r :=
+    hF.hasFDerivAt.comp_hasDerivAt r (hasDerivAt_circleMap_radius r θ)
+  have h2 : HasDerivAt (fun _ : ℝ => circleMap 0 1 θ) 0 r := hasDerivAt_const r _
+  simpa using h1.clm_apply h2
+
+/-- Angular derivative of `DF(r e^{iθ})(i e^{iθ})`. -/
+theorem hasDerivAt_angular_fderiv (hF : DifferentiableAt ℝ (fderiv ℝ F) (circleMap 0 r θ)) :
+    HasDerivAt (fun t : ℝ => fderiv ℝ F (circleMap 0 r t) (I * circleMap 0 1 t))
+      ((r : ℂ) * fderiv ℝ (fderiv ℝ F) (circleMap 0 r θ) (I * circleMap 0 1 θ)
+          (I * circleMap 0 1 θ) - fderiv ℝ F (circleMap 0 r θ) (circleMap 0 1 θ)) θ := by
+  have hu : HasDerivAt (fun t : ℝ => I * circleMap 0 1 t) (-circleMap 0 1 θ) θ := by
+    refine ((hasDerivAt_circleMap 0 1 θ).const_mul I).congr_deriv ?_
+    rw [mul_comm (circleMap 0 1 θ) I, ← mul_assoc, I_mul_I, neg_one_mul]
+  have h1 : HasDerivAt (fun t : ℝ => fderiv ℝ F (circleMap 0 r t))
+      (fderiv ℝ (fderiv ℝ F) (circleMap 0 r θ) ((r : ℂ) * (I * circleMap 0 1 θ))) θ :=
+    hF.hasFDerivAt.comp_hasDerivAt θ (hasDerivAt_circleMap_angle r θ)
+  refine (h1.clm_apply hu).congr_deriv ?_
+  simp only [map_neg, clm_ofReal_mul, smul_apply, Complex.real_smul]
+  ring
+
+/-- The Laplacian in a rotated orthonormal frame `{e^{iθ}, i e^{iθ}}`. -/
+theorem laplacian_eq_rotated (F : ℂ → ℂ) (z : ℂ) (θ : ℝ) :
+    Δ F z = fderiv ℝ (fderiv ℝ F) z (circleMap 0 1 θ) (circleMap 0 1 θ) +
+      fderiv ℝ (fderiv ℝ F) z (I * circleMap 0 1 θ) (I * circleMap 0 1 θ) := by
+  rw [laplacian_eq_iteratedFDeriv_complexPlane]
+  simp only [iteratedFDeriv_two_apply, Matrix.cons_val_zero, Matrix.cons_val_one,
+    Matrix.cons_val_fin_one]
+  set D := fderiv ℝ (fderiv ℝ F) z
+  have he : circleMap 0 1 θ = Real.cos θ • (1 : ℂ) + Real.sin θ • I := by
+    simp [circleMap, Complex.exp_mul_I, ← ofReal_cos, ← ofReal_sin, Complex.real_smul]
+  have hie : I * circleMap 0 1 θ = (-Real.sin θ) • (1 : ℂ) + Real.cos θ • I := by
+    rw [he]
+    simp only [Complex.real_smul, ofReal_neg, mul_one]
+    ring_nf
+    rw [I_sq]
+    ring
+  rw [hie, he]
+  simp only [map_add, map_smul, add_apply, smul_apply]
+  simp only [Complex.real_smul, ofReal_neg]
+  have hcs : (Real.cos θ : ℂ) ^ 2 + (Real.sin θ : ℂ) ^ 2 = 1 := by
+    rw [← ofReal_pow, ← ofReal_pow, ← ofReal_add, Real.cos_sq_add_sin_sq, ofReal_one]
+  linear_combination (-(D 1 1) - D I I) * hcs
+
+/-! ## Regularity of `C²` functions on a disc -/
+
+theorem differentiableAt_of_contDiffOn_ball {ρ' : ℝ} (hF : ContDiffOn ℝ 2 F (ball 0 ρ'))
+    {z : ℂ} (hz : ‖z‖ < ρ') : DifferentiableAt ℝ F z :=
+  (hF.differentiableOn (by norm_num)).differentiableAt
+    (isOpen_ball.mem_nhds (by simpa using hz))
+
+theorem contDiffOn_fderiv_of_contDiffOn_ball {ρ' : ℝ} (hF : ContDiffOn ℝ 2 F (ball 0 ρ')) :
+    ContDiffOn ℝ 1 (fderiv ℝ F) (ball 0 ρ') :=
+  hF.fderiv_of_isOpen isOpen_ball (by norm_num)
+
+theorem differentiableAt_fderiv_of_contDiffOn_ball {ρ' : ℝ} (hF : ContDiffOn ℝ 2 F (ball 0 ρ'))
+    {z : ℂ} (hz : ‖z‖ < ρ') : DifferentiableAt ℝ (fderiv ℝ F) z :=
+  ((contDiffOn_fderiv_of_contDiffOn_ball hF).differentiableOn one_ne_zero).differentiableAt
+    (isOpen_ball.mem_nhds (by simpa using hz))
+
+theorem continuous_circleMap_uncurry : Continuous (fun p : ℝ × ℝ => circleMap 0 p.1 p.2) := by
+  simp only [circleMap_zero]
+  fun_prop
+
+theorem continuousOn_comp_circleMap {E : Type*} [TopologicalSpace E] {G : ℂ → E} {ρ' : ℝ}
+    (hG : ContinuousOn G (ball 0 ρ')) :
+    ContinuousOn (fun p : ℝ × ℝ => G (circleMap 0 p.1 p.2)) {p | |p.1| < ρ'} :=
+  hG.comp continuous_circleMap_uncurry.continuousOn (fun p hp => by simpa using hp)
+
+/-- The Laplacian of a `C²` function on a disc is continuous there. -/
+theorem continuousOn_laplacian_of_contDiffOn_ball {ρ' : ℝ} (hF : ContDiffOn ℝ 2 F (ball 0 ρ')) :
+    ContinuousOn (Δ F) (ball 0 ρ') := by
+  have hD : ContinuousOn (fderiv ℝ (fderiv ℝ F)) (ball 0 ρ') :=
+    (contDiffOn_fderiv_of_contDiffOn_ball hF).continuousOn_fderiv_of_isOpen isOpen_ball le_rfl
+  have e : Δ F = fun z => fderiv ℝ (fderiv ℝ F) z (circleMap 0 1 0) (circleMap 0 1 0) +
+      fderiv ℝ (fderiv ℝ F) z (I * circleMap 0 1 0) (I * circleMap 0 1 0) :=
+    funext fun z => laplacian_eq_rotated F z 0
+  rw [e]
+  exact ((hD.clm_apply continuousOn_const).clm_apply continuousOn_const).add
+    ((hD.clm_apply continuousOn_const).clm_apply continuousOn_const)
+
+/-! ## Lemma G -/
+
+/-- `DF(r e^{iθ})(e^{iθ})`. -/
+def dR (F : ℂ → ℂ) (r θ : ℝ) : ℂ := fderiv ℝ F (circleMap 0 r θ) (circleMap 0 1 θ)
+
+/-- `DF(r e^{iθ})(i e^{iθ})`. -/
+def dT (F : ℂ → ℂ) (r θ : ℝ) : ℂ := fderiv ℝ F (circleMap 0 r θ) (I * circleMap 0 1 θ)
+
+/-- `D²F(r e^{iθ})(e^{iθ}, e^{iθ})`. -/
+def dRR (F : ℂ → ℂ) (r θ : ℝ) : ℂ :=
+  fderiv ℝ (fderiv ℝ F) (circleMap 0 r θ) (circleMap 0 1 θ) (circleMap 0 1 θ)
+
+/-- `D²F(r e^{iθ})(i e^{iθ}, i e^{iθ})`. -/
+def dTT (F : ℂ → ℂ) (r θ : ℝ) : ℂ :=
+  fderiv ℝ (fderiv ℝ F) (circleMap 0 r θ) (I * circleMap 0 1 θ) (I * circleMap 0 1 θ)
+
+theorem continuous_e : Continuous (fun p : ℝ × ℝ => circleMap 0 1 p.2) :=
+  (continuous_circleMap 0 1).comp continuous_snd
+
+theorem continuous_ie : Continuous (fun p : ℝ × ℝ => I * circleMap 0 1 p.2) :=
+  continuous_const.mul ((continuous_circleMap 0 1).comp continuous_snd)
+
+section continuity
+
+variable {ρ' : ℝ} (hF : ContDiffOn ℝ 2 F (ball 0 ρ'))
+include hF
+
+theorem continuousOn_F : ContinuousOn (fun p : ℝ × ℝ => F (circleMap 0 p.1 p.2))
+    {p | |p.1| < ρ'} :=
+  continuousOn_comp_circleMap hF.continuousOn
+
+theorem continuousOn_fderiv_comp :
+    ContinuousOn (fun p : ℝ × ℝ => fderiv ℝ F (circleMap 0 p.1 p.2)) {p | |p.1| < ρ'} :=
+  continuousOn_comp_circleMap (hF.continuousOn_fderiv_of_isOpen isOpen_ball (by norm_num))
+
+theorem continuousOn_fderiv_fderiv_comp :
+    ContinuousOn (fun p : ℝ × ℝ => fderiv ℝ (fderiv ℝ F) (circleMap 0 p.1 p.2))
+      {p | |p.1| < ρ'} :=
+  continuousOn_comp_circleMap
+    ((contDiffOn_fderiv_of_contDiffOn_ball hF).continuousOn_fderiv_of_isOpen isOpen_ball le_rfl)
+
+theorem continuousOn_dR : ContinuousOn (fun p : ℝ × ℝ => dR F p.1 p.2) {p | |p.1| < ρ'} :=
+  (continuousOn_fderiv_comp hF).clm_apply continuous_e.continuousOn
+
+theorem continuousOn_dT : ContinuousOn (fun p : ℝ × ℝ => dT F p.1 p.2) {p | |p.1| < ρ'} :=
+  (continuousOn_fderiv_comp hF).clm_apply continuous_ie.continuousOn
+
+theorem continuousOn_dRR : ContinuousOn (fun p : ℝ × ℝ => dRR F p.1 p.2) {p | |p.1| < ρ'} :=
+  ((continuousOn_fderiv_fderiv_comp hF).clm_apply continuous_e.continuousOn).clm_apply
+    continuous_e.continuousOn
+
+theorem continuousOn_dTT : ContinuousOn (fun p : ℝ × ℝ => dTT F p.1 p.2) {p | |p.1| < ρ'} :=
+  ((continuousOn_fderiv_fderiv_comp hF).clm_apply continuous_ie.continuousOn).clm_apply
+    continuous_ie.continuousOn
+
+end continuity
+
+variable {A B : ℂ → ℂ}
+
+/-- The radial part `∂ᵣ h` of the polar integrand. -/
+def greenT1 (A B : ℂ → ℂ) (p : ℝ × ℝ) : ℂ :=
+  (A (circleMap 0 p.1 p.2) * dR B p.1 p.2 - B (circleMap 0 p.1 p.2) * dR A p.1 p.2) +
+    (p.1 : ℂ) * (A (circleMap 0 p.1 p.2) * dRR B p.1 p.2 - B (circleMap 0 p.1 p.2) * dRR A p.1 p.2)
+
+/-- The angular part `∂_θ g` of the polar integrand. -/
+def greenT2 (A B : ℂ → ℂ) (p : ℝ × ℝ) : ℂ :=
+  (p.1 : ℂ) * (A (circleMap 0 p.1 p.2) * dTT B p.1 p.2 - B (circleMap 0 p.1 p.2) * dTT A p.1 p.2) -
+    (A (circleMap 0 p.1 p.2) * dR B p.1 p.2 - B (circleMap 0 p.1 p.2) * dR A p.1 p.2)
+
+theorem continuousOn_greenT1 {ρ' : ℝ} (hA : ContDiffOn ℝ 2 A (ball 0 ρ'))
+    (hB : ContDiffOn ℝ 2 B (ball 0 ρ')) : ContinuousOn (greenT1 A B) {p | |p.1| < ρ'} := by
+  have hr : ContinuousOn (fun p : ℝ × ℝ => (p.1 : ℂ)) {p | |p.1| < ρ'} :=
+    (continuous_ofReal.comp continuous_fst).continuousOn
+  exact (((continuousOn_F hA).mul (continuousOn_dR hB)).sub
+    ((continuousOn_F hB).mul (continuousOn_dR hA))).add
+    (hr.mul (((continuousOn_F hA).mul (continuousOn_dRR hB)).sub
+      ((continuousOn_F hB).mul (continuousOn_dRR hA))))
+
+theorem continuousOn_greenT2 {ρ' : ℝ} (hA : ContDiffOn ℝ 2 A (ball 0 ρ'))
+    (hB : ContDiffOn ℝ 2 B (ball 0 ρ')) : ContinuousOn (greenT2 A B) {p | |p.1| < ρ'} := by
+  have hr : ContinuousOn (fun p : ℝ × ℝ => (p.1 : ℂ)) {p | |p.1| < ρ'} :=
+    (continuous_ofReal.comp continuous_fst).continuousOn
+  exact (hr.mul (((continuousOn_F hA).mul (continuousOn_dTT hB)).sub
+      ((continuousOn_F hB).mul (continuousOn_dTT hA)))).sub
+    (((continuousOn_F hA).mul (continuousOn_dR hB)).sub
+      ((continuousOn_F hB).mul (continuousOn_dR hA)))
+
+theorem hasDerivAt_greenH {ρ' : ℝ} (hA : ContDiffOn ℝ 2 A (ball 0 ρ'))
+    (hB : ContDiffOn ℝ 2 B (ball 0 ρ')) {r θ : ℝ} (hr : |r| < ρ') :
+    HasDerivAt (fun s : ℝ => (s : ℂ) *
+        (A (circleMap 0 s θ) * dR B s θ - B (circleMap 0 s θ) * dR A s θ))
+      (greenT1 A B (r, θ)) r := by
+  have hz : ‖circleMap 0 r θ‖ < ρ' := by simpa using hr
+  have hA1 := hasDerivAt_radial (differentiableAt_of_contDiffOn_ball hA hz)
+  have hB1 := hasDerivAt_radial (differentiableAt_of_contDiffOn_ball hB hz)
+  have hA2 := hasDerivAt_radial_fderiv (differentiableAt_fderiv_of_contDiffOn_ball hA hz)
+  have hB2 := hasDerivAt_radial_fderiv (differentiableAt_fderiv_of_contDiffOn_ball hB hz)
+  have hs : HasDerivAt (fun s : ℝ => (s : ℂ)) 1 r := by
+    simpa using (hasDerivAt_id r).ofReal_comp
+  refine (hs.mul ((hA1.mul hB2).sub (hB1.mul hA2))).congr_deriv ?_
+  simp only [greenT1, dR, dRR, Pi.mul_apply, Pi.sub_apply]
+  ring
+
+theorem hasDerivAt_greenG {ρ' : ℝ} (hA : ContDiffOn ℝ 2 A (ball 0 ρ'))
+    (hB : ContDiffOn ℝ 2 B (ball 0 ρ')) {r θ : ℝ} (hr : |r| < ρ') :
+    HasDerivAt (fun t : ℝ =>
+        A (circleMap 0 r t) * dT B r t - B (circleMap 0 r t) * dT A r t)
+      (greenT2 A B (r, θ)) θ := by
+  have hz : ‖circleMap 0 r θ‖ < ρ' := by simpa using hr
+  have hA1 := hasDerivAt_angular (differentiableAt_of_contDiffOn_ball hA hz)
+  have hB1 := hasDerivAt_angular (differentiableAt_of_contDiffOn_ball hB hz)
+  have hA2 := hasDerivAt_angular_fderiv (differentiableAt_fderiv_of_contDiffOn_ball hA hz)
+  have hB2 := hasDerivAt_angular_fderiv (differentiableAt_fderiv_of_contDiffOn_ball hB hz)
+  refine ((hA1.mul hB2).sub (hB1.mul hA2)).congr_deriv ?_
+  simp only [greenT2, dR, dTT]
+  ring
+
+theorem greenT1_add_greenT2 (A B : ℂ → ℂ) (p : ℝ × ℝ) :
+    p.1 • (A (circleMap 0 p.1 p.2) * Δ B (circleMap 0 p.1 p.2) -
+      B (circleMap 0 p.1 p.2) * Δ A (circleMap 0 p.1 p.2)) = greenT1 A B p + greenT2 A B p := by
+  rw [laplacian_eq_rotated A _ p.2, laplacian_eq_rotated B _ p.2, Complex.real_smul]
+  simp only [greenT1, greenT2, dRR, dTT]
+  ring
+
+theorem volume_restrict_prod (s t : Set ℝ) :
+    (volume : Measure (ℝ × ℝ)).restrict (s ×ˢ t) =
+      (volume.restrict s).prod (volume.restrict t) := by
+  rw [Measure.volume_eq_prod, Measure.prod_restrict]
+
+theorem setIntegral_Ioo_eq_intervalIntegral {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
+    {f : ℝ → E} {a b : ℝ} (hab : a ≤ b) :
+    ∫ x in Ioo a b, f x = ∫ x in a..b, f x := by
+  rw [intervalIntegral.integral_of_le hab, integral_Ioc_eq_integral_Ioo]
+
+/-- **Lemma G**: Green's second identity on the centred disc `|v| < ρ`. -/
+theorem integral_ball_green_second' {ρ ρ' : ℝ} (hρ : 0 < ρ) (hρρ' : ρ < ρ')
+    (hA : ContDiffOn ℝ 2 A (ball 0 ρ')) (hB : ContDiffOn ℝ 2 B (ball 0 ρ')) :
+    ∫ v in ball (0 : ℂ) ρ, (A v * Δ B v - B v * Δ A v) =
+      (ρ : ℂ) * ∫ θ in (0 : ℝ)..2 * π,
+        (A (circleMap 0 ρ θ) * fderiv ℝ B (circleMap 0 ρ θ) (circleMap 0 1 θ) -
+          B (circleMap 0 ρ θ) * fderiv ℝ A (circleMap 0 ρ θ) (circleMap 0 1 θ)) := by
+  set S := Ioo (0 : ℝ) ρ ×ˢ Ioo (-π) π with hS
+  have hSK : Icc (0 : ℝ) ρ ×ˢ Icc (-π) π ⊆ {p : ℝ × ℝ | |p.1| < ρ'} := by
+    rintro ⟨r, θ⟩ ⟨⟨h0, h1⟩, -⟩
+    simp only [mem_ofPred_eq]
+    rw [abs_of_nonneg h0]
+    linarith
+  have hK : IsCompact (Icc (0 : ℝ) ρ ×ˢ Icc (-π) π) := isCompact_Icc.prod isCompact_Icc
+  have hSsub : S ⊆ Icc (0 : ℝ) ρ ×ˢ Icc (-π) π :=
+    prod_mono Ioo_subset_Icc_self Ioo_subset_Icc_self
+  have hT1 : IntegrableOn (greenT1 A B) S :=
+    (((continuousOn_greenT1 hA hB).mono hSK).integrableOn_compact hK).mono_set hSsub
+  have hT2 : IntegrableOn (greenT2 A B) S :=
+    (((continuousOn_greenT2 hA hB).mono hSK).integrableOn_compact hK).mono_set hSsub
+  rw [integral_ball_eq_polar', setIntegral_congr_fun (measurableSet_Ioo.prod measurableSet_Ioo)
+    (fun p _ => greenT1_add_greenT2 A B p), integral_add hT1 hT2]
+  -- the angular part vanishes by periodicity
+  have h2 : ∫ p in S, greenT2 A B p = 0 := by
+    have hT2' := hT2
+    rw [IntegrableOn, hS, volume_restrict_prod] at hT2'
+    rw [hS, volume_restrict_prod, integral_prod _ hT2']
+    refine integral_eq_zero_of_ae ?_
+    filter_upwards [ae_restrict_mem measurableSet_Ioo] with r hr
+    have hr' : |r| < ρ' := by rw [abs_of_pos hr.1]; linarith [hr.2]
+    rw [setIntegral_Ioo_eq_intervalIntegral (by linarith [Real.pi_pos]),
+      intervalIntegral.integral_eq_sub_of_hasDerivAt (fun θ _ => hasDerivAt_greenG hA hB hr')]
+    · have hp : circleMap 0 r π = circleMap 0 r (-π) := by
+        rw [← periodic_circleMap 0 r (-π)]; ring_nf
+      have hp1 : circleMap 0 1 π = circleMap 0 1 (-π) := by
+        rw [← periodic_circleMap 0 1 (-π)]; ring_nf
+      simp only [dT, hp, hp1, sub_self, Pi.zero_apply]
+    · refine ContinuousOn.intervalIntegrable ?_
+      refine (continuousOn_greenT2 hA hB).comp (Continuous.continuousOn (by fun_prop)) ?_
+      intro θ _
+      simpa using hr'
+  -- the radial part
+  have h1 : ∫ p in S, greenT1 A B p = (ρ : ℂ) * ∫ θ in (-π)..π,
+      (A (circleMap 0 ρ θ) * fderiv ℝ B (circleMap 0 ρ θ) (circleMap 0 1 θ) -
+          B (circleMap 0 ρ θ) * fderiv ℝ A (circleMap 0 ρ θ) (circleMap 0 1 θ)) := by
+    have hT1' := hT1
+    rw [IntegrableOn, hS, volume_restrict_prod] at hT1'
+    rw [hS, volume_restrict_prod, integral_prod_symm _ hT1', ← intervalIntegral.integral_const_mul,
+      ← setIntegral_Ioo_eq_intervalIntegral (by linarith [Real.pi_pos])]
+    refine setIntegral_congr_fun measurableSet_Ioo (fun θ _ => ?_)
+    have hρ' : ∀ r ∈ uIcc 0 ρ, |r| < ρ' := by
+      intro r hr
+      rw [uIcc_of_le hρ.le] at hr
+      rw [abs_of_nonneg hr.1]
+      linarith [hr.2]
+    rw [setIntegral_Ioo_eq_intervalIntegral hρ.le,
+      intervalIntegral.integral_eq_sub_of_hasDerivAt
+        (fun r hr => hasDerivAt_greenH hA hB (hρ' r hr))]
+    · simp [dR]
+    · refine ContinuousOn.intervalIntegrable ?_
+      refine (continuousOn_greenT1 hA hB).comp (Continuous.continuousOn (by fun_prop)) ?_
+      intro r hr
+      exact hρ' r hr
+  rw [h1, h2, add_zero]
+  congr 1
+  have hper : Function.Periodic (fun θ : ℝ =>
+      A (circleMap 0 ρ θ) * fderiv ℝ B (circleMap 0 ρ θ) (circleMap 0 1 θ) -
+        B (circleMap 0 ρ θ) * fderiv ℝ A (circleMap 0 ρ θ) (circleMap 0 1 θ)) (2 * π) := by
+    intro θ
+    simp only [periodic_circleMap 0 ρ θ, periodic_circleMap 0 1 θ]
+  have := hper.intervalIntegral_add_eq (-π) 0
+  rw [show -π + 2 * π = π by ring, zero_add] at this
+  exact this
+
+end RudinDiag.WP2
+
+end -- noncomputable section
+
+end -- module section
+
+/-! ## Module `RudinDiag.WP2.Mollifier` (SHA-256 `6b34c4f3e91dfb2d…`) -/
+
+section
+
+/-!
+# The approximate identity `2η / (|v - w|² + η)²`
+
+For `ψ` continuous on the closed unit disc and `|w| < 1`,
+`∫_𝔻 ψ(v) 2η/(|v-w|²+η)² dv → 2π ψ(w)` as `η = c⁻² → 0`.  This is Mathlib's peak-function
+theorem `tendsto_integral_comp_smul_smul_of_integrable'` for the profile
+`φ₀(t) = π⁻¹ (1 + |t|²)⁻²`, whose integral over `ℂ` is `1`.
+
+Blueprint: `blueprint/modules/05-green-disc.md`, §3.6, and the review
+`reviews/blueprint-review-05-06-green.md`, Minor 3.
+-/
+
+noncomputable section
+
+open MeasureTheory Complex Metric Set Filter Topology
+open scoped Real
+
+namespace RudinDiag.WP2
+
+/-- The profile `φ₀(t) = π⁻¹ (1 + |t|²)⁻²`. -/
+def mollifierProfile (x : ℂ) : ℝ := π⁻¹ * ((1 + ‖x‖ ^ 2) ^ 2)⁻¹
+
+theorem mollifierProfile_nonneg (x : ℂ) : 0 ≤ mollifierProfile x := by
+  unfold mollifierProfile
+  positivity
+
+/-- `∫₀^∞ y (1+y²)⁻² dy = 1/2`. -/
+theorem integral_Ioi_mul_inv_one_add_sq_sq :
+    ∫ y in Ioi (0 : ℝ), y * ((1 + y ^ 2) ^ 2)⁻¹ = 1 / 2 := by
+  have hderiv : ∀ x ∈ Ioi (0 : ℝ), HasDerivAt (fun y : ℝ => -(2 * (1 + y ^ 2))⁻¹)
+      (x * ((1 + x ^ 2) ^ 2)⁻¹) x := by
+    intro x _
+    have h1 : HasDerivAt (fun y : ℝ => 2 * (1 + y ^ 2)) (2 * (2 * x)) x := by
+      simpa using ((hasDerivAt_pow 2 x).const_add 1).const_mul 2
+    have hne : 2 * (1 + x ^ 2) ≠ 0 := by positivity
+    refine (h1.inv hne).neg.congr_deriv ?_
+    field_simp
+  have hlim : Tendsto (fun y : ℝ => -(2 * (1 + y ^ 2))⁻¹) atTop (𝓝 0) := by
+    have : Tendsto (fun y : ℝ => 2 * (1 + y ^ 2)) atTop atTop :=
+      (tendsto_atTop_add_const_left _ 1 (tendsto_pow_atTop two_ne_zero)).const_mul_atTop
+        two_pos
+    simpa using (tendsto_inv_atTop_zero.comp this).neg
+  have hcont : ContinuousWithinAt (fun y : ℝ => -(2 * (1 + y ^ 2))⁻¹) (Ici 0) 0 :=
+    (Continuous.continuousWithinAt (by
+      refine (Continuous.inv₀ (by fun_prop) (fun y => by positivity)).neg))
+  rw [integral_Ioi_of_hasDerivAt_of_nonneg hcont hderiv
+    (fun x hx => by have : (0 : ℝ) < x := hx; positivity) hlim]
+  norm_num
+
+theorem integral_mollifierProfile : ∫ x : ℂ, mollifierProfile x = 1 := by
+  have h := integral_fun_norm_addHaar (volume : Measure ℂ) (fun y : ℝ => π⁻¹ * ((1 + y ^ 2) ^ 2)⁻¹)
+  simp only [Complex.finrank_real_complex] at h
+  unfold mollifierProfile
+  rw [h]
+  have hvol : (volume : Measure ℂ).real (ball 0 1) = π := by
+    simp [Measure.real, Complex.volume_ball]
+  rw [hvol]
+  simp only [smul_eq_mul, nsmul_eq_mul, Nat.cast_ofNat, show (2 : ℕ) - 1 = 1 from rfl, pow_one]
+  have : ∫ y in Ioi (0 : ℝ), y * (π⁻¹ * ((1 + y ^ 2) ^ 2)⁻¹) =
+      π⁻¹ * ∫ y in Ioi (0 : ℝ), y * ((1 + y ^ 2) ^ 2)⁻¹ := by
+    rw [← integral_const_mul]
+    congr 1
+    ext y
+    ring
+  rw [this, integral_Ioi_mul_inv_one_add_sq_sq]
+  field_simp
+
+theorem tendsto_norm_sq_mul_mollifierProfile :
+    Tendsto (fun x : ℂ => ‖x‖ ^ Module.finrank ℝ ℂ * mollifierProfile x)
+      (Bornology.cobounded ℂ) (𝓝 0) := by
+  simp only [Complex.finrank_real_complex, mollifierProfile]
+  have hg : Tendsto (fun t : ℝ => t ^ 2 * (π⁻¹ * ((1 + t ^ 2) ^ 2)⁻¹)) atTop (𝓝 0) := by
+    have hu : Tendsto (fun t : ℝ => π⁻¹ * (1 + t ^ 2)⁻¹) atTop (𝓝 0) := by
+      have h1 : Tendsto (fun t : ℝ => 1 + t ^ 2) atTop atTop :=
+        tendsto_atTop_add_const_left _ 1 (tendsto_pow_atTop two_ne_zero)
+      have h2 : Tendsto (fun t : ℝ => (1 + t ^ 2)⁻¹) atTop (𝓝 0) :=
+        tendsto_inv_atTop_zero.comp h1
+      simpa using h2.const_mul π⁻¹
+    refine tendsto_of_tendsto_of_tendsto_of_le_of_le tendsto_const_nhds hu
+      (fun t => by positivity) (fun t => ?_)
+    have h1 : 0 < 1 + t ^ 2 := by positivity
+    change t ^ 2 * (π⁻¹ * ((1 + t ^ 2) ^ 2)⁻¹) ≤ π⁻¹ * (1 + t ^ 2)⁻¹
+    rw [show t ^ 2 * (π⁻¹ * ((1 + t ^ 2) ^ 2)⁻¹) =
+      π⁻¹ * (1 + t ^ 2)⁻¹ * (t ^ 2 / (1 + t ^ 2)) by field_simp]
+    have : t ^ 2 / (1 + t ^ 2) ≤ 1 := by
+      rw [div_le_one h1]
+      linarith
+    have h2 : 0 ≤ π⁻¹ * (1 + t ^ 2)⁻¹ := by positivity
+    nlinarith
+  exact hg.comp tendsto_norm_cobounded_atTop
+
+/-- The approximate identity `2η/(|v-w|²+η)²`, with `η = c⁻²`, `c → ∞`. -/
+theorem tendsto_integral_mollifier' {ψ : ℂ → ℂ} {w : ℂ} (hw : w ∈ ball (0 : ℂ) 1)
+    (hψ : ContinuousOn ψ (closedBall 0 1)) :
+    Tendsto (fun c : ℝ => ∫ v in ball (0 : ℂ) 1,
+        ((2 * (c ^ 2)⁻¹ / (‖v - w‖ ^ 2 + (c ^ 2)⁻¹) ^ 2 : ℝ) : ℂ) * ψ v)
+      atTop (𝓝 (2 * π * ψ w)) := by
+  set g : ℂ → ℂ := (ball (0 : ℂ) 1).indicator (fun v => (2 * π : ℂ) * ψ v) with hg
+  have hgi : Integrable g := by
+    rw [hg, integrable_indicator_iff measurableSet_ball]
+    refine (((continuous_const.continuousOn).mul hψ).integrableOn_compact
+      (isCompact_closedBall 0 1)).mono_set ball_subset_closedBall
+  have hgc : ContinuousAt g w := by
+    have hn : ball (0 : ℂ) 1 ∈ 𝓝 w := isOpen_ball.mem_nhds hw
+    have hψw : ContinuousAt ψ w :=
+      hψ.continuousAt (mem_of_superset hn ball_subset_closedBall)
+    have h2 : ContinuousAt (fun v => (2 * π : ℂ) * ψ v) w := continuousAt_const.mul hψw
+    refine h2.congr ?_
+    filter_upwards [hn] with v hv
+    rw [hg, indicator_of_mem hv]
+  have key := tendsto_integral_comp_smul_smul_of_integrable' (μ := volume)
+    mollifierProfile_nonneg integral_mollifierProfile tendsto_norm_sq_mul_mollifierProfile hgi hgc
+  rw [hg, indicator_of_mem hw] at key
+  refine key.congr' ?_
+  filter_upwards [eventually_gt_atTop 0] with c hc
+  rw [← integral_indicator measurableSet_ball]
+  congr 1
+  ext v
+  simp only [Complex.finrank_real_complex, mollifierProfile]
+  by_cases hv : v ∈ ball (0 : ℂ) 1
+  · rw [indicator_of_mem hv, indicator_of_mem hv, norm_smul, Real.norm_eq_abs, abs_of_pos hc,
+      norm_sub_rev w v, Complex.real_smul]
+    have hr : c ^ 2 * (π⁻¹ * ((1 + (c * ‖v - w‖) ^ 2) ^ 2)⁻¹) * (2 * π) =
+        2 * (c ^ 2)⁻¹ / (‖v - w‖ ^ 2 + (c ^ 2)⁻¹) ^ 2 := by
+      field_simp
+      ring
+    rw [← hr]
+    push_cast
+    ring
+  · rw [indicator_of_notMem hv, indicator_of_notMem hv, smul_zero]
+
+end RudinDiag.WP2
+
+end -- noncomputable section
+
+end -- module section
+
+/-! ## Module `RudinDiag.WP2.Kernels` (SHA-256 `cd245974b846907e…`) -/
+
+section
+
+/-!
+# Circle means of the Poisson kernel and of the Green function
+
+* `P(·,ζ) = Re((ζ+v)/(ζ-v))` is harmonic off `ζ`, so its circle means on `|v| = ρ < 1` are
+  `P(0,ζ) = 1` (mean-value property);
+* the Poisson formula with `f ≡ 1` gives `∫_𝕋 P(w,·) = 1`;
+* on `|v| = r`, `G(w,v) = log|v-w| - log|1-w̄v|` off the point `v = w`, so its circle mean is
+  `log max(r,|w|)` (Jensen-type formula and mean-value property);
+* `∫₀¹ 2r log max(r,a) dr = (a²-1)/2`.
+
+Blueprint: `blueprint/modules/05-green-disc.md`, §3 and §6.
+-/
+
+noncomputable section
+
+open MeasureTheory Complex Metric Set Filter Topology InnerProductSpace
+open scoped ComplexConjugate Real
+
+namespace RudinDiag.WP2
+
+/-! ## The Poisson kernel -/
+
+theorem poisson_eq_poissonKernel {ζ : ℂ} (hζ : ‖ζ‖ = 1) (v : ℂ) :
+    poisson v ζ = poissonKernel 0 v ζ := by
+  simp [poisson, poissonKernel, hζ]
+
+theorem poisson_eq_re {ζ : ℂ} (hζ : ‖ζ‖ = 1) (v : ℂ) :
+    poisson v ζ = ((ζ + v) / (ζ - v)).re := by
+  rw [poisson_eq_poissonKernel hζ, poissonKernel_eq_re_herglotzRieszKernel]
+  simp [herglotzRieszKernel]
+
+theorem harmonicAt_poisson_left {ζ v : ℂ} (hζ : ‖ζ‖ = 1) (hv : v ≠ ζ) :
+    HarmonicAt (fun u => poisson u ζ) v := by
+  have h : (fun u => poisson u ζ) = fun u => ((ζ + u) / (ζ - u)).re :=
+    funext (poisson_eq_re hζ)
+  rw [h]
+  have hne : ζ - v ≠ 0 := sub_ne_zero.2 (Ne.symm hv)
+  exact ((analyticAt_const.add analyticAt_id).div (analyticAt_const.sub analyticAt_id)
+    hne).harmonicAt_re
+
+/-- `P(·,ζ)` has circle means `1` on circles `|v| = ρ < 1` (mean-value property). -/
+theorem circleAverage_poisson_left' {ζ : ℂ} (hζ : ‖ζ‖ = 1) {ρ : ℝ} (hρ : |ρ| < 1) :
+    Real.circleAverage (fun v => poisson v ζ) 0 ρ = 1 := by
+  rw [InnerProductSpace.HarmonicOnNhd.circleAverage_eq]
+  · simp [poisson, hζ]
+  · intro v hv
+    refine harmonicAt_poisson_left hζ ?_
+    rintro rfl
+    rw [mem_closedBall, dist_zero_right, hζ] at hv
+    linarith
+
+/-- The Poisson formula for `f ≡ 1`: `∫_𝕋 P(w,·) = 1` as a circle average. -/
+theorem circleAverage_poisson_right {w : ℂ} (hw : ‖w‖ < 1) :
+    Real.circleAverage (fun ζ => poisson w ζ) 0 1 = 1 := by
+  have h := HarmonicContOnCl.circleAverage_poissonKernel_smul
+    (harmonicContOnCl_const (c := (1 : ℝ)) (s := ball (0 : ℂ) 1)) (w := w)
+    (by simpa using hw)
+  refine Eq.trans (Real.circleAverage_congr_sphere (fun ζ hζ => ?_)) h
+  have hζ' : ‖ζ‖ = 1 := by simpa using hζ
+  simp [poisson_eq_poissonKernel hζ']
+
+theorem continuous_poisson_left_on (ζ : ℂ) :
+    ContinuousOn (fun v => poisson v ζ) {v | v ≠ ζ} := by
+  intro v hv
+  have hne : ‖ζ - v‖ ^ 2 ≠ 0 := by
+    have : ζ - v ≠ 0 := sub_ne_zero.2 (Ne.symm hv)
+    positivity
+  unfold poisson
+  exact ((continuous_const.sub (continuous_norm.pow 2)).continuousAt.div
+    ((continuous_const.sub continuous_id).norm.pow 2).continuousAt hne).continuousWithinAt
+
+/-! ## The Green function -/
+
+theorem norm_one_sub_mul_conj (w v : ℂ) : ‖1 - w * conj v‖ = ‖1 - conj w * v‖ := by
+  rw [← Complex.norm_conj (1 - w * conj v)]
+  simp [map_sub, mul_comm]
+
+theorem greenFn_eq_log_sub {w v : ℂ} (hv : v ≠ w) (h1 : 1 - conj w * v ≠ 0) :
+    greenFn w v = Real.log ‖v - w‖ - Real.log ‖1 - conj w * v‖ := by
+  have h1' : ‖1 - conj w * v‖ ≠ 0 := norm_ne_zero_iff.2 h1
+  have h2 : ‖w - v‖ ≠ 0 := norm_ne_zero_iff.2 (sub_ne_zero.2 (Ne.symm hv))
+  unfold greenFn
+  rw [norm_div, norm_one_sub_mul_conj, Real.log_div h2 h1', norm_sub_rev]
+
+theorem one_sub_conj_mul_ne_zero {w v : ℂ} (hw : ‖w‖ < 1) (hv : ‖v‖ ≤ 1) :
+    1 - conj w * v ≠ 0 := by
+  intro h
+  have : ‖conj w * v‖ = 1 := by
+    rw [sub_eq_zero] at h
+    rw [← h, norm_one]
+  rw [norm_mul, Complex.norm_conj] at this
+  nlinarith [norm_nonneg w, norm_nonneg v]
+
+/-- Circle means of `log|1 - w̄ v|` vanish (mean-value property). -/
+theorem circleAverage_log_norm_one_sub {w : ℂ} (hw : ‖w‖ < 1) {r : ℝ} (hr : |r| ≤ 1) :
+    Real.circleAverage (fun v => Real.log ‖1 - conj w * v‖) 0 r = 0 := by
+  rw [InnerProductSpace.HarmonicOnNhd.circleAverage_eq]
+  · simp
+  · intro v hv
+    have hv' : ‖v‖ ≤ 1 := by
+      rw [mem_closedBall, dist_zero_right] at hv
+      linarith
+    exact (analyticAt_const.sub (analyticAt_const.mul analyticAt_id)).harmonicAt_log_norm
+      (one_sub_conj_mul_ne_zero hw hv')
+
+theorem circleIntegrable_log_norm_one_sub {w : ℂ} (hw : ‖w‖ < 1) {r : ℝ} (hr : |r| ≤ 1) :
+    CircleIntegrable (fun v => Real.log ‖1 - conj w * v‖) 0 r := by
+  refine ContinuousOn.circleIntegrable' ?_
+  intro v hv
+  have hv' : ‖v‖ ≤ 1 := by
+    rw [mem_sphere, dist_zero_right] at hv
+    linarith
+  have hne : ‖1 - conj w * v‖ ≠ 0 := norm_ne_zero_iff.2 (one_sub_conj_mul_ne_zero hw hv')
+  exact ((continuous_const.sub (continuous_const.mul continuous_id)).norm.continuousAt.log
+    hne).continuousWithinAt
+
+theorem log_add_posLog_eq_log_max {r a : ℝ} (hr : 0 < r) (ha : 0 ≤ a) :
+    Real.log r + Real.posLog (r⁻¹ * a) = Real.log (max r a) := by
+  rcases le_or_gt a r with h | h
+  · rw [max_eq_left h, (Real.posLog_eq_zero_iff _).2, add_zero]
+    rw [abs_of_nonneg (by positivity)]
+    exact inv_mul_le_one_of_le₀ h hr.le
+  · rw [max_eq_right h.le, Real.posLog_eq_log, Real.log_mul (inv_ne_zero hr.ne')
+      (by linarith), Real.log_inv]
+    · ring
+    · rw [abs_of_nonneg (by positivity)]
+      exact (one_le_inv_mul₀ hr).2 h.le
+
+/-- Circle means of the Green function: `⨍_{|v|=r} G(w,v) = log max(r,|w|)`. -/
+theorem circleAverage_greenFn {w : ℂ} (hw : ‖w‖ < 1) {r : ℝ} (hr0 : 0 < r) (hr1 : r ≤ 1) :
+    Real.circleAverage (fun v => greenFn w v) 0 r = Real.log (max r ‖w‖) := by
+  have habs : |r| ≤ 1 := by rw [abs_of_pos hr0]; exact hr1
+  have heq : (fun v => greenFn w v) =ᶠ[codiscreteWithin (sphere 0 |r|)]
+      ((fun v => Real.log ‖v - w‖) - fun v => Real.log ‖1 - conj w * v‖) := by
+    filter_upwards [compl_singleton_mem_codiscreteWithin w,
+      self_mem_codiscreteWithin (sphere (0 : ℂ) |r|)] with v hv hvs
+    have hv' : ‖v‖ ≤ 1 := by
+      rw [mem_sphere, dist_zero_right] at hvs
+      linarith
+    exact greenFn_eq_log_sub hv (one_sub_conj_mul_ne_zero hw hv')
+  rw [Real.circleAverage_congr_codiscreteWithin heq hr0.ne',
+    Real.circleAverage_sub (circleIntegrable_log_norm_sub_const r)
+      (circleIntegrable_log_norm_one_sub hw habs),
+    circleAverage_log_norm_one_sub hw habs,
+    circleAverage_log_norm_sub_const_eq_log_radius_add_posLog hr0.ne', sub_zero, zero_sub,
+    norm_neg]
+  exact log_add_posLog_eq_log_max hr0 (norm_nonneg w)
+
+/-! ## A radial integral -/
+
+theorem eqOn_two_mul_log_max_left {a : ℝ} (ha0 : 0 ≤ a) :
+    EqOn (fun r : ℝ => 2 * r * Real.log (max r a)) (fun r => 2 * r * Real.log a) (uIcc 0 a) := by
+  intro r hr
+  rw [uIcc_of_le ha0] at hr
+  simp only [max_eq_right hr.2]
+
+theorem eqOn_two_mul_log_max_right {a : ℝ} (ha1 : a ≤ 1) :
+    EqOn (fun r : ℝ => 2 * r * Real.log (max r a)) (fun r => 2 * (r * Real.log r))
+      (uIcc a 1) := by
+  intro r hr
+  rw [uIcc_of_le ha1] at hr
+  simp only [max_eq_left hr.1]
+  ring
+
+theorem intervalIntegrable_two_mul_log_max {a : ℝ} (ha0 : 0 ≤ a) (ha1 : a ≤ 1) :
+    IntervalIntegrable (fun r : ℝ => 2 * r * Real.log (max r a)) volume 0 1 := by
+  have hc : Continuous fun r : ℝ => 2 * (r * Real.log r) :=
+    continuous_const.mul Real.continuous_mul_log
+  refine IntervalIntegrable.trans (b := a) ?_ ?_
+  · exact ContinuousOn.intervalIntegrable ((continuous_const.mul continuous_id).mul
+      continuous_const |>.continuousOn.congr (eqOn_two_mul_log_max_left ha0))
+  · exact ContinuousOn.intervalIntegrable (hc.continuousOn.congr (eqOn_two_mul_log_max_right ha1))
+
+/-- `∫₀¹ 2r log max(r,a) dr = (a²-1)/2` for `0 ≤ a ≤ 1`. -/
+theorem integral_two_mul_log_max {a : ℝ} (ha0 : 0 ≤ a) (ha1 : a ≤ 1) :
+    ∫ r in (0 : ℝ)..1, 2 * r * Real.log (max r a) = (a ^ 2 - 1) / 2 := by
+  have hc : Continuous fun r : ℝ => 2 * (r * Real.log r) :=
+    continuous_const.mul Real.continuous_mul_log
+  have h1 : IntervalIntegrable (fun r : ℝ => 2 * r * Real.log (max r a)) volume 0 a :=
+    ContinuousOn.intervalIntegrable ((continuous_const.mul continuous_id).mul
+      continuous_const |>.continuousOn.congr (eqOn_two_mul_log_max_left ha0))
+  have h2 : IntervalIntegrable (fun r : ℝ => 2 * r * Real.log (max r a)) volume a 1 :=
+    ContinuousOn.intervalIntegrable (hc.continuousOn.congr (eqOn_two_mul_log_max_right ha1))
+  rw [← intervalIntegral.integral_add_adjacent_intervals h1 h2,
+    intervalIntegral.integral_congr (eqOn_two_mul_log_max_left ha0),
+    intervalIntegral.integral_congr (eqOn_two_mul_log_max_right ha1)]
+  have hF : ∀ x ∈ Ioo a 1, HasDerivAt (fun r : ℝ => r ^ 2 * Real.log r - r ^ 2 / 2)
+      (2 * (x * Real.log x)) x := by
+    intro x hx
+    have hx0 : x ≠ 0 := (lt_of_le_of_lt ha0 hx.1).ne'
+    have := (((hasDerivAt_pow 2 x).mul (Real.hasDerivAt_log hx0)).sub
+      ((hasDerivAt_pow 2 x).div_const 2))
+    refine this.congr_deriv ?_
+    field_simp
+    ring
+  have hFc : ContinuousOn (fun r : ℝ => r ^ 2 * Real.log r - r ^ 2 / 2) (Icc a 1) := by
+    have : Continuous (fun r : ℝ => r * (r * Real.log r) - r ^ 2 / 2) :=
+      (continuous_id.mul Real.continuous_mul_log).sub ((continuous_pow 2).div_const 2)
+    refine this.continuousOn.congr (fun r _ => ?_)
+    simp only
+    ring
+  rw [intervalIntegral.integral_eq_sub_of_hasDerivAt_of_le ha1 hFc hF
+    (hc.intervalIntegrable a 1)]
+  have hid : ∫ x in (0 : ℝ)..a, 2 * x * Real.log a = a ^ 2 * Real.log a := by
+    rw [intervalIntegral.integral_mul_const, intervalIntegral.integral_const_mul, integral_id]
+    ring
+  rw [hid, Real.log_one]
+  ring
+
+end RudinDiag.WP2
+
+end -- noncomputable section
+
+end -- module section
+
+/-! ## Module `RudinDiag.WP2.Radial` (SHA-256 `565e9d99c8ef06d0…`) -/
+
+section
+
+/-!
+# Radial derivatives and boundary estimates
+
+Explicit radial derivatives `∂ᵣ` on circles `|v| = ρ` of
+* `|v - b|²` (along any ray),
+* the Poisson kernel `P(·,ζ)`,
+* the mollified Green kernel `K_η(v) = ½ log(|v-w|²+η) - log|1-w̄v|`,
+
+together with the elementary estimates on `|v| = ρ < 1` used in the limits `ρ → 1⁻`
+(blueprint 05, (F2)) and `η → 0⁺` (blueprint 05, §3.3–3.4).
+
+Blueprint: `blueprint/modules/05-green-disc.md`.
+-/
+
+noncomputable section
+
+open MeasureTheory Complex Metric Set Filter Topology InnerProductSpace
+open scoped ComplexConjugate Real
+
+namespace RudinDiag.WP2
+
+/-! ## Rays -/
+
+theorem fderiv_radial_eq {F : ℂ → ℂ} {r θ : ℝ} {F' : ℂ}
+    (hF : DifferentiableAt ℝ F (circleMap 0 r θ))
+    (h : HasDerivAt (fun s : ℝ => F (circleMap 0 s θ)) F' r) :
+    fderiv ℝ F (circleMap 0 r θ) (circleMap 0 1 θ) = F' :=
+  (hasDerivAt_radial hF).unique h
+
+theorem norm_circleMap_one (θ : ℝ) : ‖circleMap 0 1 θ‖ = 1 := by simp
+
+theorem circleMap_mul_conj (θ : ℝ) : circleMap 0 1 θ * conj (circleMap 0 1 θ) = 1 := by
+  rw [Complex.mul_conj, Complex.normSq_eq_norm_sq, norm_circleMap_one]
+  norm_num
+
+theorem normSq_ray_eq (a b : ℂ) (s : ℝ) :
+    ‖(s : ℂ) * a - b‖ ^ 2 = (s * a.re - b.re) ^ 2 + (s * a.im - b.im) ^ 2 := by
+  rw [Complex.sq_norm, Complex.normSq_apply]
+  simp only [sub_re, sub_im, re_ofReal_mul, im_ofReal_mul]
+  ring
+
+/-- `∂ₛ |s a - b|² = 2 (s |a|² - Re(b ā))`. -/
+theorem hasDerivAt_normSq_ray (a b : ℂ) (r : ℝ) :
+    HasDerivAt (fun s : ℝ => ‖(s : ℂ) * a - b‖ ^ 2)
+      (2 * (r * ‖a‖ ^ 2 - (b * conj a).re)) r := by
+  have e : (fun s : ℝ => ‖(s : ℂ) * a - b‖ ^ 2) =
+      fun s => (s * a.re - b.re) ^ 2 + (s * a.im - b.im) ^ 2 :=
+    funext (normSq_ray_eq a b)
+  rw [e]
+  have h1 := (((hasDerivAt_id r).mul_const a.re).sub_const b.re).pow 2
+  have h2 := (((hasDerivAt_id r).mul_const a.im).sub_const b.im).pow 2
+  refine (h1.add h2).congr_deriv ?_
+  rw [Complex.sq_norm, Complex.normSq_apply]
+  simp only [mul_re, conj_re, conj_im, id, Nat.cast_ofNat]
+  ring
+
+/-! ## The Poisson kernel on circles -/
+
+theorem norm_ofReal_mul_circleMap_sq (s θ : ℝ) : ‖(s : ℂ) * circleMap 0 1 θ‖ ^ 2 = s ^ 2 := by
+  rw [norm_mul, norm_circleMap_one, mul_one, Complex.norm_real, Real.norm_eq_abs, sq_abs]
+
+theorem poisson_circleMap (ζ : ℂ) (s θ : ℝ) :
+    poisson (circleMap 0 s θ) ζ = (1 - s ^ 2) / ‖(s : ℂ) * circleMap 0 1 θ - ζ‖ ^ 2 := by
+  rw [poisson, circleMap_zero_eq_mul, norm_sub_rev ζ, norm_ofReal_mul_circleMap_sq]
+
+/-- The radial derivative of `P(·,ζ)`. -/
+def poissonRay (ζ : ℂ) (r θ : ℝ) : ℝ :=
+  (-(2 * r) * ‖circleMap 0 r θ - ζ‖ ^ 2 -
+      (1 - r ^ 2) * (2 * (r - (ζ * conj (circleMap 0 1 θ)).re))) /
+    (‖circleMap 0 r θ - ζ‖ ^ 2) ^ 2
+
+theorem hasDerivAt_poisson_ray {ζ : ℂ} {r θ : ℝ} (hne : circleMap 0 r θ ≠ ζ) :
+    HasDerivAt (fun s : ℝ => poisson (circleMap 0 s θ) ζ) (poissonRay ζ r θ) r := by
+  have e : (fun s : ℝ => poisson (circleMap 0 s θ) ζ) =
+      fun s : ℝ => (1 - s ^ 2) / ‖(s : ℂ) * circleMap 0 1 θ - ζ‖ ^ 2 := by
+    funext s
+    exact poisson_circleMap ζ s θ
+  rw [e]
+  have hD := hasDerivAt_normSq_ray (circleMap 0 1 θ) ζ r
+  have hN : HasDerivAt (fun s : ℝ => 1 - s ^ 2) (-(2 * r)) r := by
+    simpa using (hasDerivAt_pow 2 r).const_sub 1
+  have hd0 : ‖(r : ℂ) * circleMap 0 1 θ - ζ‖ ^ 2 ≠ 0 := by
+    rw [← circleMap_zero_eq_mul]
+    have : circleMap 0 r θ - ζ ≠ 0 := sub_ne_zero.2 hne
+    positivity
+  refine (hN.div hD hd0).congr_deriv ?_
+  rw [poissonRay, norm_circleMap_one, ← circleMap_zero_eq_mul]
+  ring
+
+theorem one_sub_le_norm_circleMap_sub {ζ : ℂ} (hζ : ‖ζ‖ = 1) {ρ : ℝ} (hρ0 : 0 ≤ ρ) (θ : ℝ) :
+    1 - ρ ≤ ‖circleMap 0 ρ θ - ζ‖ := by
+  have h := norm_sub_norm_le ζ (circleMap 0 ρ θ)
+  rw [hζ, norm_circleMap_zero, abs_of_nonneg hρ0, norm_sub_rev] at h
+  exact h
+
+theorem norm_circleMap_sub_pos {ζ : ℂ} (hζ : ‖ζ‖ = 1) {ρ : ℝ} (hρ0 : 0 ≤ ρ) (hρ1 : ρ < 1)
+    (θ : ℝ) : 0 < ‖circleMap 0 ρ θ - ζ‖ :=
+  lt_of_lt_of_le (by linarith) (one_sub_le_norm_circleMap_sub hζ hρ0 θ)
+
+theorem circleMap_ne {ζ : ℂ} (hζ : ‖ζ‖ = 1) {ρ : ℝ} (hρ0 : 0 ≤ ρ) (hρ1 : ρ < 1) (θ : ℝ) :
+    circleMap 0 ρ θ ≠ ζ := fun h => by
+  have := norm_circleMap_sub_pos hζ hρ0 hρ1 θ
+  rw [h, sub_self, norm_zero] at this
+  exact lt_irrefl 0 this
+
+theorem norm_circleMap_sub_le_two {ζ : ℂ} (hζ : ‖ζ‖ = 1) {ρ : ℝ} (hρ0 : 0 ≤ ρ) (hρ1 : ρ ≤ 1)
+    (θ : ℝ) : ‖circleMap 0 ρ θ - ζ‖ ≤ 2 := by
+  have h := norm_sub_le (circleMap 0 ρ θ) ζ
+  rw [hζ, norm_circleMap_zero, abs_of_nonneg hρ0] at h
+  linarith
+
+theorem abs_sub_re_le (ζ : ℂ) (ρ θ : ℝ) :
+    |ρ - (ζ * conj (circleMap 0 1 θ)).re| ≤ ‖circleMap 0 ρ θ - ζ‖ := by
+  have e : ρ - (ζ * conj (circleMap 0 1 θ)).re =
+      ((circleMap 0 ρ θ - ζ) * conj (circleMap 0 1 θ)).re := by
+    rw [circleMap_zero_eq_mul ρ θ, sub_mul, mul_assoc, circleMap_mul_conj]
+    simp
+  rw [e]
+  refine (abs_re_le_norm _).trans ?_
+  rw [norm_mul, Complex.norm_conj, norm_circleMap_one, mul_one]
+
+theorem poisson_mul_normSq {ζ : ℂ} (hζ : ‖ζ‖ = 1) {ρ : ℝ} (hρ0 : 0 ≤ ρ) (hρ1 : ρ < 1)
+    (θ : ℝ) : poisson (circleMap 0 ρ θ) ζ * ‖circleMap 0 ρ θ - ζ‖ ^ 2 = 1 - ρ ^ 2 := by
+  have hd := norm_circleMap_sub_pos hζ hρ0 hρ1 θ
+  rw [poisson_circleMap, ← circleMap_zero_eq_mul]
+  field_simp
+
+theorem poisson_nonneg_circle (ζ : ℂ) {ρ : ℝ} (hρ0 : 0 ≤ ρ) (hρ1 : ρ ≤ 1) (θ : ℝ) :
+    0 ≤ poisson (circleMap 0 ρ θ) ζ := by
+  rw [poisson_circleMap]
+  apply div_nonneg _ (sq_nonneg _)
+  nlinarith
+
+theorem poisson_mul_norm_le {ζ : ℂ} (hζ : ‖ζ‖ = 1) {ρ : ℝ} (hρ0 : 0 ≤ ρ) (hρ1 : ρ < 1)
+    (θ : ℝ) : poisson (circleMap 0 ρ θ) ζ * ‖circleMap 0 ρ θ - ζ‖ ≤ 2 := by
+  have hd := norm_circleMap_sub_pos hζ hρ0 hρ1 θ
+  have hd1 := one_sub_le_norm_circleMap_sub hζ hρ0 θ
+  have hP := poisson_mul_normSq hζ hρ0 hρ1 θ
+  have hPn := poisson_nonneg_circle ζ hρ0 hρ1.le θ
+  set d := ‖circleMap 0 ρ θ - ζ‖
+  set P := poisson (circleMap 0 ρ θ) ζ
+  -- `P d = (1-ρ²)/d ≤ (1-ρ²)/(1-ρ) = 1 + ρ ≤ 2`
+  have : P * d * d ≤ 2 * d := by
+    rw [mul_assoc, ← sq, hP]
+    nlinarith
+  exact le_of_mul_le_mul_right this hd
+
+theorem poissonRay_eq {ζ : ℂ} (hζ : ‖ζ‖ = 1) {ρ : ℝ} (hρ0 : 0 ≤ ρ) (hρ1 : ρ < 1) (θ : ℝ) :
+    poissonRay ζ ρ θ = -(2 / ‖circleMap 0 ρ θ - ζ‖ ^ 2) *
+      (ρ + poisson (circleMap 0 ρ θ) ζ * (ρ - (ζ * conj (circleMap 0 1 θ)).re)) := by
+  have hd := norm_circleMap_sub_pos hζ hρ0 hρ1 θ
+  have hP := poisson_mul_normSq hζ hρ0 hρ1 θ
+  rw [poissonRay, ← hP]
+  field_simp
+  ring
+
+theorem abs_poissonRay_le {ζ : ℂ} (hζ : ‖ζ‖ = 1) {ρ : ℝ} (hρ0 : 0 ≤ ρ) (hρ1 : ρ < 1) (θ : ℝ) :
+    |poissonRay ζ ρ θ| ≤ 6 / ‖circleMap 0 ρ θ - ζ‖ ^ 2 := by
+  have hd := norm_circleMap_sub_pos hζ hρ0 hρ1 θ
+  have hPd := poisson_mul_norm_le hζ hρ0 hρ1 θ
+  have hre := abs_sub_re_le ζ ρ θ
+  have hPn := poisson_nonneg_circle ζ hρ0 hρ1.le θ
+  rw [poissonRay_eq hζ hρ0 hρ1 θ]
+  set d := ‖circleMap 0 ρ θ - ζ‖
+  set P := poisson (circleMap 0 ρ θ) ζ
+  set t := ρ - (ζ * conj (circleMap 0 1 θ)).re
+  rw [abs_mul, abs_neg, abs_of_pos (by positivity)]
+  have h1 : |ρ + P * t| ≤ 3 := by
+    refine (abs_add_le _ _).trans ?_
+    rw [abs_of_nonneg hρ0, abs_mul, abs_of_nonneg hPn]
+    have : P * |t| ≤ P * d := mul_le_mul_of_nonneg_left hre hPn
+    linarith
+  calc 2 / d ^ 2 * |ρ + P * t| ≤ 2 / d ^ 2 * 3 :=
+        mul_le_mul_of_nonneg_left h1 (by positivity)
+    _ = 6 / d ^ 2 := by ring
+
+
+/-! ## The mollified Green kernel -/
+
+/-- The mollified Green kernel `K_η(v) = ½ log(|v-w|²+η) - log|1-w̄v|`. -/
+def molKernel (w : ℂ) (η : ℝ) (v : ℂ) : ℝ :=
+  2⁻¹ * Real.log (‖v - w‖ ^ 2 + η) - Real.log ‖1 - conj w * v‖
+
+theorem contDiffAt_molKernel {w v : ℂ} {η : ℝ} (hη : 0 < η) (hv : 1 - conj w * v ≠ 0)
+    {n : WithTop ℕ∞} : ContDiffAt ℝ n (molKernel w η) v := by
+  have h1 : ContDiffAt ℝ n (fun x : ℂ => 2⁻¹ * Real.log (‖x - w‖ ^ 2 + η)) v := by
+    refine contDiffAt_const.mul (ContDiffAt.log ?_ (by positivity))
+    exact ((contDiff_norm_sq ℝ).contDiffAt.comp v (contDiffAt_id.sub contDiffAt_const)).add
+      contDiffAt_const
+  have h2 : ContDiffAt ℝ n (fun x : ℂ => Real.log ‖1 - conj w * x‖) v := by
+    refine ContDiffAt.log ?_ (norm_ne_zero_iff.2 hv)
+    exact (contDiffAt_norm ℝ hv).comp v (contDiffAt_const.sub (contDiffAt_const.mul contDiffAt_id))
+  exact h1.sub h2
+
+theorem harmonicAt_log_norm_one_sub {w v : ℂ} (hv : 1 - conj w * v ≠ 0) :
+    HarmonicAt (fun x : ℂ => Real.log ‖1 - conj w * x‖) v :=
+  (analyticAt_const.sub (analyticAt_const.mul analyticAt_id)).harmonicAt_log_norm hv
+
+theorem norm_conj_mul_circleMap_sub_one (w : ℂ) (θ : ℝ) :
+    ‖conj w * circleMap 0 1 θ - 1‖ = ‖circleMap 0 1 θ - w‖ := by
+  have e : conj w * circleMap 0 1 θ - 1 = circleMap 0 1 θ * conj (w - circleMap 0 1 θ) := by
+    rw [map_sub, mul_sub, circleMap_mul_conj θ]
+    ring
+  rw [e, norm_mul, norm_circleMap_one, one_mul, Complex.norm_conj, norm_sub_rev]
+
+/-- The radial derivative of `K_η` at `e^{iθ}`. -/
+def molRay (w : ℂ) (η θ : ℝ) : ℝ :=
+  (1 - (w * conj (circleMap 0 1 θ)).re) / (‖circleMap 0 1 θ - w‖ ^ 2 + η) -
+    (‖w‖ ^ 2 - (w * conj (circleMap 0 1 θ)).re) / ‖circleMap 0 1 θ - w‖ ^ 2
+
+theorem molKernel_ray_eq (w : ℂ) (η θ s : ℝ) :
+    molKernel w η (circleMap 0 s θ) =
+      2⁻¹ * Real.log (‖(s : ℂ) * circleMap 0 1 θ - w‖ ^ 2 + η) -
+        2⁻¹ * Real.log (‖(s : ℂ) * (conj w * circleMap 0 1 θ) - 1‖ ^ 2) := by
+  rw [molKernel, circleMap_zero_eq_mul, Real.log_pow, norm_sub_rev (1 : ℂ)]
+  congr 1
+  rw [mul_left_comm]
+  push_cast
+  ring
+
+theorem hasDerivAt_molKernel_ray {w : ℂ} (hw : ‖w‖ < 1) {η : ℝ} (hη : 0 ≤ η) (θ : ℝ) :
+    HasDerivAt (fun s : ℝ => molKernel w η (circleMap 0 s θ)) (molRay w η θ) 1 := by
+  have e := funext (molKernel_ray_eq w η θ)
+  rw [e]
+  have hw0 : 0 < ‖circleMap 0 1 θ - w‖ := by
+    have h := norm_sub_norm_le (circleMap 0 1 θ) w
+    rw [norm_circleMap_one] at h
+    linarith
+  have hD1 := hasDerivAt_normSq_ray (circleMap 0 1 θ) w 1
+  have hD2 := hasDerivAt_normSq_ray (conj w * circleMap 0 1 θ) 1 1
+  have h1 : ‖((1 : ℝ) : ℂ) * circleMap 0 1 θ - w‖ ^ 2 + η ≠ 0 := by
+    rw [ofReal_one, one_mul]
+    positivity
+  have h2 : ‖((1 : ℝ) : ℂ) * (conj w * circleMap 0 1 θ) - 1‖ ^ 2 ≠ 0 := by
+    rw [ofReal_one, one_mul, norm_conj_mul_circleMap_sub_one]
+    positivity
+  refine ((((hD1.add_const η).log h1).const_mul 2⁻¹).sub
+    ((hD2.log h2).const_mul 2⁻¹)).congr_deriv ?_
+  simp only [molRay, ofReal_one, one_mul, norm_circleMap_one, one_pow,
+    norm_conj_mul_circleMap_sub_one, norm_mul, Complex.norm_conj, mul_one, map_mul,
+    Complex.conj_conj]
+  field_simp
+
+/-- `∂ᵣK_η(e^{iθ}) → P(w, e^{iθ})` as `η → 0`. -/
+theorem molRay_zero (w : ℂ) (θ : ℝ) : molRay w 0 θ = poisson w (circleMap 0 1 θ) := by
+  rw [molRay, poisson, add_zero, norm_sub_rev (circleMap 0 1 θ) w]
+  ring
+
+theorem tendsto_molRay {w : ℂ} (hw : ‖w‖ < 1) (θ : ℝ) :
+    Tendsto (fun c : ℝ => molRay w (c ^ 2)⁻¹ θ) atTop (𝓝 (poisson w (circleMap 0 1 θ))) := by
+  have hw0 : 0 < ‖circleMap 0 1 θ - w‖ := by
+    have h := norm_sub_norm_le (circleMap 0 1 θ) w
+    rw [norm_circleMap_one] at h
+    linarith
+  have hc : ContinuousAt (fun η : ℝ => molRay w η θ) 0 := by
+    unfold molRay
+    refine (continuousAt_const.div (continuousAt_const.add continuousAt_id) ?_).sub
+      continuousAt_const
+    have : ‖circleMap 0 1 θ - w‖ ^ 2 ≠ 0 := by positivity
+    simpa using this
+  have h0 : Tendsto (fun c : ℝ => (c ^ 2)⁻¹) atTop (𝓝 0) :=
+    tendsto_inv_atTop_zero.comp (tendsto_pow_atTop two_ne_zero)
+  have := hc.tendsto.comp h0
+  rwa [molRay_zero] at this
+
+/-! ### Bounds and limits for the mollified kernel -/
+
+theorem abs_log_le_of_mem {a b x : ℝ} (ha : 0 < a) (hax : a ≤ x) (hxb : x ≤ b) :
+    |Real.log x| ≤ |Real.log a| + |Real.log b| := by
+  have h1 : Real.log a ≤ Real.log x := Real.log_le_log ha hax
+  have h2 : Real.log x ≤ Real.log b := Real.log_le_log (ha.trans_le hax) hxb
+  rw [abs_le]
+  constructor
+  · linarith [neg_abs_le (Real.log a), abs_nonneg (Real.log b)]
+  · linarith [le_abs_self (Real.log b), abs_nonneg (Real.log a)]
+
+theorem one_sub_norm_le_norm_one_sub {w v : ℂ} (hv : ‖v‖ ≤ 1) :
+    1 - ‖w‖ ≤ ‖1 - conj w * v‖ := by
+  have h := norm_sub_norm_le (1 : ℂ) (conj w * v)
+  rw [norm_one, norm_mul, Complex.norm_conj] at h
+  nlinarith [norm_nonneg w, norm_nonneg v]
+
+theorem molKernel_zero_eq {w v : ℂ} (hv : v ≠ w) (h1 : 1 - conj w * v ≠ 0) :
+    molKernel w 0 v = greenFn w v := by
+  rw [molKernel, add_zero, Real.log_pow, greenFn_eq_log_sub hv h1]
+  push_cast
+  ring
+
+theorem greenFn_circle {w : ℂ} (hw : ‖w‖ < 1) (θ : ℝ) : greenFn w (circleMap 0 1 θ) = 0 := by
+  have hne : circleMap 0 1 θ ≠ w := by
+    intro h
+    have := norm_circleMap_one θ
+    rw [h] at this
+    linarith
+  have h1 : 1 - conj w * circleMap 0 1 θ ≠ 0 := by
+    have := one_sub_norm_le_norm_one_sub (w := w) (norm_circleMap_one θ).le
+    intro h
+    rw [h, norm_zero] at this
+    linarith
+  rw [greenFn_eq_log_sub hne h1, norm_sub_rev (1 : ℂ), norm_conj_mul_circleMap_sub_one, sub_self]
+
+theorem tendsto_molKernel {w v : ℂ} (hv : v ≠ w) (h1 : 1 - conj w * v ≠ 0) :
+    Tendsto (fun c : ℝ => molKernel w (c ^ 2)⁻¹ v) atTop (𝓝 (greenFn w v)) := by
+  have hd : 0 < ‖v - w‖ := norm_pos_iff.2 (sub_ne_zero.2 hv)
+  have hc : ContinuousAt (fun η : ℝ => molKernel w η v) 0 := by
+    unfold molKernel
+    refine (continuousAt_const.mul ((continuousAt_const.add continuousAt_id).log ?_)).sub
+      continuousAt_const
+    have : ‖v - w‖ ^ 2 ≠ 0 := by positivity
+    simpa using this
+  have h0 : Tendsto (fun c : ℝ => (c ^ 2)⁻¹) atTop (𝓝 0) :=
+    tendsto_inv_atTop_zero.comp (tendsto_pow_atTop two_ne_zero)
+  have := hc.tendsto.comp h0
+  rwa [molKernel_zero_eq hv h1] at this
+
+theorem greenFn_le_molKernel {w v : ℂ} (hv : v ≠ w) (h1 : 1 - conj w * v ≠ 0) {η : ℝ}
+    (hη : 0 ≤ η) : greenFn w v ≤ molKernel w η v := by
+  rw [← molKernel_zero_eq hv h1, molKernel, molKernel]
+  have hd : 0 < ‖v - w‖ := norm_pos_iff.2 (sub_ne_zero.2 hv)
+  have := Real.log_le_log (by positivity : 0 < ‖v - w‖ ^ 2 + 0) (by linarith :
+    ‖v - w‖ ^ 2 + 0 ≤ ‖v - w‖ ^ 2 + η)
+  linarith
+
+theorem molKernel_le {w v : ℂ} (hw : ‖w‖ < 1) (hv : ‖v‖ < 1) {η : ℝ} (hη : 0 < η)
+    (hη1 : η ≤ 1) : molKernel w η v ≤ 2⁻¹ * Real.log 5 - Real.log (1 - ‖w‖) := by
+  have hvw : ‖v - w‖ ≤ 2 := by
+    have := norm_sub_le v w
+    linarith
+  have h1 : Real.log (‖v - w‖ ^ 2 + η) ≤ Real.log 5 :=
+    Real.log_le_log (by positivity) (by nlinarith [norm_nonneg (v - w)])
+  have h2 : Real.log (1 - ‖w‖) ≤ Real.log ‖1 - conj w * v‖ :=
+    Real.log_le_log (by linarith) (one_sub_norm_le_norm_one_sub hv.le)
+  unfold molKernel
+  linarith
+
+theorem abs_molKernel_le {w v : ℂ} (hw : ‖w‖ < 1) (hv : ‖v‖ < 1) (hvw : v ≠ w) {η : ℝ}
+    (hη : 0 < η) (hη1 : η ≤ 1) :
+    |molKernel w η v| ≤ |greenFn w v| + |2⁻¹ * Real.log 5 - Real.log (1 - ‖w‖)| := by
+  have h1 : 1 - conj w * v ≠ 0 := one_sub_conj_mul_ne_zero hw hv.le
+  have hl := greenFn_le_molKernel hvw h1 hη.le
+  have hu := molKernel_le hw hv hη hη1
+  rw [abs_le]
+  constructor
+  · linarith [neg_abs_le (greenFn w v), abs_nonneg (2⁻¹ * Real.log 5 - Real.log (1 - ‖w‖))]
+  · linarith [le_abs_self (2⁻¹ * Real.log 5 - Real.log (1 - ‖w‖)), abs_nonneg (greenFn w v)]
+
+/-- A bound for `K_η` on the unit circle, uniform in `0 ≤ η ≤ 1`. -/
+theorem abs_molKernel_circle_le {w : ℂ} (hw : ‖w‖ < 1) {η : ℝ} (hη : 0 ≤ η) (hη1 : η ≤ 1)
+    (θ : ℝ) : |molKernel w η (circleMap 0 1 θ)| ≤
+      2⁻¹ * (|Real.log ((1 - ‖w‖) ^ 2)| + |Real.log 5|) +
+        (|Real.log (1 - ‖w‖)| + |Real.log 2|) := by
+  have hd1 : 1 - ‖w‖ ≤ ‖circleMap 0 1 θ - w‖ := by
+    have h := norm_sub_norm_le (circleMap 0 1 θ) w
+    rw [norm_circleMap_one] at h
+    exact h
+  have hd2 : ‖circleMap 0 1 θ - w‖ ≤ 2 := by
+    have := norm_sub_le (circleMap 0 1 θ) w
+    rw [norm_circleMap_one] at this
+    linarith
+  have hw0 : 0 < 1 - ‖w‖ := by linarith
+  unfold molKernel
+  rw [norm_sub_rev (1 : ℂ), norm_conj_mul_circleMap_sub_one]
+  have hA := abs_log_le_of_mem (pow_pos hw0 2)
+    (by nlinarith : (1 - ‖w‖) ^ 2 ≤ ‖circleMap 0 1 θ - w‖ ^ 2 + η)
+    (by nlinarith : ‖circleMap 0 1 θ - w‖ ^ 2 + η ≤ 5)
+  have hB := abs_log_le_of_mem hw0 hd1 hd2
+  calc |2⁻¹ * Real.log (‖circleMap 0 1 θ - w‖ ^ 2 + η) - Real.log ‖circleMap 0 1 θ - w‖|
+      ≤ |2⁻¹ * Real.log (‖circleMap 0 1 θ - w‖ ^ 2 + η)| + |Real.log ‖circleMap 0 1 θ - w‖| :=
+        abs_sub _ _
+    _ ≤ _ := by
+        rw [abs_mul, abs_of_pos (by norm_num : (0 : ℝ) < 2⁻¹)]
+        gcongr
+
+theorem tendsto_molKernel_circle {w : ℂ} (hw : ‖w‖ < 1) (θ : ℝ) :
+    Tendsto (fun c : ℝ => molKernel w (c ^ 2)⁻¹ (circleMap 0 1 θ)) atTop (𝓝 0) := by
+  have hne : circleMap 0 1 θ ≠ w := by
+    intro h
+    have := norm_circleMap_one θ
+    rw [h] at this
+    linarith
+  have h1 : 1 - conj w * circleMap 0 1 θ ≠ 0 :=
+    one_sub_conj_mul_ne_zero hw (norm_circleMap_one θ).le
+  have := tendsto_molKernel hne h1
+  rwa [greenFn_circle hw θ] at this
+
+theorem abs_molRay_le {w : ℂ} (hw : ‖w‖ < 1) {η : ℝ} (hη : 0 ≤ η) (θ : ℝ) :
+    |molRay w η θ| ≤ 4 / (1 - ‖w‖) ^ 2 := by
+  have hd1 : 1 - ‖w‖ ≤ ‖circleMap 0 1 θ - w‖ := by
+    have h := norm_sub_norm_le (circleMap 0 1 θ) w
+    rw [norm_circleMap_one] at h
+    exact h
+  have hw0 : 0 < 1 - ‖w‖ := by linarith
+  have hre : |(w * conj (circleMap 0 1 θ)).re| ≤ ‖w‖ := by
+    refine (abs_re_le_norm _).trans ?_
+    rw [norm_mul, Complex.norm_conj, norm_circleMap_one, mul_one]
+  have hsq : (1 - ‖w‖) ^ 2 ≤ ‖circleMap 0 1 θ - w‖ ^ 2 := by
+    exact pow_le_pow_left₀ hw0.le hd1 2
+  have hn1 : |1 - (w * conj (circleMap 0 1 θ)).re| ≤ 2 := by
+    rw [abs_le] at hre ⊢
+    constructor <;> linarith
+  have hn2 : |‖w‖ ^ 2 - (w * conj (circleMap 0 1 θ)).re| ≤ 2 := by
+    rw [abs_le] at hre ⊢
+    constructor <;> nlinarith [norm_nonneg w]
+  unfold molRay
+  have hpos : 0 < (1 - ‖w‖) ^ 2 := by positivity
+  have t1 : |(1 - (w * conj (circleMap 0 1 θ)).re) / (‖circleMap 0 1 θ - w‖ ^ 2 + η)| ≤
+      2 / (1 - ‖w‖) ^ 2 := by
+    have hden : 0 < ‖circleMap 0 1 θ - w‖ ^ 2 + η := by linarith
+    rw [abs_div, abs_of_pos hden]
+    exact div_le_div₀ (by norm_num) hn1 hpos (by linarith)
+  have t2 : |(‖w‖ ^ 2 - (w * conj (circleMap 0 1 θ)).re) / ‖circleMap 0 1 θ - w‖ ^ 2| ≤
+      2 / (1 - ‖w‖) ^ 2 := by
+    have hden : 0 < ‖circleMap 0 1 θ - w‖ ^ 2 := by linarith
+    rw [abs_div, abs_of_pos hden]
+    exact div_le_div₀ (by norm_num) hn2 hpos hsq
+  calc _ ≤ _ := abs_sub _ _
+    _ ≤ 2 / (1 - ‖w‖) ^ 2 + 2 / (1 - ‖w‖) ^ 2 := add_le_add t1 t2
+    _ = 4 / (1 - ‖w‖) ^ 2 := by ring
+
+end RudinDiag.WP2
+
+end -- noncomputable section
+
+end -- module section
+
+/-! ## Module `RudinDiag.GreenDisc` (SHA-256 `18ad81b468175e1a…`) -/
 
 section
 
@@ -901,7 +3533,11 @@ The proofs (blueprint) use Green's second identity on centred discs `|w| < ρ`, 
 polar coordinates, together with explicit limits `ρ → 1⁻` and a mollification of the
 logarithmic singularity.
 
-Blueprint: `blueprint/modules/05-green-disc.md`.
+Blueprint: `blueprint/modules/05-green-disc.md`.  The analytic tools (Lemma G, the approximate
+identity, circle means of the kernels, radial derivatives and boundary estimates) live in the
+helper files `RudinDiag/WP2/*.lean`; this file adds the measure-theoretic glue (polar
+coordinates for `μ`, the link between `m` and circle averages) and the Wirtinger computations of
+the Laplacians involved.
 -/
 
 noncomputable section
@@ -910,6 +3546,89 @@ open MeasureTheory Complex Metric Set Filter Topology InnerProductSpace
 open scoped ComplexConjugate Laplacian ENNReal Real
 
 namespace RudinDiag
+
+/-! ## Measure-theoretic glue -/
+
+namespace WP2
+
+theorem aestronglyMeasurable_circleMeasure_of_continuousOn {E : Type*} [NormedAddCommGroup E]
+    [SecondCountableTopology E] {f : ℂ → E} (hf : ContinuousOn f (sphere 0 1)) :
+    AEStronglyMeasurable f circleMeasure := by
+  have h := hf.aestronglyMeasurable (μ := circleMeasure) isClosed_sphere.measurableSet
+  rwa [Measure.restrict_eq_self_of_ae_mem
+    (ae_circleMeasure_norm_eq_one.mono fun z hz => by simpa using hz)] at h
+
+theorem aestronglyMeasurable_diskMeasure_of_continuousOn {E : Type*} [NormedAddCommGroup E]
+    [SecondCountableTopology E] {f : ℂ → E} (hf : ContinuousOn f unitDisc) :
+    AEStronglyMeasurable f diskMeasure :=
+  (hf.aestronglyMeasurable measurableSet_ball).smul_measure _
+
+theorem integral_diskMeasure_eq {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
+    (f : ℂ → E) : ∫ v, f v ∂diskMeasure = π⁻¹ • ∫ v in unitDisc, f v := by
+  rw [diskMeasure, integral_smul_measure, ENNReal.toReal_inv, ENNReal.toReal_ofReal Real.pi_pos.le]
+
+theorem integrable_diskMeasure_iff {E : Type*} [NormedAddCommGroup E] {f : ℂ → E} :
+    Integrable f diskMeasure ↔ IntegrableOn f unitDisc := by
+  rw [diskMeasure, integrable_smul_measure (ENNReal.inv_ne_zero.2 ENNReal.ofReal_ne_top)
+    (ENNReal.inv_ne_top.2 (ENNReal.ofReal_pos.2 Real.pi_pos).ne'), IntegrableOn]
+
+theorem circleAverage_neg' (g : ℂ → ℝ) (r : ℝ) :
+    Real.circleAverage (fun v => -g v) 0 r = -Real.circleAverage g 0 r := by
+  simp [Real.circleAverage_def, intervalIntegral.integral_neg]
+
+/-- Polar coordinates for `μ`, for nonnegative functions given by their circle means. -/
+theorem lintegral_diskMeasure_ofReal {g : ℂ → ℝ} (hg : Measurable g)
+    (hpos : ∀ v : ℂ, ‖v‖ < 1 → 0 ≤ g v)
+    (hci : ∀ r ∈ Ioo (0 : ℝ) 1, CircleIntegrable g 0 r) :
+    ∫⁻ v, ENNReal.ofReal (g v) ∂diskMeasure =
+      ∫⁻ r in Ioo (0 : ℝ) 1, ENNReal.ofReal (2 * r * Real.circleAverage g 0 r) := by
+  have hm0 : Measurable fun v => ENNReal.ofReal (g v) := ENNReal.measurable_ofReal.comp hg
+  rw [lintegral_diskMeasure_polar hm0]
+  refine setLIntegral_congr_fun measurableSet_Ioo (fun r hr => ?_)
+  have hm : Measurable fun ζ : ℂ => ENNReal.ofReal (g ((r : ℂ) * ζ)) :=
+    ENNReal.measurable_ofReal.comp (hg.comp (measurable_const_mul _))
+  rw [lintegral_circleMeasure hm.aemeasurable]
+  have hint : IntegrableOn (fun θ => g (circleMap 0 r θ)) (Ioc 0 (2 * π)) :=
+    (intervalIntegrable_iff_integrableOn_Ioc_of_le Real.two_pi_pos.le).1 (hci r hr)
+  have hnn : 0 ≤ᵐ[volume.restrict (Ioc 0 (2 * π))] fun θ => g (circleMap 0 r θ) :=
+    Eventually.of_forall fun θ => hpos _ (by
+      rw [norm_circleMap_zero, abs_of_pos hr.1]; exact hr.2)
+  have e1 : ∫⁻ θ in Ioc (0 : ℝ) (2 * π), ENNReal.ofReal (g ((r : ℂ) * circleMap 0 1 θ)) =
+      ENNReal.ofReal (∫ θ in Ioc (0 : ℝ) (2 * π), g (circleMap 0 r θ)) := by
+    rw [ofReal_integral_eq_lintegral_ofReal hint hnn]
+    simp only [← circleMap_zero_eq_mul]
+  have e2 : ∫ θ in Ioc (0 : ℝ) (2 * π), g (circleMap 0 r θ) =
+      2 * π * Real.circleAverage g 0 r := by
+    rw [Real.circleAverage_def, ← intervalIntegral.integral_of_le Real.two_pi_pos.le,
+      smul_eq_mul]
+    field_simp
+  rw [e1, e2, ENNReal.ofReal_mul Real.two_pi_pos.le, ← mul_assoc (ENNReal.ofReal (2 * π))⁻¹,
+    ENNReal.inv_mul_cancel (ENNReal.ofReal_pos.2 Real.two_pi_pos).ne' ENNReal.ofReal_ne_top,
+    one_mul, ← ENNReal.ofReal_mul (by linarith [hr.1])]
+
+theorem measurable_poisson_left (ζ : ℂ) : Measurable fun w => poisson w ζ := by
+  unfold poisson
+  fun_prop
+
+theorem measurable_poisson_right (w : ℂ) : Measurable fun ζ => poisson w ζ := by
+  unfold poisson
+  fun_prop
+
+theorem measurable_greenFn_right (w : ℂ) : Measurable fun v => greenFn w v := by
+  unfold greenFn
+  fun_prop
+
+theorem poisson_nonneg_of_norm_le {w ζ : ℂ} (hw : ‖w‖ ≤ 1) : 0 ≤ poisson w ζ := by
+  unfold poisson
+  apply div_nonneg _ (sq_nonneg _)
+  nlinarith [norm_nonneg w]
+
+theorem integral_Ioo_two_mul : ∫ r in Ioo (0 : ℝ) 1, 2 * r = 1 := by
+  rw [setIntegral_Ioo_eq_intervalIntegral zero_le_one, intervalIntegral.integral_const_mul,
+    integral_id]
+  norm_num
+
+end WP2
 
 /-! ## The kernels -/
 
@@ -924,7 +3643,9 @@ theorem poisson_pos {w ζ : ℂ} (hw : w ∈ unitDisc) (hζ : ‖ζ‖ = 1) : 0 
 
 theorem integral_poisson {w : ℂ} (hw : w ∈ unitDisc) :
     ∫ ζ, poisson w ζ ∂circleMeasure = 1 := by
-  sorry
+  have hw' : ‖w‖ < 1 := by simpa using hw
+  rw [integral_circleMeasure (WP2.measurable_poisson_right w).aestronglyMeasurable]
+  exact WP2.circleAverage_poisson_right hw'
 
 theorem greenFn_symm (z₁ z₂ : ℂ) : greenFn z₁ z₂ = greenFn z₂ z₁ := by
   unfold greenFn
@@ -964,22 +3685,86 @@ theorem greenFn_nonpos {z₁ z₂ : ℂ} (h₁ : z₁ ∈ unitDisc) (h₂ : z₂
   · simp [greenFn]
   · exact (greenFn_neg h₁ h₂ h).le
 
+theorem WP2.circleIntegrable_greenFn (w : ℂ) (r : ℝ) :
+    CircleIntegrable (fun v => greenFn w v) 0 r := by
+  have e : (fun v => greenFn w v) = fun v => Real.log ‖(v - w) / (1 - v * conj w)‖ :=
+    funext fun v => by rw [greenFn_symm]; rfl
+  rw [e]
+  exact MeromorphicOn.circleIntegrable_log_norm (fun z _ => by fun_prop)
+
 /-- `P(·,ζ)` has circle means `1` on circles `|v| = ρ < 1` (mean-value property). -/
 theorem circleAverage_poisson_left {ζ : ℂ} (hζ : ‖ζ‖ = 1) {ρ : ℝ} (hρ : |ρ| < 1) :
-    Real.circleAverage (fun v => poisson v ζ) 0 ρ = 1 := by
-  sorry
+    Real.circleAverage (fun v => poisson v ζ) 0 ρ = 1 :=
+  WP2.circleAverage_poisson_left' hζ hρ
+
+theorem WP2.lintegral_poisson_left {ζ : ℂ} (hζ : ‖ζ‖ = 1) :
+    ∫⁻ w, ENNReal.ofReal (poisson w ζ) ∂diskMeasure = 1 := by
+  rw [WP2.lintegral_diskMeasure_ofReal (WP2.measurable_poisson_left ζ)
+    (fun v hv => WP2.poisson_nonneg_of_norm_le hv.le)]
+  · rw [setLIntegral_congr_fun measurableSet_Ioo (g := fun r => ENNReal.ofReal (2 * r))
+      (fun r hr => by
+        rw [circleAverage_poisson_left hζ (by rw [abs_of_pos hr.1]; exact hr.2), mul_one]),
+      ← ofReal_integral_eq_lintegral_ofReal, WP2.integral_Ioo_two_mul, ENNReal.ofReal_one]
+    · exact ((continuous_const.mul continuous_id).integrableOn_Icc).mono_set Ioo_subset_Icc_self
+    · filter_upwards [ae_restrict_mem measurableSet_Ioo] with r hr
+      exact mul_nonneg zero_le_two hr.1.le
+  · intro r hr
+    refine ContinuousOn.circleIntegrable' ((WP2.continuous_poisson_left_on ζ).mono ?_)
+    intro v hv h
+    rw [mem_sphere, dist_zero_right, abs_of_pos hr.1, h, hζ] at hv
+    exact hr.2.ne' hv
+
+theorem WP2.ae_poisson_nonneg (ζ : ℂ) : 0 ≤ᵐ[diskMeasure] fun w => poisson w ζ :=
+  ae_diskMeasure_mem.mono fun v hv =>
+    WP2.poisson_nonneg_of_norm_le (by simpa using (mem_ball_zero_iff.1 hv).le)
 
 theorem integrable_poisson_left {ζ : ℂ} (hζ : ‖ζ‖ = 1) :
     Integrable (fun w => poisson w ζ) diskMeasure := by
-  sorry
+  refine ⟨(WP2.measurable_poisson_left ζ).aestronglyMeasurable, ?_⟩
+  rw [hasFiniteIntegral_iff_ofReal (WP2.ae_poisson_nonneg ζ), WP2.lintegral_poisson_left hζ]
+  exact ENNReal.one_lt_top
 
 theorem integral_poisson_left {ζ : ℂ} (hζ : ‖ζ‖ = 1) :
     ∫ w, poisson w ζ ∂diskMeasure = 1 := by
-  sorry
+  rw [integral_eq_lintegral_of_nonneg_ae (WP2.ae_poisson_nonneg ζ)
+    (WP2.measurable_poisson_left ζ).aestronglyMeasurable, WP2.lintegral_poisson_left hζ,
+    ENNReal.toReal_one]
+
+theorem WP2.lintegral_neg_greenFn {w : ℂ} (hw : ‖w‖ < 1) :
+    ∫⁻ v, ENNReal.ofReal (-greenFn w v) ∂diskMeasure = ENNReal.ofReal ((1 - ‖w‖ ^ 2) / 2) := by
+  have hw' : w ∈ unitDisc := by simpa using hw
+  rw [WP2.lintegral_diskMeasure_ofReal (g := fun v => -greenFn w v)
+    (WP2.measurable_greenFn_right w).neg
+    (fun v hv => neg_nonneg.2 (greenFn_nonpos hw' (by simpa using hv)))
+    (fun r _ => (WP2.circleIntegrable_greenFn w r).neg)]
+  have hint : IntegrableOn (fun r : ℝ => -(2 * r * Real.log (max r ‖w‖))) (Ioo 0 1) :=
+    (((intervalIntegrable_iff_integrableOn_Ioc_of_le zero_le_one).1
+      (WP2.intervalIntegrable_two_mul_log_max (norm_nonneg w) hw.le)).neg).mono_set
+      Ioo_subset_Ioc_self
+  rw [setLIntegral_congr_fun measurableSet_Ioo
+      (g := fun r => ENNReal.ofReal (-(2 * r * Real.log (max r ‖w‖))))
+      (fun r hr => by
+        rw [WP2.circleAverage_neg', WP2.circleAverage_greenFn hw hr.1 hr.2.le, mul_neg]),
+    ← ofReal_integral_eq_lintegral_ofReal hint, integral_neg,
+    setIntegral_Ioo_eq_intervalIntegral zero_le_one,
+    WP2.integral_two_mul_log_max (norm_nonneg w) hw.le]
+  · ring_nf
+  · filter_upwards [ae_restrict_mem measurableSet_Ioo] with r hr
+    have h1 : Real.log (max r ‖w‖) ≤ 0 :=
+      Real.log_nonpos (le_max_of_le_left hr.1.le) (max_le hr.2.le hw.le)
+    rw [Pi.zero_apply]
+    nlinarith [hr.1]
 
 theorem integrable_greenFn {w : ℂ} (hw : w ∈ unitDisc) :
     Integrable (fun v => greenFn w v) diskMeasure := by
-  sorry
+  have hw' : ‖w‖ < 1 := by simpa using hw
+  have hnn : 0 ≤ᵐ[diskMeasure] fun v => -greenFn w v :=
+    ae_diskMeasure_mem.mono fun v hv => neg_nonneg.2 (greenFn_nonpos hw hv)
+  have h : Integrable (fun v => -greenFn w v) diskMeasure := by
+    refine ⟨(WP2.measurable_greenFn_right w).neg.aestronglyMeasurable, ?_⟩
+    rw [hasFiniteIntegral_iff_ofReal hnn, WP2.lintegral_neg_greenFn hw']
+    exact ENNReal.ofReal_lt_top
+  simpa using h.neg
 
 /-! ## Tools -/
 
@@ -1009,16 +3794,349 @@ theorem integral_ball_green_second {A B : ℂ → ℂ} {ρ ρ' : ℝ} (hρ : 0 <
     ∫ v in ball (0 : ℂ) ρ, (A v * Δ B v - B v * Δ A v) =
       (ρ : ℂ) * ∫ θ in (0 : ℝ)..2 * π,
         (A (circleMap 0 ρ θ) * fderiv ℝ B (circleMap 0 ρ θ) (circleMap 0 1 θ) -
-          B (circleMap 0 ρ θ) * fderiv ℝ A (circleMap 0 ρ θ) (circleMap 0 1 θ)) := by
-  sorry
+          B (circleMap 0 ρ θ) * fderiv ℝ A (circleMap 0 ρ θ) (circleMap 0 1 θ)) :=
+  WP2.integral_ball_green_second' hρ hρρ' hA hB
 
 /-- The approximate identity `2η/(|v-w|²+η)²`, with `η = c⁻²`, `c → ∞`. -/
 theorem tendsto_integral_mollifier {ψ : ℂ → ℂ} {w : ℂ} (hw : w ∈ unitDisc)
     (hψ : ContinuousOn ψ (closedBall 0 1)) :
     Tendsto (fun c : ℝ => ∫ v in unitDisc,
         ((2 * (c ^ 2)⁻¹ / (‖v - w‖ ^ 2 + (c ^ 2)⁻¹) ^ 2 : ℝ) : ℂ) * ψ v)
-      atTop (𝓝 (2 * π * ψ w)) := by
-  sorry
+      atTop (𝓝 (2 * π * ψ w)) :=
+  WP2.tendsto_integral_mollifier' hw hψ
+
+/-! ### Wirtinger computations of Laplacians -/
+
+namespace WP2
+
+theorem differentiableAt_sub_const' (c z : ℂ) : DifferentiableAt ℝ (fun x : ℂ => x - c) z :=
+  differentiableAt_id.sub_const c
+
+theorem differentiableAt_conj_sub_const (c z : ℂ) :
+    DifferentiableAt ℝ (fun x : ℂ => conj (x - c)) z :=
+  (differentiableAt_id.sub_const c).star
+
+theorem wirt_sub_const' (c z : ℂ) : wirt (fun x => x - c) z = 1 := by
+  have h : DifferentiableAt ℂ (fun x : ℂ => x - c) z := differentiableAt_id.sub_const c
+  rw [wirt_of_differentiableAt h]
+  simp
+
+theorem wirtBar_sub_const' (c z : ℂ) : wirtBar (fun x => x - c) z = 0 :=
+  wirtBar_of_differentiableAt (differentiableAt_id.sub_const c : DifferentiableAt ℂ _ z)
+
+theorem wirt_conj_sub_const (c z : ℂ) : wirt (fun x => conj (x - c)) z = 0 := by
+  rw [wirt_conj, wirtBar_sub_const', map_zero]
+
+theorem wirtBar_conj_sub_const (c z : ℂ) : wirtBar (fun x => conj (x - c)) z = 1 := by
+  rw [wirtBar_conj, wirt_sub_const', map_one]
+
+/-- `N(x) = |x - c|²` as a complex polynomial in `x, x̄`. -/
+def normSqSub (c x : ℂ) : ℂ := (x - c) * conj (x - c)
+
+theorem normSqSub_eq (c x : ℂ) : normSqSub c x = ((‖x - c‖ ^ 2 : ℝ) : ℂ) := by
+  rw [normSqSub, Complex.mul_conj, Complex.normSq_eq_norm_sq]
+
+theorem differentiableAt_normSqSub (c z : ℂ) : DifferentiableAt ℝ (normSqSub c) z :=
+  (differentiableAt_sub_const' c z).mul (differentiableAt_conj_sub_const c z)
+
+theorem contDiff_normSqSub (c : ℂ) : ContDiff ℝ 2 (normSqSub c) := by
+  have h1 : ContDiff ℝ 2 (fun x : ℂ => x - c) := contDiff_id.sub contDiff_const
+  exact h1.mul (Complex.conjCLE.contDiff.comp h1)
+
+theorem wirt_normSqSub (c z : ℂ) : wirt (normSqSub c) z = conj (z - c) := by
+  change wirt (fun x => (x - c) * conj (x - c)) z = _
+  rw [wirt_mul (differentiableAt_sub_const' c z) (differentiableAt_conj_sub_const c z),
+    wirt_sub_const', wirt_conj_sub_const]
+  ring
+
+theorem wirtBar_normSqSub (c z : ℂ) : wirtBar (normSqSub c) z = z - c := by
+  change wirtBar (fun x => (x - c) * conj (x - c)) z = _
+  rw [wirtBar_mul (differentiableAt_sub_const' c z) (differentiableAt_conj_sub_const c z),
+    wirtBar_sub_const', wirtBar_conj_sub_const]
+  ring
+
+theorem wirt_normSqSub_pow (c z : ℂ) (n : ℕ) :
+    wirt (fun x => normSqSub c x ^ n) z = n * normSqSub c z ^ (n - 1) * conj (z - c) := by
+  have := wirt_comp (F := fun y : ℂ => y ^ n) (differentiableAt_pow n)
+    (differentiableAt_normSqSub c z)
+  rw [deriv_pow_field, wirt_normSqSub] at this
+  exact this
+
+theorem wirtBar_normSqSub_pow (c z : ℂ) (n : ℕ) :
+    wirtBar (fun x => normSqSub c x ^ n) z = n * normSqSub c z ^ (n - 1) * (z - c) := by
+  have := wirtBar_comp (F := fun y : ℂ => y ^ n) (differentiableAt_pow n)
+    (differentiableAt_normSqSub c z)
+  rw [deriv_pow_field, wirtBar_normSqSub] at this
+  exact this
+
+theorem wirt_wirtBar_normSqSub_pow (c z : ℂ) {m : ℕ} (hm : 1 ≤ m) :
+    wirt (fun x => (m : ℂ) * normSqSub c x ^ (m - 1) * (x - c)) z =
+      (m : ℂ) ^ 2 * normSqSub c z ^ (m - 1) := by
+  have hd0 : DifferentiableAt ℝ (fun x => normSqSub c x ^ (m - 1)) z :=
+    (differentiableAt_normSqSub c z).pow _
+  have hd1 : DifferentiableAt ℝ (fun x => (m : ℂ) * normSqSub c x ^ (m - 1)) z :=
+    hd0.const_mul _
+  rw [wirt_mul hd1 (differentiableAt_sub_const' c z), wirt_const_mul _ hd0,
+    wirt_normSqSub_pow, wirt_sub_const']
+  obtain ⟨n, rfl⟩ : ∃ n, m = n + 1 := ⟨m - 1, by omega⟩
+  rcases n with _ | n
+  · simp
+  · have h : conj (z - c) * (z - c) = normSqSub c z := by rw [normSqSub]; ring
+    simp only [Nat.add_sub_cancel]
+    rw [show n + 1 = n + 1 from rfl, pow_succ (normSqSub c z) n, ← h]
+    push_cast
+    ring
+
+theorem contDiffAt_two_wirtBar_one {φ : ℂ → ℂ} {v : ℂ} (hφ : ContDiffAt ℝ 2 φ v) :
+    ContDiffAt ℝ 1 (wirtBar φ) v :=
+  contDiffAt_wirtBar (n := 1) (by exact_mod_cast hφ)
+
+theorem contDiffAt_two_wirt_one {φ : ℂ → ℂ} {v : ℂ} (hφ : ContDiffAt ℝ 2 φ v) :
+    ContDiffAt ℝ 1 (wirt φ) v :=
+  contDiffAt_wirt (n := 1) (by exact_mod_cast hφ)
+
+/-- `Δ(|v-ζ|^{2k-2} φ) = |v-ζ|^{2k-4} W̃_k φ` (one-variable `W_k`), valid at every point. -/
+theorem laplacian_norm_sub_pow_mul' {k : ℕ} (hk : 2 ≤ k) {φ : ℂ → ℂ} {ζ v : ℂ}
+    (hφ : ContDiffAt ℝ 2 φ v) :
+    Δ (fun x => ((‖x - ζ‖ ^ (2 * k - 2) : ℝ) : ℂ) * φ x) v =
+      ((‖v - ζ‖ ^ (2 * k - 4) : ℝ) : ℂ) *
+        (4 * (((k : ℂ) - 1) ^ 2 * φ v +
+          ((k : ℂ) - 1) * (conj (v - ζ) * wirtBar φ v + (v - ζ) * wirt φ v) +
+          ((‖v - ζ‖ ^ 2 : ℝ) : ℂ) * wirt (wirtBar φ) v)) := by
+  obtain ⟨m, rfl⟩ : ∃ m, k = m + 1 := ⟨k - 1, by omega⟩
+  have hm : 1 ≤ m := by omega
+  have hF : (fun x => ((‖x - ζ‖ ^ (2 * (m + 1) - 2) : ℝ) : ℂ) * φ x) =
+      fun x => normSqSub ζ x ^ m * φ x := by
+    funext x
+    rw [show 2 * (m + 1) - 2 = 2 * m by omega, pow_mul, ofReal_pow, normSqSub_eq]
+  have hN : ContDiff ℝ 2 (fun x => normSqSub ζ x ^ m) := (contDiff_normSqSub ζ).pow m
+  rw [hF, laplacian_eq_four_wirt_wirtBar (hN.contDiffAt.mul hφ)]
+  have hev : ∀ᶠ x in 𝓝 v, DifferentiableAt ℝ φ x :=
+    (hφ.eventually (by simp)).mono fun x hx => hx.differentiableAt (by simp)
+  have h1 : wirtBar (fun x => normSqSub ζ x ^ m * φ x) =ᶠ[𝓝 v]
+      fun x => ((m : ℂ) * normSqSub ζ x ^ (m - 1) * (x - ζ)) * φ x +
+        normSqSub ζ x ^ m * wirtBar φ x := by
+    filter_upwards [hev] with x hx
+    have hdN : DifferentiableAt ℝ (fun x => normSqSub ζ x ^ m) x :=
+      (differentiableAt_normSqSub ζ x).pow m
+    rw [wirtBar_mul hdN hx, wirtBar_normSqSub_pow]
+  have hdφ : DifferentiableAt ℝ φ v := hφ.differentiableAt (by simp)
+  have hdφ' : DifferentiableAt ℝ (wirtBar φ) v :=
+    (contDiffAt_two_wirtBar_one hφ).differentiableAt (by simp)
+  have hd0 : DifferentiableAt ℝ (fun x => normSqSub ζ x ^ (m - 1)) v :=
+    (differentiableAt_normSqSub ζ v).pow _
+  have hd2 : DifferentiableAt ℝ (fun x => (m : ℂ) * normSqSub ζ x ^ (m - 1) * (x - ζ)) v :=
+    (hd0.const_mul _).mul (differentiableAt_sub_const' ζ v)
+  have hd3 : DifferentiableAt ℝ (fun x => normSqSub ζ x ^ m) v :=
+    (differentiableAt_normSqSub ζ v).pow _
+  have hp1 : DifferentiableAt ℝ
+      (fun x => (m : ℂ) * normSqSub ζ x ^ (m - 1) * (x - ζ) * φ x) v := hd2.mul hdφ
+  have hp2 : DifferentiableAt ℝ (fun x => normSqSub ζ x ^ m * wirtBar φ x) v := hd3.mul hdφ'
+  rw [wirt_congr h1, wirt_add hp1 hp2, wirt_mul hd2 hdφ, wirt_mul hd3 hdφ',
+    wirt_wirtBar_normSqSub_pow ζ v hm, wirt_normSqSub_pow]
+  rw [show 2 * (m + 1) - 4 = 2 * (m - 1) by omega, pow_mul, ofReal_pow, ← normSqSub_eq]
+  have hpow : normSqSub ζ v ^ m = normSqSub ζ v ^ (m - 1) * normSqSub ζ v := by
+    rw [← pow_succ, Nat.sub_add_cancel hm]
+  rw [hpow]
+  push_cast
+  ring
+
+/-! ### `Δ (P^m)` -/
+
+/-- The Herglotz kernel `H(u) = (ζ+u)/(ζ-u)` and its derivative. -/
+theorem hasDerivAt_herglotz {ζ u : ℂ} (hu : u ≠ ζ) :
+    HasDerivAt (fun x => (ζ + x) / (ζ - x)) (2 * ζ / (ζ - u) ^ 2) u := by
+  have hne : ζ - u ≠ 0 := sub_ne_zero.2 (Ne.symm hu)
+  refine (((hasDerivAt_id u).const_add ζ).div ((hasDerivAt_id u).const_sub ζ) hne).congr_deriv ?_
+  simp only [id]
+  congr 1
+  ring
+
+theorem poisson_ofReal_eq {ζ : ℂ} (hζ : ‖ζ‖ = 1) (u : ℂ) :
+    ((poisson u ζ : ℝ) : ℂ) = (2 : ℂ)⁻¹ * ((ζ + u) / (ζ - u) + conj ((ζ + u) / (ζ - u))) := by
+  rw [poisson_eq_re hζ, Complex.re_eq_add_conj]
+  ring
+
+theorem contDiffAt_poisson_left {ζ u : ℂ} (hu : u ≠ ζ) {n : WithTop ℕ∞} :
+    ContDiffAt ℝ n (fun x => poisson x ζ) u := by
+  have hne : ‖ζ - u‖ ^ 2 ≠ 0 := by
+    have : ζ - u ≠ 0 := sub_ne_zero.2 (Ne.symm hu)
+    positivity
+  unfold poisson
+  exact (contDiffAt_const.sub (contDiff_norm_sq ℝ).contDiffAt).div
+    ((contDiff_norm_sq ℝ).contDiffAt.comp u (contDiffAt_const.sub contDiffAt_id)) hne
+
+theorem contDiffAt_ofReal_comp {f : ℂ → ℝ} {u : ℂ} {n : WithTop ℕ∞} (hf : ContDiffAt ℝ n f u) :
+    ContDiffAt ℝ n (fun x => (f x : ℂ)) u :=
+  ofRealCLM.contDiff.contDiffAt.comp u hf
+
+theorem wirtBar_poisson {ζ u : ℂ} (hζ : ‖ζ‖ = 1) (hu : u ≠ ζ) :
+    wirtBar (fun x => ((poisson x ζ : ℝ) : ℂ)) u = (2 : ℂ)⁻¹ * conj (2 * ζ / (ζ - u) ^ 2) := by
+  have hH := hasDerivAt_herglotz (ζ := ζ) hu
+  have hdH : DifferentiableAt ℂ (fun x => (ζ + x) / (ζ - x)) u := hH.differentiableAt
+  have hdHr : DifferentiableAt ℝ (fun x => (ζ + x) / (ζ - x)) u := hdH.restrictScalars ℝ
+  have hdHc : DifferentiableAt ℝ (fun x => conj ((ζ + x) / (ζ - x))) u := hdHr.star
+  have e : (fun x => ((poisson x ζ : ℝ) : ℂ)) =
+      fun x => (2 : ℂ)⁻¹ * ((ζ + x) / (ζ - x) + conj ((ζ + x) / (ζ - x))) :=
+    funext (poisson_ofReal_eq hζ)
+  have hsum : DifferentiableAt ℝ
+      (fun x => (ζ + x) / (ζ - x) + conj ((ζ + x) / (ζ - x))) u := hdHr.add hdHc
+  rw [e, wirtBar_const_mul _ hsum, wirtBar_add hdHr hdHc,
+    wirtBar_of_differentiableAt hdH, wirtBar_conj, wirt_of_differentiableAt hdH, hH.deriv,
+    zero_add]
+
+theorem wirt_poisson {ζ u : ℂ} (hζ : ‖ζ‖ = 1) (hu : u ≠ ζ) :
+    wirt (fun x => ((poisson x ζ : ℝ) : ℂ)) u = (2 : ℂ)⁻¹ * (2 * ζ / (ζ - u) ^ 2) := by
+  have hH := hasDerivAt_herglotz (ζ := ζ) hu
+  have hdH : DifferentiableAt ℂ (fun x => (ζ + x) / (ζ - x)) u := hH.differentiableAt
+  have hdHr : DifferentiableAt ℝ (fun x => (ζ + x) / (ζ - x)) u := hdH.restrictScalars ℝ
+  have hdHc : DifferentiableAt ℝ (fun x => conj ((ζ + x) / (ζ - x))) u := hdHr.star
+  have e : (fun x => ((poisson x ζ : ℝ) : ℂ)) =
+      fun x => (2 : ℂ)⁻¹ * ((ζ + x) / (ζ - x) + conj ((ζ + x) / (ζ - x))) :=
+    funext (poisson_ofReal_eq hζ)
+  have hsum : DifferentiableAt ℝ
+      (fun x => (ζ + x) / (ζ - x) + conj ((ζ + x) / (ζ - x))) u := hdHr.add hdHc
+  rw [e, wirt_const_mul _ hsum, wirt_add hdHr hdHc, wirt_conj, wirtBar_of_differentiableAt hdH,
+    wirt_of_differentiableAt hdH, hH.deriv, map_zero, add_zero]
+
+/-- `Δ(P(·,ζ)^m) = m(m-1) P^{m-2} |H'|²` off `ζ`. -/
+theorem laplacian_poisson_pow {ζ v : ℂ} (hζ : ‖ζ‖ = 1) (hv : v ≠ ζ) {m : ℕ} (hm : 1 ≤ m) :
+    Δ (fun x => ((poisson x ζ ^ m : ℝ) : ℂ)) v =
+      (m : ℂ) * ((m : ℂ) - 1) * ((poisson v ζ : ℝ) : ℂ) ^ (m - 2) *
+        ((4 / ‖ζ - v‖ ^ 4 : ℝ) : ℂ) := by
+  set Pc : ℂ → ℂ := fun x => ((poisson x ζ : ℝ) : ℂ) with hPc
+  have e : (fun x => ((poisson x ζ ^ m : ℝ) : ℂ)) = fun x => Pc x ^ m := by
+    funext x; simp [hPc]
+  have hPcd : ∀ {u : ℂ}, u ≠ ζ → ContDiffAt ℝ 2 Pc u := fun hu =>
+    contDiffAt_ofReal_comp (contDiffAt_poisson_left hu)
+  rw [e, laplacian_eq_four_wirt_wirtBar ((hPcd hv).pow m)]
+  have hopen : ∀ᶠ u in 𝓝 v, u ≠ ζ := isOpen_ne.mem_nhds hv
+  set H' : ℂ → ℂ := fun u => 2 * ζ / (ζ - u) ^ 2 with hH'
+  have h1 : wirtBar (fun x => Pc x ^ m) =ᶠ[𝓝 v]
+      fun u => ((m : ℂ) * Pc u ^ (m - 1)) * ((2 : ℂ)⁻¹ * conj (H' u)) := by
+    filter_upwards [hopen] with u hu
+    have := wirtBar_comp (F := fun y : ℂ => y ^ m) (differentiableAt_pow m)
+      ((hPcd hu).differentiableAt (by simp))
+    rw [deriv_pow_field, wirtBar_poisson hζ hu] at this
+    exact this
+  have hdP : DifferentiableAt ℝ Pc v := (hPcd hv).differentiableAt (by simp)
+  have hdP1 : DifferentiableAt ℝ (fun u => Pc u ^ (m - 1)) v := hdP.pow _
+  have hH'd : DifferentiableAt ℂ H' v := by
+    have hne : (ζ - v) ^ 2 ≠ 0 := pow_ne_zero 2 (sub_ne_zero.2 (Ne.symm hv))
+    exact (differentiableAt_const _).div ((differentiableAt_const _).sub differentiableAt_id |>.pow 2)
+      hne
+  have hH'c : DifferentiableAt ℝ (fun u => conj (H' u)) v := (hH'd.restrictScalars ℝ).star
+  rw [wirt_congr h1, wirt_mul ((hdP1.const_mul _)) (hH'c.const_mul _),
+    wirt_const_mul _ hdP1, wirt_const_mul _ hH'c, wirt_conj, wirtBar_of_differentiableAt hH'd]
+  have := wirt_comp (F := fun y : ℂ => y ^ (m - 1)) (differentiableAt_pow (m - 1)) hdP
+  rw [deriv_pow_field, wirt_poisson hζ hv] at this
+  rw [this]
+  have hnorm : H' v * conj (H' v) = ((4 / ‖ζ - v‖ ^ 4 : ℝ) : ℂ) := by
+    rw [Complex.mul_conj, Complex.normSq_eq_norm_sq, hH']
+    simp only [norm_div, norm_mul, norm_pow, hζ, Complex.norm_ofNat]
+    push_cast
+    ring
+  rw [← hnorm]
+  obtain ⟨n, rfl⟩ : ∃ n, m = n + 1 := ⟨m - 1, by omega⟩
+  rcases n with _ | n
+  · simp
+  · simp only [Nat.add_sub_cancel, show n + 1 + 1 - 2 = n by omega, map_zero, mul_zero, add_zero]
+    push_cast
+    ring
+
+/-! ### `Δ K_η` -/
+
+theorem ofReal_molKernel (w : ℂ) {η : ℝ} (hη : 0 < η) (x : ℂ) :
+    ((molKernel w η x : ℝ) : ℂ) = (2 : ℂ)⁻¹ * Complex.log (normSqSub w x + η) -
+      ((Real.log ‖1 - conj w * x‖ : ℝ) : ℂ) := by
+  have hpos : 0 ≤ ‖x - w‖ ^ 2 + η := by positivity
+  rw [molKernel, ofReal_sub, ofReal_mul, Complex.ofReal_log hpos, normSqSub_eq]
+  push_cast
+  ring
+
+theorem slitPlane_normSqSub_add (w x : ℂ) {η : ℝ} (hη : 0 < η) :
+    normSqSub w x + η ∈ slitPlane := by
+  rw [normSqSub_eq, ← ofReal_add]
+  exact Complex.ofReal_mem_slitPlane.2 (by positivity)
+
+theorem wirtBar_log_normSqSub_add (w u : ℂ) {η : ℝ} (hη : 0 < η) :
+    wirtBar (fun x => (2 : ℂ)⁻¹ * Complex.log (normSqSub w x + η)) u =
+      (2 : ℂ)⁻¹ * ((normSqSub w u + η)⁻¹ * (u - w)) := by
+  have hN : DifferentiableAt ℝ (fun x => normSqSub w x + η) u :=
+    (differentiableAt_normSqSub w u).add_const _
+  have hlog : DifferentiableAt ℂ Complex.log (normSqSub w u + η) :=
+    (Complex.hasDerivAt_log (slitPlane_normSqSub_add w u hη)).differentiableAt
+  have hlogR : DifferentiableAt ℝ Complex.log (normSqSub w u + η) := hlog.restrictScalars ℝ
+  have hcomp : DifferentiableAt ℝ (fun x => Complex.log (normSqSub w x + η)) u := by
+    have := hlogR.comp u hN
+    exact this
+  rw [wirtBar_const_mul _ hcomp, wirtBar_comp (φ := fun x => normSqSub w x + η) hlog hN,
+    (Complex.hasDerivAt_log (slitPlane_normSqSub_add w u hη)).deriv,
+    wirtBar_add (differentiableAt_normSqSub w u) (differentiableAt_const _),
+    wirtBar_normSqSub, wirtBar_of_differentiableAt (differentiableAt_const _), add_zero]
+
+theorem laplacian_log_normSqSub_add (w v : ℂ) {η : ℝ} (hη : 0 < η) :
+    Δ (fun x => (2 : ℂ)⁻¹ * Complex.log (normSqSub w x + η)) v =
+      ((2 * η / (‖v - w‖ ^ 2 + η) ^ 2 : ℝ) : ℂ) := by
+  have hreal : (fun x => (2 : ℂ)⁻¹ * Complex.log (normSqSub w x + η)) =
+      fun x => ((2⁻¹ * Real.log (‖x - w‖ ^ 2 + η) : ℝ) : ℂ) := by
+    funext x
+    have hpos : 0 ≤ ‖x - w‖ ^ 2 + η := by positivity
+    rw [ofReal_mul, Complex.ofReal_log hpos, normSqSub_eq]
+    push_cast
+    ring
+  have hcd : ContDiffAt ℝ 2 (fun x => (2 : ℂ)⁻¹ * Complex.log (normSqSub w x + η)) v := by
+    rw [hreal]
+    refine contDiffAt_ofReal_comp (contDiffAt_const.mul (ContDiffAt.log ?_ (by positivity)))
+    exact ((contDiff_norm_sq ℝ).contDiffAt.comp v (contDiffAt_id.sub contDiffAt_const)).add
+      contDiffAt_const
+  rw [laplacian_eq_four_wirt_wirtBar hcd]
+  have e : wirtBar (fun x => (2 : ℂ)⁻¹ * Complex.log (normSqSub w x + η)) =
+      fun u => (2 : ℂ)⁻¹ * ((normSqSub w u + η)⁻¹ * (u - w)) :=
+    funext fun u => wirtBar_log_normSqSub_add w u hη
+  have hne : normSqSub w v + η ≠ 0 := slitPlane_ne_zero (slitPlane_normSqSub_add w v hη)
+  have hN : DifferentiableAt ℝ (fun x => normSqSub w x + η) v :=
+    (differentiableAt_normSqSub w v).add_const _
+  have hinv : DifferentiableAt ℝ (fun x => (normSqSub w x + η)⁻¹) v := by
+    have := (differentiableAt_inv (𝕜 := ℝ) hne).comp v hN
+    exact this
+  have hprod : DifferentiableAt ℝ (fun x => (normSqSub w x + η)⁻¹ * (x - w)) v :=
+    hinv.mul (differentiableAt_sub_const' w v)
+  rw [e, wirt_const_mul _ hprod, wirt_mul hinv (differentiableAt_sub_const' w v),
+    wirt_sub_const', wirt_comp (F := fun y : ℂ => y⁻¹) (φ := fun x => normSqSub w x + η)
+      (differentiableAt_inv (𝕜 := ℂ) hne) hN,
+    deriv_inv,
+    wirt_add (differentiableAt_normSqSub w v) (differentiableAt_const _), wirt_normSqSub,
+    wirt_of_differentiableAt (differentiableAt_const _), deriv_const, add_zero]
+  have hc : conj (v - w) * (v - w) = normSqSub w v := by rw [normSqSub, mul_comm]
+  rw [mul_assoc _ (conj (v - w)), hc]
+  rw [normSqSub_eq] at hne ⊢
+  push_cast at hne ⊢
+  field_simp
+  ring
+
+/-- `Δ K_η = 2η/(|v-w|²+η)²` where `K_η` is smooth. -/
+theorem laplacian_molKernel {w v : ℂ} {η : ℝ} (hη : 0 < η) (hv : 1 - conj w * v ≠ 0) :
+    Δ (fun x => ((molKernel w η x : ℝ) : ℂ)) v = ((2 * η / (‖v - w‖ ^ 2 + η) ^ 2 : ℝ) : ℂ) := by
+  have e : (fun x => ((molKernel w η x : ℝ) : ℂ)) =
+      (fun x => (2 : ℂ)⁻¹ * Complex.log (normSqSub w x + η)) -
+        fun x => ((Real.log ‖1 - conj w * x‖ : ℝ) : ℂ) :=
+    funext fun x => ofReal_molKernel w hη x
+  have hH := (harmonicAt_log_norm_one_sub hv).comp_CLM ofRealCLM
+  have h2 : ContDiffAt ℝ 2 (fun x => ((Real.log ‖1 - conj w * x‖ : ℝ) : ℂ)) v := hH.1
+  have h1 : ContDiffAt ℝ 2 (fun x => (2 : ℂ)⁻¹ * Complex.log (normSqSub w x + η)) v := by
+    have : (fun x => (2 : ℂ)⁻¹ * Complex.log (normSqSub w x + η)) =
+        fun x => ((molKernel w η x : ℝ) : ℂ) + ((Real.log ‖1 - conj w * x‖ : ℝ) : ℂ) := by
+      funext x
+      rw [ofReal_molKernel w hη x]
+      ring
+    rw [this]
+    exact (contDiffAt_ofReal_comp (contDiffAt_molKernel hη hv)).add h2
+  rw [e, ContDiffAt.laplacian_sub h1 h2, laplacian_log_normSqSub_add w v hη]
+  have h0 : Δ (fun x => ((Real.log ‖1 - conj w * x‖ : ℝ) : ℂ)) v = 0 := hH.2.eq_of_nhds
+  rw [h0, sub_zero]
+
+end WP2
 
 /-- `Δ(|v-ζ|^{2k-2} φ) = |v-ζ|^{2k-4} W̃_k φ` (one-variable `W_k`), valid at every point. -/
 theorem laplacian_norm_sub_pow_mul {k : ℕ} (hk : 2 ≤ k) {φ : ℂ → ℂ} {ζ v : ℂ}
@@ -1027,26 +4145,259 @@ theorem laplacian_norm_sub_pow_mul {k : ℕ} (hk : 2 ≤ k) {φ : ℂ → ℂ} {
       ((‖v - ζ‖ ^ (2 * k - 4) : ℝ) : ℂ) *
         (4 * (((k : ℂ) - 1) ^ 2 * φ v +
           ((k : ℂ) - 1) * (conj (v - ζ) * wirtBar φ v + (v - ζ) * wirt φ v) +
-          ((‖v - ζ‖ ^ 2 : ℝ) : ℂ) * wirt (wirtBar φ) v)) := by
-  sorry
+          ((‖v - ζ‖ ^ 2 : ℝ) : ℂ) * wirt (wirtBar φ) v)) :=
+  WP2.laplacian_norm_sub_pow_mul' hk hφ
 
 /-! ## Green's formulas -/
+
+namespace WP2
+
+/-! ### The mollified Green identity and its limit -/
+
+theorem exists_radius {w : ℂ} (hw : ‖w‖ < 1) {R : ℝ} (hR : 1 < R) :
+    ∃ ρ', 1 < ρ' ∧ ρ' ≤ R ∧ ρ' * ‖w‖ < 1 := by
+  refine ⟨min R (2 / (1 + ‖w‖)), lt_min hR ?_, min_le_left _ _, ?_⟩
+  · rw [lt_div_iff₀ (by positivity)]
+    linarith
+  · calc min R (2 / (1 + ‖w‖)) * ‖w‖ ≤ 2 / (1 + ‖w‖) * ‖w‖ :=
+          mul_le_mul_of_nonneg_right (min_le_right _ _) (norm_nonneg w)
+      _ < 1 := by
+          rw [div_mul_eq_mul_div, div_lt_one (by positivity)]
+          linarith
+
+theorem one_sub_conj_mul_ne_zero_of_lt {w v : ℂ} {ρ' : ℝ} (hρ'w : ρ' * ‖w‖ < 1)
+    (hv : ‖v‖ < ρ') : 1 - conj w * v ≠ 0 := by
+  intro h
+  have : ‖conj w * v‖ = 1 := by
+    rw [sub_eq_zero] at h
+    rw [← h, norm_one]
+  rw [norm_mul, Complex.norm_conj] at this
+  nlinarith [norm_nonneg w, norm_nonneg v]
+
+theorem contDiffOn_molA {w : ℂ} {ρ' : ℝ} (hρ'w : ρ' * ‖w‖ < 1) {c : ℝ} (hc : c ≠ 0) :
+    ContDiffOn ℝ 2 (fun v => ((molKernel w (c ^ 2)⁻¹ v : ℝ) : ℂ)) (ball 0 ρ') := fun v hv =>
+  (contDiffAt_ofReal_comp (contDiffAt_molKernel (by positivity)
+    (one_sub_conj_mul_ne_zero_of_lt hρ'w (by simpa using hv)))).contDiffWithinAt
+
+theorem integrableOn_unitDisc_of_continuousOn {f : ℂ → ℂ} {ρ' : ℝ} (h1 : 1 < ρ')
+    (hf : ContinuousOn f (ball 0 ρ')) : IntegrableOn f unitDisc :=
+  ((hf.mono (closedBall_subset_ball h1)).integrableOn_compact (isCompact_closedBall 0 1)).mono_set
+    ball_subset_closedBall
+
+/-- Lemma G for `K_η` and `φ` on the unit disc. -/
+theorem green_repr_identity {φ : ℂ → ℂ} {w : ℂ} (hw : ‖w‖ < 1) {ρ' : ℝ} (h1 : 1 < ρ')
+    (hρ'w : ρ' * ‖w‖ < 1) (hφ : ContDiffOn ℝ 2 φ (ball 0 ρ')) {c : ℝ} (hc : c ≠ 0) :
+    (∫ v in unitDisc, ((molKernel w (c ^ 2)⁻¹ v : ℝ) : ℂ) * Δ φ v) -
+        ∫ v in unitDisc, ((2 * (c ^ 2)⁻¹ / (‖v - w‖ ^ 2 + (c ^ 2)⁻¹) ^ 2 : ℝ) : ℂ) * φ v =
+      ∫ θ in (0 : ℝ)..2 * π, (((molKernel w (c ^ 2)⁻¹ (circleMap 0 1 θ) : ℝ) : ℂ) *
+          fderiv ℝ φ (circleMap 0 1 θ) (circleMap 0 1 θ) -
+        φ (circleMap 0 1 θ) * (molRay w (c ^ 2)⁻¹ θ : ℂ)) := by
+  have hη : 0 < (c ^ 2)⁻¹ := by positivity
+  have hA := contDiffOn_molA hρ'w hc
+  have hG := integral_ball_green_second' one_pos h1 hA hφ
+  have hmem : ∀ θ : ℝ, circleMap 0 1 θ ∈ ball (0 : ℂ) ρ' := fun θ => by
+    simpa using h1
+  have hrad : ∀ θ : ℝ, fderiv ℝ (fun v => ((molKernel w (c ^ 2)⁻¹ v : ℝ) : ℂ))
+      (circleMap 0 1 θ) (circleMap 0 1 θ) = (molRay w (c ^ 2)⁻¹ θ : ℂ) := fun θ =>
+    fderiv_radial_eq ((hA.differentiableOn (by norm_num)).differentiableAt
+      (isOpen_ball.mem_nhds (hmem θ))) ((hasDerivAt_molKernel_ray hw hη.le θ).ofReal_comp)
+  simp only [hrad, ofReal_one, one_mul] at hG
+  rw [← hG, ← integral_sub]
+  · refine setIntegral_congr_fun measurableSet_ball (fun v hv => ?_)
+    have hv' : ‖v‖ < ρ' := by
+      have : ‖v‖ < 1 := by simpa using hv
+      linarith
+    rw [laplacian_molKernel hη (one_sub_conj_mul_ne_zero_of_lt hρ'w hv'), mul_comm (φ v)]
+  · exact integrableOn_unitDisc_of_continuousOn h1
+      (hA.continuousOn.mul (continuousOn_laplacian_of_contDiffOn_ball hφ))
+  · refine integrableOn_unitDisc_of_continuousOn h1 (ContinuousOn.mul ?_ hφ.continuousOn)
+    refine (continuous_ofReal.comp (Continuous.div continuous_const (by fun_prop)
+      (fun v => by positivity))).continuousOn
+
+theorem eventually_inv_sq_le_one : ∀ᶠ c : ℝ in atTop, 0 < (c ^ 2)⁻¹ ∧ (c ^ 2)⁻¹ ≤ 1 := by
+  filter_upwards [eventually_ge_atTop 1] with c hc
+  exact ⟨by positivity, inv_le_one_of_one_le₀ (one_le_pow₀ hc)⟩
+
+theorem ae_ne_restrict (w : ℂ) (s : Set ℂ) : ∀ᵐ v ∂(volume.restrict s), v ≠ w :=
+  ae_restrict_of_ae (compl_mem_ae_iff.2 (measure_singleton w))
+
+/-- The interior term: `∫_𝔻 K_η Δφ → ∫_𝔻 G(w,·) Δφ` (dominated convergence). -/
+theorem tendsto_green_repr_interior {φ : ℂ → ℂ} {w : ℂ} (hw : ‖w‖ < 1) {ρ' : ℝ} (h1 : 1 < ρ')
+    (hρ'w : ρ' * ‖w‖ < 1) (hφ : ContDiffOn ℝ 2 φ (ball 0 ρ')) :
+    Tendsto (fun c : ℝ => ∫ v in unitDisc, ((molKernel w (c ^ 2)⁻¹ v : ℝ) : ℂ) * Δ φ v) atTop
+      (𝓝 (∫ v in unitDisc, (greenFn w v : ℂ) * Δ φ v)) := by
+  have hΔ := continuousOn_laplacian_of_contDiffOn_ball hφ
+  obtain ⟨C₂, hC₂⟩ := (isCompact_closedBall (0 : ℂ) 1).exists_bound_of_continuousOn
+    (hΔ.mono (closedBall_subset_ball h1))
+  set Cm := |2⁻¹ * Real.log 5 - Real.log (1 - ‖w‖)|
+  have : IsFiniteMeasure (volume.restrict unitDisc) :=
+    ⟨by rw [Measure.restrict_apply_univ]; exact measure_ball_lt_top⟩
+  have hGi : Integrable (fun v => greenFn w v) (volume.restrict unitDisc) :=
+    integrable_diskMeasure_iff.1 (integrable_greenFn (by simpa using hw))
+  refine tendsto_integral_filter_of_dominated_convergence (fun v => (|greenFn w v| + Cm) * C₂)
+    ?_ ?_ ?_ ?_
+  · filter_upwards [eventually_ne_atTop 0] with c hc
+    exact (((contDiffOn_molA hρ'w hc).continuousOn.mul hΔ).mono
+      (ball_subset_ball h1.le)).aestronglyMeasurable measurableSet_ball
+  · filter_upwards [eventually_inv_sq_le_one] with c hc
+    filter_upwards [ae_restrict_mem measurableSet_ball, ae_ne_restrict w unitDisc] with v hv hvw
+    have hv' : ‖v‖ < 1 := by simpa using hv
+    rw [norm_mul, Complex.norm_real, Real.norm_eq_abs]
+    exact mul_le_mul (abs_molKernel_le hw hv' hvw hc.1 hc.2)
+      (hC₂ v (ball_subset_closedBall hv)) (norm_nonneg _) (by positivity)
+  · exact (hGi.abs.add (integrable_const Cm)).mul_const C₂
+  · filter_upwards [ae_restrict_mem measurableSet_ball, ae_ne_restrict w unitDisc] with v hv hvw
+    have hv' : ‖v‖ < 1 := by simpa using hv
+    exact (((continuous_ofReal.tendsto _).comp
+      (tendsto_molKernel hvw (one_sub_conj_mul_ne_zero hw hv'.le))).mul_const (Δ φ v))
+
+theorem continuous_molRay {w : ℂ} (hw : ‖w‖ < 1) {η : ℝ} (hη : 0 ≤ η) :
+    Continuous fun θ => molRay w η θ := by
+  have hpos : ∀ θ : ℝ, 0 < ‖circleMap 0 1 θ - w‖ := fun θ => by
+    have h := norm_sub_norm_le (circleMap 0 1 θ) w
+    rw [norm_circleMap_one] at h
+    linarith
+  unfold molRay
+  refine Continuous.sub ?_ ?_
+  · exact Continuous.div (by fun_prop) (by fun_prop) (fun θ => by
+      have := hpos θ
+      positivity)
+  · exact Continuous.div (by fun_prop) (by fun_prop) (fun θ => by
+      have := hpos θ
+      positivity)
+
+/-- The boundary term converges to `-∫ P(w,·) φ`. -/
+theorem tendsto_green_repr_boundary {φ : ℂ → ℂ} {w : ℂ} (hw : ‖w‖ < 1) {ρ' : ℝ} (h1 : 1 < ρ')
+    (hρ'w : ρ' * ‖w‖ < 1) (hφ : ContDiffOn ℝ 2 φ (ball 0 ρ')) :
+    Tendsto (fun c : ℝ => ∫ θ in (0 : ℝ)..2 * π,
+        (((molKernel w (c ^ 2)⁻¹ (circleMap 0 1 θ) : ℝ) : ℂ) *
+          fderiv ℝ φ (circleMap 0 1 θ) (circleMap 0 1 θ) -
+        φ (circleMap 0 1 θ) * (molRay w (c ^ 2)⁻¹ θ : ℂ))) atTop
+      (𝓝 (∫ θ in (0 : ℝ)..2 * π,
+        -((poisson w (circleMap 0 1 θ) : ℂ) * φ (circleMap 0 1 θ)))) := by
+  have hmem : ∀ θ : ℝ, circleMap 0 1 θ ∈ ball (0 : ℂ) ρ' := fun θ => by
+    simpa using h1
+  have hφc : Continuous fun θ => φ (circleMap 0 1 θ) :=
+    hφ.continuousOn.comp_continuous (continuous_circleMap 0 1) hmem
+  have hDc : Continuous fun θ => fderiv ℝ φ (circleMap 0 1 θ) :=
+    (hφ.continuousOn_fderiv_of_isOpen isOpen_ball (by norm_num)).comp_continuous
+      (continuous_circleMap 0 1) hmem
+  have hDc' : Continuous fun θ => fderiv ℝ φ (circleMap 0 1 θ) (circleMap 0 1 θ) :=
+    hDc.clm_apply (continuous_circleMap 0 1)
+  obtain ⟨C₀, hC₀⟩ := isCompact_Icc.exists_bound_of_continuousOn
+    (hφc.continuousOn (s := Icc 0 (2 * π)))
+  obtain ⟨C₁, hC₁⟩ := isCompact_Icc.exists_bound_of_continuousOn
+    (hDc.continuousOn (s := Icc 0 (2 * π)))
+  set MK := 2⁻¹ * (|Real.log ((1 - ‖w‖) ^ 2)| + |Real.log 5|) +
+    (|Real.log (1 - ‖w‖)| + |Real.log 2|)
+  refine intervalIntegral.tendsto_integral_filter_of_dominated_convergence
+    (fun _ => MK * C₁ + C₀ * (4 / (1 - ‖w‖) ^ 2)) ?_ ?_ intervalIntegrable_const ?_
+  · filter_upwards [eventually_ne_atTop 0] with c hc
+    have hA : Continuous fun θ => ((molKernel w (c ^ 2)⁻¹ (circleMap 0 1 θ) : ℝ) : ℂ) :=
+      (contDiffOn_molA hρ'w hc).continuousOn.comp_continuous (continuous_circleMap 0 1) hmem
+    have hR : Continuous fun θ => (molRay w (c ^ 2)⁻¹ θ : ℂ) :=
+      continuous_ofReal.comp (continuous_molRay hw (by positivity))
+    exact ((hA.mul hDc').sub (hφc.mul hR)).aestronglyMeasurable
+  · filter_upwards [eventually_inv_sq_le_one] with c hc
+    refine Eventually.of_forall fun θ hθ => ?_
+    have hθ' : θ ∈ Icc 0 (2 * π) := by
+      rw [uIoc_of_le Real.two_pi_pos.le] at hθ
+      exact ⟨hθ.1.le, hθ.2⟩
+    have hD : ‖fderiv ℝ φ (circleMap 0 1 θ) (circleMap 0 1 θ)‖ ≤ C₁ := by
+      refine ((fderiv ℝ φ (circleMap 0 1 θ)).le_opNorm _).trans ?_
+      rw [norm_circleMap_one, mul_one]
+      exact hC₁ θ hθ'
+    refine (norm_sub_le _ _).trans (add_le_add ?_ ?_)
+    · rw [norm_mul, Complex.norm_real, Real.norm_eq_abs]
+      exact mul_le_mul (abs_molKernel_circle_le hw hc.1.le hc.2 θ) hD (norm_nonneg _)
+        (by positivity)
+    · rw [norm_mul, Complex.norm_real, Real.norm_eq_abs]
+      exact mul_le_mul (hC₀ θ hθ') (abs_molRay_le hw hc.1.le θ) (abs_nonneg _)
+        ((norm_nonneg _).trans (hC₀ θ hθ'))
+  · refine Eventually.of_forall fun θ _ => ?_
+    have h1' := ((continuous_ofReal.tendsto _).comp (tendsto_molKernel_circle hw θ)).mul_const
+      (fderiv ℝ φ (circleMap 0 1 θ) (circleMap 0 1 θ))
+    have h2' := ((continuous_ofReal.tendsto _).comp (tendsto_molRay hw θ)).const_mul
+      (φ (circleMap 0 1 θ))
+    have := h1'.sub h2'
+    simp only [ofReal_zero, zero_mul, zero_sub] at this
+    rwa [mul_comm] at this
+
+end WP2
 
 /-- **Lemma 2.1(a)** (Green representation formula). -/
 theorem green_representation {φ : ℂ → ℂ} (hφ : ∃ R > 1, ContDiffOn ℝ 2 φ (ball 0 R))
     {w : ℂ} (hw : w ∈ unitDisc) :
     φ w = ∫ ζ, (poisson w ζ : ℂ) * φ ζ ∂circleMeasure +
       (1 / 2 : ℂ) * ∫ v, (greenFn w v : ℂ) * Δ φ v ∂diskMeasure := by
-  sorry
+  obtain ⟨R, hR, hφR⟩ := hφ
+  have hw' : ‖w‖ < 1 := by simpa using hw
+  obtain ⟨ρ', h1, hρ'R, hρ'w⟩ := WP2.exists_radius hw' hR
+  have hφ' : ContDiffOn ℝ 2 φ (ball 0 ρ') := hφR.mono (ball_subset_ball hρ'R)
+  have hψ : ContinuousOn φ (closedBall 0 1) := hφ'.continuousOn.mono (closedBall_subset_ball h1)
+  have hlim := (WP2.tendsto_green_repr_interior hw' h1 hρ'w hφ').sub
+    (tendsto_integral_mollifier hw hψ)
+  have heq := (eventually_ne_atTop (0 : ℝ)).mono fun c hc =>
+    WP2.green_repr_identity (φ := φ) hw' h1 hρ'w hφ' hc
+  have key := tendsto_nhds_unique (hlim.congr' heq)
+    (WP2.tendsto_green_repr_boundary hw' h1 hρ'w hφ')
+  rw [intervalIntegral.integral_neg] at key
+  have hP0 : ContinuousOn (fun ζ => poisson w ζ) (sphere 0 1) := by
+    unfold poisson
+    refine continuousOn_const.div (Continuous.continuousOn (by fun_prop)) (fun ζ hζ => ?_)
+    have hζ' : ‖ζ‖ = 1 := by simpa using hζ
+    have : ζ - w ≠ 0 := fun h => by
+      rw [sub_eq_zero] at h
+      rw [h] at hζ'
+      linarith
+    positivity
+  have hP : ContinuousOn (fun ζ => (poisson w ζ : ℂ) * φ ζ) (sphere 0 1) :=
+    (continuous_ofReal.comp_continuousOn hP0).mul (hψ.mono sphere_subset_closedBall)
+  rw [integral_circleMeasure (WP2.aestronglyMeasurable_circleMeasure_of_continuousOn hP),
+    Real.circleAverage_def, WP2.integral_diskMeasure_eq, Complex.real_smul, Complex.real_smul]
+  have hI : ∫ v in unitDisc, (greenFn w v : ℂ) * Δ φ v = 2 * π * φ w -
+      ∫ θ in (0 : ℝ)..2 * π, (poisson w (circleMap 0 1 θ) : ℂ) * φ (circleMap 0 1 θ) := by
+    linear_combination key
+  rw [hI]
+  have hπ : (π : ℂ) ≠ 0 := ofReal_ne_zero.2 Real.pi_pos.ne'
+  push_cast
+  field_simp
+  ring
 
 /-- `∫_𝔻 G(w,v) dμ(v) = (|w|²-1)/2`. -/
 theorem integral_greenFn {w : ℂ} (hw : w ∈ unitDisc) :
     ∫ v, greenFn w v ∂diskMeasure = (‖w‖ ^ 2 - 1) / 2 := by
-  sorry
+  have hw' : ‖w‖ < 1 := by simpa using hw
+  have hnn : 0 ≤ᵐ[diskMeasure] fun v => -greenFn w v :=
+    ae_diskMeasure_mem.mono fun v hv => neg_nonneg.2 (greenFn_nonpos hw hv)
+  have h := integral_eq_lintegral_of_nonneg_ae hnn
+    (WP2.measurable_greenFn_right w).neg.aestronglyMeasurable
+  rw [WP2.lintegral_neg_greenFn hw', ENNReal.toReal_ofReal (by nlinarith [norm_nonneg w]),
+    integral_neg] at h
+  linarith
 
 theorem integrable_greenFn_prod :
     Integrable (fun z : ℂ × ℂ => greenFn z.1 z.2) (diskMeasure.prod diskMeasure) := by
-  sorry
+  have hm : Measurable (fun z : ℂ × ℂ => greenFn z.1 z.2) := by
+    unfold greenFn
+    fun_prop
+  rw [integrable_prod_iff hm.aestronglyMeasurable]
+  constructor
+  · filter_upwards [ae_diskMeasure_mem] with x hx using integrable_greenFn hx
+  · have h : (fun x => ∫ y, ‖greenFn x y‖ ∂diskMeasure) =ᵐ[diskMeasure]
+        fun x => (1 - ‖x‖ ^ 2) / 2 := by
+      filter_upwards [ae_diskMeasure_mem] with x hx
+      have : ∫ y, ‖greenFn x y‖ ∂diskMeasure = ∫ y, -greenFn x y ∂diskMeasure :=
+        integral_congr_ae (ae_diskMeasure_mem.mono fun y hy => by
+          simp only [Real.norm_eq_abs, abs_of_nonpos (greenFn_nonpos hx hy)])
+      rw [this, integral_neg, integral_greenFn hx]
+      ring
+    refine Integrable.congr ?_ h.symm
+    refine Integrable.mono' (integrable_const (1 : ℝ)) (by fun_prop) ?_
+    filter_upwards [ae_diskMeasure_mem] with x hx
+    have hx' : ‖x‖ < 1 := by simpa using hx
+    rw [Real.norm_eq_abs, abs_le]
+    constructor <;> nlinarith [norm_nonneg x]
 
 /-- **Lemma 2.1(b)** (local Douglas formula). -/
 theorem green_boundary {φ : ℂ → ℂ} (hφ : ∃ R > 1, ContDiffOn ℝ 2 φ (ball 0 R))
@@ -1078,7 +4429,7 @@ end -- noncomputable section
 
 end -- module section
 
-/-! ## Module `RudinDiag.GreenBidisc` (SHA-256 `e7bdcb3f2f9d3702…`) -/
+/-! ## Module `RudinDiag.GreenBidisc` (SHA-256 `b8fd6ff33dd8d7a2…`) -/
 
 section
 
@@ -1090,14 +4441,329 @@ For `u` of class `C⁴` on a neighbourhood of the closed bidisc,
 for every `k ≥ 2`; `k = 2` is Lemma 1.2 and `k ≥ 3` is Lemma 3.4.
 
 Blueprint: `blueprint/modules/06-green-bidisc.md`.
+
+## Implementation notes
+
+The proof follows the blueprint in five steps:
+
+1. `green_boundary_chain` in the first variable, the second one `ζ ∈ 𝕋` frozen;
+2. the change of weight `P^{k-1} Δ₁(|z₁-ζ|^{2k-2} u) = (k-1)⁻¹ w_k P W_k u`
+   (`lap₁_normPow_mul_eq`), turning `μ` into `μ_k` (`inner_integral_eq`);
+3. Fubini on `μ_k ⊗ m`, using `|P W_k u| ≤ ‖W_k u‖_∞ P` and `∫ P dm = 1`
+   (`integrable_poisson_mul`);
+4. `green_representation` in the second variable at the point `z₁`, with
+   `W_k u(z₁,z₁) = 4(k-1)² u(z₁,z₁)` and `Δ₂ W_k u = 16 𝒬_k u` (`poisson_Wk_integral_eq`);
+5. integrate in `z₁` against `μ_k`.
+
+All functions involved are only continuous on `ball 0 R`; since every measure lives on the
+closed unit (bi)disc, they are a.e.-strongly measurable and bounded there. The helpers of the
+namespace `RudinDiag.WP3` record these facts and are reused in `RudinDiag.Defect`.
 -/
 
 noncomputable section
 
-open MeasureTheory Complex Metric Set Filter Topology
-open scoped ComplexConjugate ENNReal Real
+open MeasureTheory Complex Metric Set Filter Topology InnerProductSpace
+open scoped ComplexConjugate ENNReal Real Laplacian
 
 namespace RudinDiag
+
+namespace WP3
+
+/-! ## Measure-theoretic helpers -/
+
+theorem ae_circleMeasure_norm_le : ∀ᵐ w ∂circleMeasure, ‖w‖ ≤ 1 :=
+  ae_circleMeasure_norm_eq_one.mono fun _ hw => hw.le
+
+theorem ae_weightedDiskMeasure_norm_le (k : ℕ) : ∀ᵐ w ∂weightedDiskMeasure k, ‖w‖ ≤ 1 :=
+  ae_weightedDiskMeasure_mem.mono fun _ hw => (mem_ball_zero_iff.1 hw).le
+
+theorem ae_diskMeasure_norm_le : ∀ᵐ w ∂diskMeasure, ‖w‖ ≤ 1 :=
+  ae_diskMeasure_mem.mono fun _ hw => (mem_ball_zero_iff.1 hw).le
+
+theorem ae_chainMeasure_norm_le (j : ℕ) : ∀ᵐ w ∂chainMeasure j, ‖w‖ ≤ 1 := by
+  unfold chainMeasure
+  split_ifs
+  · exact ae_circleMeasure_norm_le
+  · exact ae_weightedDiskMeasure_norm_le j
+
+/-- If both factors live on the closed unit disc, so does the product measure. -/
+theorem ae_prod_norm_le {ν₁ ν₂ : Measure ℂ} (h₁ : ∀ᵐ w ∂ν₁, ‖w‖ ≤ 1)
+    (h₂ : ∀ᵐ w ∂ν₂, ‖w‖ ≤ 1) : ∀ᵐ z ∂ν₁.prod ν₂, ‖z.1‖ ≤ 1 ∧ ‖z.2‖ ≤ 1 :=
+  (Measure.quasiMeasurePreserving_fst.ae h₁).and (Measure.quasiMeasurePreserving_snd.ae h₂)
+
+theorem mem_ball_of_norm_le {z : ℂ × ℂ} (h₁ : ‖z.1‖ ≤ 1) (h₂ : ‖z.2‖ ≤ 1) {R : ℝ}
+    (hR : 1 < R) : z ∈ ball (0 : ℂ × ℂ) R := by
+  rw [mem_ball_zero_iff, Prod.norm_def]
+  exact max_lt (h₁.trans_lt hR) (h₂.trans_lt hR)
+
+theorem mk_mem_ball {w ζ : ℂ} {R : ℝ} (hw : ‖w‖ < R) (hζ : ‖ζ‖ < R) :
+    (w, ζ) ∈ ball (0 : ℂ × ℂ) R := by
+  rw [mem_ball_zero_iff, Prod.norm_mk]
+  exact max_lt hw hζ
+
+theorem ae_prod_mem_ball {ν₁ ν₂ : Measure ℂ} (h₁ : ∀ᵐ w ∂ν₁, ‖w‖ ≤ 1)
+    (h₂ : ∀ᵐ w ∂ν₂, ‖w‖ ≤ 1) {R : ℝ} (hR : 1 < R) :
+    ∀ᵐ z ∂ν₁.prod ν₂, z ∈ ball (0 : ℂ × ℂ) R :=
+  (ae_prod_norm_le h₁ h₂).mono fun _ hz => mem_ball_of_norm_le hz.1 hz.2 hR
+
+theorem ae_mem_ball {ν : Measure ℂ} (h : ∀ᵐ w ∂ν, ‖w‖ ≤ 1) {R : ℝ} (hR : 1 < R) :
+    ∀ᵐ w ∂ν, w ∈ ball (0 : ℂ) R :=
+  h.mono fun _ hw => mem_ball_zero_iff.2 (hw.trans_lt hR)
+
+/-- A function continuous on an open set of full measure is a.e.-strongly measurable. -/
+theorem aestronglyMeasurable_of_continuousOn {X E : Type*} [MeasurableSpace X]
+    [TopologicalSpace X] [OpensMeasurableSpace X] [SecondCountableTopology X]
+    [NormedAddCommGroup E] {ν : Measure X} {f : X → E} {U : Set X} (hU : IsOpen U)
+    (hf : ContinuousOn f U) (hν : ∀ᵐ x ∂ν, x ∈ U) : AEStronglyMeasurable f ν := by
+  have h := hf.aestronglyMeasurable (μ := ν) hU.measurableSet
+  rwa [Measure.restrict_eq_self_of_ae_mem hν] at h
+
+/-- A function continuous on `ball 0 R`, `R > 1`, is bounded on the closed unit bidisc. -/
+theorem exists_bound_of_continuousOn {E : Type*} [NormedAddCommGroup E] {f : ℂ × ℂ → E}
+    {R : ℝ} (hR : 1 < R) (hf : ContinuousOn f (ball 0 R)) :
+    ∃ M, 0 ≤ M ∧ ∀ z : ℂ × ℂ, ‖z.1‖ ≤ 1 → ‖z.2‖ ≤ 1 → ‖f z‖ ≤ M := by
+  obtain ⟨M, hM⟩ := (isCompact_closedBall (0 : ℂ × ℂ) 1).exists_bound_of_continuousOn
+    (hf.mono (closedBall_subset_ball hR))
+  refine ⟨max M 0, le_max_right _ _, fun z h₁ h₂ => (hM z ?_).trans (le_max_left _ _)⟩
+  rw [mem_closedBall_zero_iff, Prod.norm_def]
+  exact max_le h₁ h₂
+
+theorem aestronglyMeasurable_prod {E : Type*} [NormedAddCommGroup E] {ν₁ ν₂ : Measure ℂ}
+    (h₁ : ∀ᵐ w ∂ν₁, ‖w‖ ≤ 1) (h₂ : ∀ᵐ w ∂ν₂, ‖w‖ ≤ 1) {f : ℂ × ℂ → E} {R : ℝ} (hR : 1 < R)
+    (hf : ContinuousOn f (ball 0 R)) : AEStronglyMeasurable f (ν₁.prod ν₂) :=
+  aestronglyMeasurable_of_continuousOn isOpen_ball hf (ae_prod_mem_ball h₁ h₂ hR)
+
+theorem integrable_prod_of_continuousOn {E : Type*} [NormedAddCommGroup E]
+    {ν₁ ν₂ : Measure ℂ} [IsFiniteMeasure ν₁] [IsFiniteMeasure ν₂]
+    (h₁ : ∀ᵐ w ∂ν₁, ‖w‖ ≤ 1) (h₂ : ∀ᵐ w ∂ν₂, ‖w‖ ≤ 1) {f : ℂ × ℂ → E} {R : ℝ} (hR : 1 < R)
+    (hf : ContinuousOn f (ball 0 R)) : Integrable f (ν₁.prod ν₂) := by
+  obtain ⟨M, -, hM⟩ := exists_bound_of_continuousOn hR hf
+  exact Integrable.of_bound (aestronglyMeasurable_prod h₁ h₂ hR hf) M
+    ((ae_prod_norm_le h₁ h₂).mono fun z hz => hM z hz.1 hz.2)
+
+/-- The slice `w ↦ f(w, ζ)` of a function continuous on `ball 0 R`. -/
+theorem continuousOn_slice₁ {E : Type*} [TopologicalSpace E] {f : ℂ × ℂ → E} {R : ℝ}
+    (hf : ContinuousOn f (ball 0 R)) {ζ : ℂ} (hζ : ‖ζ‖ < R) :
+    ContinuousOn (fun w => f (w, ζ)) (ball 0 R) :=
+  hf.comp (continuous_id.prodMk continuous_const).continuousOn
+    fun _ hw => mk_mem_ball (mem_ball_zero_iff.1 hw) hζ
+
+/-- The slice `v ↦ f(w, v)` of a function continuous on `ball 0 R`. -/
+theorem continuousOn_slice₂ {E : Type*} [TopologicalSpace E] {f : ℂ × ℂ → E} {R : ℝ}
+    (hf : ContinuousOn f (ball 0 R)) {w : ℂ} (hw : ‖w‖ < R) :
+    ContinuousOn (fun v => f (w, v)) (ball 0 R) :=
+  hf.comp (continuous_const.prodMk continuous_id).continuousOn
+    fun _ hv => mk_mem_ball hw (mem_ball_zero_iff.1 hv)
+
+/-- The restriction `w ↦ f(w, w)` of a function continuous on `ball 0 R`. -/
+theorem continuousOn_diag {E : Type*} [TopologicalSpace E] {f : ℂ × ℂ → E} {R : ℝ}
+    (hf : ContinuousOn f (ball 0 R)) : ContinuousOn (fun w => f (w, w)) (ball 0 R) :=
+  hf.comp (continuous_id.prodMk continuous_id).continuousOn
+    fun _ hw => mk_mem_ball (mem_ball_zero_iff.1 hw) (mem_ball_zero_iff.1 hw)
+
+theorem integrable_of_continuousOn {E : Type*} [NormedAddCommGroup E] {ν : Measure ℂ}
+    [IsFiniteMeasure ν] (hν : ∀ᵐ w ∂ν, ‖w‖ ≤ 1) {f : ℂ → E} {R : ℝ} (hR : 1 < R)
+    (hf : ContinuousOn f (ball 0 R)) : Integrable f ν := by
+  have hf' : ContinuousOn (fun z : ℂ × ℂ => f z.1) (ball 0 R) :=
+    hf.comp continuous_fst.continuousOn fun z hz =>
+      mem_ball_zero_iff.2 ((norm_fst_le z).trans_lt (mem_ball_zero_iff.1 hz))
+  obtain ⟨M, -, hM⟩ := exists_bound_of_continuousOn hR hf'
+  exact Integrable.of_bound (aestronglyMeasurable_of_continuousOn isOpen_ball hf
+    (ae_mem_ball hν hR)) M (hν.mono fun w hw => hM (w, 0) hw (by simp))
+
+theorem measurable_greenFn : Measurable fun z : ℂ × ℂ => greenFn z.1 z.2 := by
+  unfold greenFn; fun_prop
+
+theorem measurable_poisson : Measurable fun z : ℂ × ℂ => poisson z.1 z.2 := by
+  unfold poisson; fun_prop
+
+/-! ## The weight of `μ_k` -/
+
+theorem diskWeight_nonneg {k : ℕ} (hk : 1 ≤ k) {w : ℂ} (hw : ‖w‖ ≤ 1) :
+    0 ≤ diskWeight k w := by
+  have h1 : (1 : ℝ) ≤ k := by exact_mod_cast hk
+  have h2 : 0 ≤ 1 - ‖w‖ ^ 2 := by nlinarith [norm_nonneg w]
+  exact mul_nonneg (by linarith) (pow_nonneg h2 _)
+
+/-- Integrals against `μ_k` as integrals against `μ` with the density `w_k`. -/
+theorem integral_weightedDiskMeasure_eq {k : ℕ} (hk : 1 ≤ k) (f : ℂ → ℂ) :
+    ∫ w, f w ∂weightedDiskMeasure k = ∫ w, ((diskWeight k w : ℝ) : ℂ) * f w ∂diskMeasure := by
+  have hmeas : Measurable fun w => ENNReal.ofReal (diskWeight k w) :=
+    ENNReal.measurable_ofReal.comp (by unfold diskWeight; fun_prop)
+  rw [weightedDiskMeasure, integral_withDensity_eq_integral_toReal_smul hmeas
+    (Eventually.of_forall fun _ => ENNReal.ofReal_lt_top)]
+  refine integral_congr_ae (ae_diskMeasure_norm_le.mono fun w hw => ?_)
+  simp only
+  rw [ENNReal.toReal_ofReal (diskWeight_nonneg hk hw), Complex.real_smul]
+
+/-! ## Steps 1 and 2: the boundary formula in the first variable -/
+
+/-- The identity `P^{k-1} |w-ζ|^{2k-4} = (1-|w|²)^{k-2} P` behind
+`(k-1)P^{k-1} dμ = P |z₁-ζ₂|^{4-2k} dμ_k`. -/
+theorem poisson_pow_mul_norm_pow {k : ℕ} (hk : 2 ≤ k) {w ζ : ℂ} (hw : ‖w‖ < 1)
+    (hζ : ‖ζ‖ = 1) :
+    poisson w ζ ^ (k - 1) * ‖w - ζ‖ ^ (2 * k - 4) = (1 - ‖w‖ ^ 2) ^ (k - 2) * poisson w ζ := by
+  obtain ⟨j, rfl⟩ : ∃ j, k = j + 2 := ⟨k - 2, by omega⟩
+  have hd : ‖w - ζ‖ ≠ 0 := by
+    rw [norm_ne_zero_iff, sub_ne_zero]
+    rintro rfl
+    linarith
+  have e1 : j + 2 - 1 = j + 1 := by omega
+  have e2 : 2 * (j + 2) - 4 = 2 * j := by omega
+  have e3 : j + 2 - 2 = j := by omega
+  rw [e1, e2, e3, poisson, norm_sub_rev ζ w, div_pow, pow_mul]
+  field_simp
+  ring
+
+theorem natCast_sub_one_ne_zero {k : ℕ} (hk : 2 ≤ k) : (k : ℂ) - 1 ≠ 0 := by
+  intro h
+  have : (k : ℂ) = (1 : ℕ) := by rw [Nat.cast_one]; linear_combination h
+  have := Nat.cast_injective this
+  omega
+
+variable {u : ℂ × ℂ → ℂ} {R : ℝ}
+
+theorem contDiffAt_of_mem_ball (hu : ContDiffOn ℝ 4 u (ball 0 R)) {z : ℂ × ℂ}
+    (hz : z ∈ ball (0 : ℂ × ℂ) R) : ContDiffAt ℝ 4 u z :=
+  hu.contDiffAt (isOpen_ball.mem_nhds hz)
+
+/-- Step 2, pointwise: the integrand of `green_boundary_chain` for `φ = u(·,ζ)`. -/
+theorem green_boundary_integrand_eq {k : ℕ} (hk : 2 ≤ k) {w ζ : ℂ} (hw : ‖w‖ < 1)
+    (hζ : ‖ζ‖ = 1) (hu : ContDiffAt ℝ 2 u (w, ζ)) :
+    ((poisson w ζ ^ (k - 1) : ℝ) : ℂ) *
+        Δ (fun v => ((‖v - ζ‖ ^ (2 * k - 2) : ℝ) : ℂ) * u (v, ζ)) w =
+      ((k : ℂ) - 1)⁻¹ *
+        (((diskWeight k w : ℝ) : ℂ) * (((poisson w ζ : ℝ) : ℂ) * Wk k u (w, ζ))) := by
+  have hΔ : Δ (fun v => ((‖v - ζ‖ ^ (2 * k - 2) : ℝ) : ℂ) * u (v, ζ)) w =
+      lap₁ (fun x => ((‖x.1 - x.2‖ ^ (2 * k - 2) : ℝ) : ℂ) * u x) (w, ζ) := rfl
+  have key := poisson_pow_mul_norm_pow hk hw hζ
+  have hk1 := natCast_sub_one_ne_zero hk
+  rw [hΔ, lap₁_normPow_mul_eq hk hu, ← mul_assoc, ← Complex.ofReal_mul, key, diskWeight]
+  push_cast
+  field_simp
+
+/-- Steps 1 and 2: `∫ u(w,ζ) dν_{k-1}(w) = (4(k-1)²)⁻¹ ∫ P(w,ζ) W_k u(w,ζ) dμ_k(w)`. -/
+theorem inner_integral_eq {k : ℕ} (hk : 2 ≤ k) (hR : 1 < R) (hu : ContDiffOn ℝ 4 u (ball 0 R))
+    {ζ : ℂ} (hζ : ‖ζ‖ = 1) :
+    ∫ w, u (w, ζ) ∂chainMeasure (k - 1) =
+      (4 * ((k : ℂ) - 1) ^ 2)⁻¹ *
+        ∫ w, ((poisson w ζ : ℝ) : ℂ) * Wk k u (w, ζ) ∂weightedDiskMeasure k := by
+  have hslice : ContDiffOn ℝ 2 (fun w => u (w, ζ)) (ball 0 R) :=
+    (hu.of_le (by norm_num)).comp (contDiff_id.prodMk contDiff_const).contDiffOn
+      fun _ hw => mk_mem_ball (mem_ball_zero_iff.1 hw) (by rw [hζ]; exact hR)
+  have hae : ∀ᵐ w ∂diskMeasure,
+      ((poisson w ζ ^ (k - 1) : ℝ) : ℂ) *
+          Δ (fun v => ((‖v - ζ‖ ^ (2 * k - 2) : ℝ) : ℂ) * u (v, ζ)) w =
+        ((k : ℂ) - 1)⁻¹ *
+          (((diskWeight k w : ℝ) : ℂ) * (((poisson w ζ : ℝ) : ℂ) * Wk k u (w, ζ))) := by
+    filter_upwards [ae_diskMeasure_mem] with w hw
+    have hw' : ‖w‖ < 1 := mem_ball_zero_iff.1 hw
+    exact green_boundary_integrand_eq hk hw' hζ
+      ((contDiffAt_of_mem_ball hu (mk_mem_ball (hw'.trans hR) (by rw [hζ]; exact hR))).of_le
+        (by norm_num))
+  have hk1 := natCast_sub_one_ne_zero hk
+  rw [green_boundary_chain hk ⟨R, hR, hslice⟩ hζ, integral_weightedDiskMeasure_eq (by omega),
+    integral_congr_ae hae, integral_const_mul]
+  field_simp
+
+/-! ## Step 3: Fubini -/
+
+/-- `P(z₁,ζ) W(z₁,ζ)` is integrable for `μ_k ⊗ m` when `W` is continuous near the closed
+bidisc. -/
+theorem integrable_poisson_mul {k : ℕ} {W : ℂ × ℂ → ℂ} (hR : 1 < R)
+    (hW : ContinuousOn W (ball 0 R)) :
+    Integrable (fun z : ℂ × ℂ => ((poisson z.1 z.2 : ℝ) : ℂ) * W z)
+      ((weightedDiskMeasure k).prod circleMeasure) := by
+  obtain ⟨M, hM0, hM⟩ := exists_bound_of_continuousOn hR hW
+  have hae : AEStronglyMeasurable (fun z : ℂ × ℂ => ((poisson z.1 z.2 : ℝ) : ℂ) * W z)
+      ((weightedDiskMeasure k).prod circleMeasure) :=
+    (Complex.measurable_ofReal.comp measurable_poisson).aestronglyMeasurable.mul
+      (aestronglyMeasurable_prod (ae_weightedDiskMeasure_norm_le k) ae_circleMeasure_norm_le
+        hR hW)
+  have hbound : ∀ w : ℂ, ‖w‖ < 1 → ∀ ζ : ℂ, ‖ζ‖ = 1 →
+      ‖((poisson w ζ : ℝ) : ℂ) * W (w, ζ)‖ ≤ M * poisson w ζ := by
+    intro w hw ζ hζ
+    have hpos := poisson_pos (mem_ball_zero_iff.2 hw) hζ
+    rw [norm_mul, Complex.norm_real, Real.norm_of_nonneg hpos.le, mul_comm]
+    exact mul_le_mul_of_nonneg_right (hM _ hw.le hζ.le) hpos.le
+  have hPi : ∀ w ∈ unitDisc, Integrable (fun ζ => M * poisson w ζ) circleMeasure := fun w hw =>
+    (Integrable.of_integral_ne_zero (by rw [integral_poisson hw]; exact one_ne_zero)).const_mul M
+  rw [integrable_prod_iff hae]
+  constructor
+  · filter_upwards [ae_weightedDiskMeasure_mem] with w hw
+    refine (hPi w hw).mono' ?_ ?_
+    · exact (Complex.measurable_ofReal.comp
+        (measurable_poisson.comp measurable_prodMk_left)).aestronglyMeasurable.mul
+        (aestronglyMeasurable_of_continuousOn isOpen_ball
+          (continuousOn_slice₂ hW ((mem_ball_zero_iff.1 hw).trans hR))
+          (ae_mem_ball ae_circleMeasure_norm_le hR))
+    · filter_upwards [ae_circleMeasure_norm_eq_one] with ζ hζ
+      exact hbound w (mem_ball_zero_iff.1 hw) ζ hζ
+  · refine Integrable.of_bound hae.norm.integral_prod_right' M ?_
+    filter_upwards [ae_weightedDiskMeasure_mem] with w hw
+    refine (norm_integral_le_of_norm_le (hPi w hw) ?_).trans (le_of_eq ?_)
+    · filter_upwards [ae_circleMeasure_norm_eq_one] with ζ hζ
+      rw [norm_norm]
+      exact hbound w (mem_ball_zero_iff.1 hw) ζ hζ
+    · rw [integral_const_mul, integral_poisson hw, mul_one]
+
+/-! ## Step 4: the Green representation in the second variable -/
+
+/-- Step 4: `∫_𝕋 P(z₁,ζ) W_k u(z₁,ζ) dm(ζ) = 4(k-1)² u(z₁,z₁) - 8 ∫ G(z₁,·) 𝒬_k u(z₁,·) dμ`. -/
+theorem poisson_Wk_integral_eq {k : ℕ} (hR : 1 < R) (hu : ContDiffOn ℝ 4 u (ball 0 R))
+    {w : ℂ} (hw : w ∈ unitDisc) :
+    ∫ ζ, ((poisson w ζ : ℝ) : ℂ) * Wk k u (w, ζ) ∂circleMeasure =
+      4 * ((k : ℂ) - 1) ^ 2 * u (w, w) -
+        8 * ∫ v, (greenFn w v : ℂ) * Qop (-1) (weightConst k) u (w, v) ∂diskMeasure := by
+  have hw' : ‖w‖ < 1 := mem_ball_zero_iff.1 hw
+  have hWk : ContDiffOn ℝ 2 (Wk k u) (ball 0 R) := fun z hz =>
+    (contDiffAt_Wk k (n := 2) (contDiffAt_of_mem_ball hu hz)).contDiffWithinAt
+  have hslice : ContDiffOn ℝ 2 (fun v => Wk k u (w, v)) (ball 0 R) :=
+    hWk.comp (contDiff_const.prodMk contDiff_id).contDiffOn
+      fun _ hv => mk_mem_ball (hw'.trans hR) (mem_ball_zero_iff.1 hv)
+  have h := green_representation ⟨R, hR, hslice⟩ hw
+  have hΔ : ∫ v, (greenFn w v : ℂ) * Δ (fun v => Wk k u (w, v)) v ∂diskMeasure =
+      16 * ∫ v, (greenFn w v : ℂ) * Qop (-1) (weightConst k) u (w, v) ∂diskMeasure := by
+    rw [← integral_const_mul]
+    refine integral_congr_ae (ae_diskMeasure_mem.mono fun v hv => ?_)
+    have hl : Δ (fun v => Wk k u (w, v)) v = lap₂ (Wk k u) (w, v) := rfl
+    beta_reduce
+    rw [hl, ← sixteen_Qop_eq_lap₂_Wk
+      (contDiffAt_of_mem_ball hu (mk_mem_ball (hw'.trans hR)
+        ((mem_ball_zero_iff.1 hv).trans hR)))]
+    ring
+  rw [hΔ, Wk_diag] at h
+  linear_combination -h
+
+/-! ## Step 5: integrability in the outer variable -/
+
+/-- `z₁ ↦ ∫ G(z₁,z₂) Q(z₁,z₂) dμ(z₂)` is bounded, hence `μ_k`-integrable, for `Q` continuous
+near the closed bidisc. -/
+theorem integrable_integral_greenFn_mul {k : ℕ} {Q : ℂ × ℂ → ℂ} (hR : 1 < R)
+    (hQ : ContinuousOn Q (ball 0 R)) :
+    Integrable (fun z₁ => ∫ z₂, (greenFn z₁ z₂ : ℂ) * Q (z₁, z₂) ∂diskMeasure)
+      (weightedDiskMeasure k) := by
+  obtain ⟨M, hM0, hM⟩ := exists_bound_of_continuousOn hR hQ
+  have hae : AEStronglyMeasurable (fun z : ℂ × ℂ => (greenFn z.1 z.2 : ℂ) * Q z)
+      ((weightedDiskMeasure k).prod diskMeasure) :=
+    (Complex.measurable_ofReal.comp measurable_greenFn).aestronglyMeasurable.mul
+      (aestronglyMeasurable_prod (ae_weightedDiskMeasure_norm_le k) ae_diskMeasure_norm_le hR hQ)
+  refine Integrable.of_bound hae.integral_prod_right' M ?_
+  filter_upwards [ae_weightedDiskMeasure_mem] with z₁ hz₁
+  have hGi : Integrable (fun v => M * -greenFn z₁ v) diskMeasure :=
+    (integrable_greenFn hz₁).neg.const_mul M
+  refine (norm_integral_le_of_norm_le hGi ?_).trans ?_
+  · filter_upwards [ae_diskMeasure_mem] with z₂ hz₂
+    have hG := greenFn_nonpos hz₁ hz₂
+    rw [norm_mul, Complex.norm_real, Real.norm_of_nonpos hG, mul_comm]
+    exact mul_le_mul_of_nonneg_right
+      (hM _ (mem_ball_zero_iff.1 hz₁).le (mem_ball_zero_iff.1 hz₂).le) (neg_nonneg.2 hG)
+  · rw [integral_const_mul, integral_neg, integral_greenFn hz₁]
+    nlinarith [mul_nonneg hM0 (sq_nonneg ‖z₁‖)]
+
+end WP3
+
+open WP3
 
 /-- Uniform statement of Lemmas 1.2 and 3.4 (`k ≥ 2`, `ν₁ = m`, `ν_k = μ_k`). -/
 theorem green_bidisc_chain {k : ℕ} (hk : 2 ≤ k) {u : ℂ × ℂ → ℂ}
@@ -1106,14 +4772,66 @@ theorem green_bidisc_chain {k : ℕ} (hk : 2 ≤ k) {u : ℂ × ℂ → ℂ}
       ∫ w, u (w, w) ∂weightedDiskMeasure k -
         (2 / ((k : ℂ) - 1) ^ 2) * ∫ z₁, ∫ z₂, (greenFn z₁ z₂ : ℂ) *
           Qop (-1) (weightConst k) u (z₁, z₂) ∂diskMeasure ∂weightedDiskMeasure k := by
-  sorry
+  obtain ⟨R, hR, hu⟩ := hu
+  have hk1 := natCast_sub_one_ne_zero hk
+  have hW : ContinuousOn (Wk k u) (ball 0 R) := fun z hz =>
+    (contDiffAt_Wk k (n := 0) ((contDiffAt_of_mem_ball hu hz).of_le (by norm_num))).continuousAt
+      |>.continuousWithinAt
+  have hQ : ContinuousOn (Qop (-1) (weightConst k) u) (ball 0 R) := fun z hz =>
+    (continuousAt_Qop _ _ (contDiffAt_of_mem_ball hu hz)).continuousWithinAt
+  have hint := integrable_poisson_mul (k := k) hR hW
+  -- Steps 1 and 2
+  have h1 : ∫ ζ, ∫ w, u (w, ζ) ∂chainMeasure (k - 1) ∂circleMeasure =
+      (4 * ((k : ℂ) - 1) ^ 2)⁻¹ * ∫ ζ, ∫ w, ((poisson w ζ : ℝ) : ℂ) * Wk k u (w, ζ)
+        ∂weightedDiskMeasure k ∂circleMeasure := by
+    rw [← integral_const_mul]
+    exact integral_congr_ae
+      (ae_circleMeasure_norm_eq_one.mono fun ζ hζ => inner_integral_eq hk hR hu hζ)
+  -- Step 3
+  have h2 : ∫ ζ, ∫ w, ((poisson w ζ : ℝ) : ℂ) * Wk k u (w, ζ)
+        ∂weightedDiskMeasure k ∂circleMeasure =
+      ∫ w, ∫ ζ, ((poisson w ζ : ℝ) : ℂ) * Wk k u (w, ζ)
+        ∂circleMeasure ∂weightedDiskMeasure k := by
+    rw [← integral_prod_symm _ hint, integral_prod _ hint]
+  -- Step 4
+  have h3 : ∫ w, ∫ ζ, ((poisson w ζ : ℝ) : ℂ) * Wk k u (w, ζ)
+        ∂circleMeasure ∂weightedDiskMeasure k =
+      ∫ w, (4 * ((k : ℂ) - 1) ^ 2 * u (w, w) -
+        8 * ∫ v, (greenFn w v : ℂ) * Qop (-1) (weightConst k) u (w, v) ∂diskMeasure)
+          ∂weightedDiskMeasure k :=
+    integral_congr_ae (ae_weightedDiskMeasure_mem.mono fun w hw => poisson_Wk_integral_eq hR hu hw)
+  -- Step 5
+  rw [h1, h2, h3, integral_sub
+    ((integrable_of_continuousOn (ae_weightedDiskMeasure_norm_le k) hR
+      (continuousOn_diag hu.continuousOn)).const_mul _)
+    ((integrable_integral_greenFn_mul hR hQ).const_mul _), integral_const_mul, integral_const_mul]
+  field_simp
+  ring
 
 /-- **Lemma 1.2.** -/
 theorem green_bidisc {u : ℂ × ℂ → ℂ} (hu : ∃ R > 1, ContDiffOn ℝ 4 u (ball 0 R)) :
     ∫ z, u z ∂torusMeasure₂ =
       ∫ w, u (w, w) ∂diskMeasure -
         2 * ∫ z, (greenFn z.1 z.2 : ℂ) * Qop (-1) 1 u z ∂(diskMeasure.prod diskMeasure) := by
-  sorry
+  have h := green_bidisc_chain le_rfl hu
+  obtain ⟨R, hR, hu⟩ := hu
+  have hc : weightConst 2 = 1 := by norm_num [weightConst]
+  have h21 : chainMeasure (2 - 1) = circleMeasure := chainMeasure_one
+  rw [h21, weightedDiskMeasure_two, hc] at h
+  have hU : Integrable u (circleMeasure.prod circleMeasure) :=
+    integrable_prod_of_continuousOn ae_circleMeasure_norm_le ae_circleMeasure_norm_le hR
+      hu.continuousOn
+  have hQ : ContinuousOn (Qop (-1) 1 u) (ball 0 R) := fun z hz =>
+    (continuousAt_Qop _ _ (contDiffAt_of_mem_ball hu hz)).continuousWithinAt
+  obtain ⟨M, -, hM⟩ := exists_bound_of_continuousOn hR hQ
+  have hGQ : Integrable (fun z : ℂ × ℂ => (greenFn z.1 z.2 : ℂ) * Qop (-1) 1 u z)
+      (diskMeasure.prod diskMeasure) :=
+    (integrable_greenFn_prod.ofReal (𝕜 := ℂ)).mul_bdd
+      (aestronglyMeasurable_prod ae_diskMeasure_norm_le ae_diskMeasure_norm_le hR hQ)
+      ((ae_prod_norm_le ae_diskMeasure_norm_le ae_diskMeasure_norm_le).mono
+        fun z hz => hM z hz.1 hz.2)
+  rw [torusMeasure₂, integral_prod_symm _ hU, integral_prod _ hGQ, h]
+  norm_num
 
 /-- **Lemma 3.4** (`k ≥ 3`). -/
 theorem green_bidisc_weighted {k : ℕ} (hk : 3 ≤ k) {u : ℂ × ℂ → ℂ}
@@ -1122,7 +4840,8 @@ theorem green_bidisc_weighted {k : ℕ} (hk : 3 ≤ k) {u : ℂ × ℂ → ℂ}
       ∫ w, u (w, w) ∂weightedDiskMeasure k -
         (2 / ((k : ℂ) - 1) ^ 2) * ∫ z₁, ∫ z₂, (greenFn z₁ z₂ : ℂ) *
           Qop (-1) (weightConst k) u (z₁, z₂) ∂diskMeasure ∂weightedDiskMeasure k := by
-  sorry
+  have h := green_bidisc_chain (by omega : 2 ≤ k) hu
+  rwa [chainMeasure_of_two_le (by omega : 2 ≤ k - 1)] at h
 
 end RudinDiag
 
@@ -1130,7 +4849,7 @@ end -- noncomputable section
 
 end -- module section
 
-/-! ## Module `RudinDiag.Positivity` (SHA-256 `e5745256ac2899fc…`) -/
+/-! ## Module `RudinDiag.Positivity` (SHA-256 `eb9f3f89c92b31de…`) -/
 
 section
 
@@ -1144,6 +4863,12 @@ that it is nonnegative.  We also compute its limit as `ε → 0⁺` at points wh
 The constants `c₁, c₂` are arbitrary complex numbers; the paper needs `(c₁,c₂) = (-1,1)`
 (Lemma 2.3) and `(c₁,c₂) = (-1,k-1)` (Lemma 3.5).  The paper assumes `2 < p`; the
 computation only needs `2 ≤ p` (`q ≥ 1`).
+
+The proof of `eq:quadratic` follows the route of blueprint 04 §6: since `u_ε` is real-valued,
+`𝒬u_ε = 𝓛(conj (𝓛u_ε))` (`Qop_eq_Lop_conj_Lop_of_real`); by `eq:chainrule` (`Lop_regPow`),
+`conj (𝓛u_ε) = φ'(|f|²) f · conj X + φ''(|f|²) f² · conj E` with `X = 𝓛f`; the antiholomorphic
+factors `conj X`, `conj E` behave as constants (`Lop_mul_conj`), and
+`𝓛(φ' f) = A X + B f̄ E`, `𝓛(φ'' f²) = B f X + C E`.
 
 Blueprint: `blueprint/modules/04-positivity.md`.
 -/
@@ -1165,18 +4890,105 @@ def coeffB (q ε x : ℝ) : ℝ := q * (q - 1) * (x + ε) ^ (q - 3) * (q * x + 2
 def coeffC (q ε x : ℝ) : ℝ :=
   q * (q - 1) * (x + ε) ^ (q - 4) * (q * (q - 1) * x ^ 2 + 4 * (q - 1) * ε * x + 2 * ε ^ 2)
 
+/-! ### Real calculus for the coefficients -/
+
+/-- The derivative of `B_ε`. -/
+private def coeffB'_Positivity (q ε x : ℝ) : ℝ :=
+  q * (q - 1) * ((q - 3) * (x + ε) ^ (q - 4) * (q * x + 2 * ε) + (x + ε) ^ (q - 3) * q)
+
+private theorem hasDerivAt_shift_rpow_Positivity {ε t : ℝ} (ht : 0 < t + ε) (p : ℝ) :
+    HasDerivAt (fun s => (s + ε) ^ p) (p * (t + ε) ^ (p - 1)) t := by
+  simpa using ((hasDerivAt_id t).add_const ε).rpow_const (p := p) (Or.inl ht.ne')
+
+/-- `t^{b+1} = t^b t` for `t > 0`, with the exponents given up to a ring identity. -/
+private theorem rpow_eq_rpow_mul_Positivity {t : ℝ} (ht : 0 < t) {a b : ℝ} (h : a = b + 1) :
+    t ^ a = t ^ b * t := by
+  rw [h, Real.rpow_add_one ht.ne']
+
+/-- `(t+ε)^{q-1}`, `(t+ε)^{q-2}` and `(t+ε)^{q-3}` in terms of `(t+ε)^{q-4}`. -/
+private theorem rpow_shift_eqs_Positivity {q t : ℝ} (ht : 0 < t) :
+    t ^ (q - 1) = t ^ (q - 4) * t * t * t ∧ t ^ (q - 2) = t ^ (q - 4) * t * t ∧
+      t ^ (q - 3) = t ^ (q - 4) * t := by
+  have h3 : t ^ (q - 3) = t ^ (q - 4) * t := rpow_eq_rpow_mul_Positivity ht (by ring)
+  have h2 : t ^ (q - 2) = t ^ (q - 3) * t := rpow_eq_rpow_mul_Positivity ht (by ring)
+  have h1 : t ^ (q - 1) = t ^ (q - 2) * t := rpow_eq_rpow_mul_Positivity ht (by ring)
+  refine ⟨?_, ?_, h3⟩
+  · rw [h1, h2, h3]
+  · rw [h2, h3]
+
+/-- `φ = (·+ε)^q` has derivative `φ' = q(·+ε)^{q-1}`. -/
+private theorem hasDerivAt_phi_Positivity {q ε t : ℝ} (ht : 0 < t + ε) :
+    HasDerivAt (fun s => (s + ε) ^ q) (q * (t + ε) ^ (q - 1)) t :=
+  hasDerivAt_shift_rpow_Positivity ht q
+
+/-- `φ'` has derivative `φ'' = q(q-1)(·+ε)^{q-2}`. -/
+private theorem hasDerivAt_phi₁_Positivity {q ε t : ℝ} (ht : 0 < t + ε) :
+    HasDerivAt (fun s => q * (s + ε) ^ (q - 1)) (q * (q - 1) * (t + ε) ^ (q - 2)) t := by
+  refine ((hasDerivAt_shift_rpow_Positivity ht (q - 1)).const_mul q).congr_deriv ?_
+  rw [show q - 1 - 1 = q - 2 by ring]
+  ring
+
+/-- `φ''` has derivative `φ''' = q(q-1)(q-2)(·+ε)^{q-3}`. -/
+private theorem hasDerivAt_phi₂_Positivity {q ε t : ℝ} (ht : 0 < t + ε) :
+    HasDerivAt (fun s => q * (q - 1) * (s + ε) ^ (q - 2))
+      (q * (q - 1) * (q - 2) * (t + ε) ^ (q - 3)) t := by
+  refine ((hasDerivAt_shift_rpow_Positivity ht (q - 2)).const_mul (q * (q - 1))).congr_deriv ?_
+  rw [show q - 2 - 1 = q - 3 by ring]
+  ring
+
+private theorem hasDerivAt_coeffA_Positivity {q ε t : ℝ} (ht : 0 < t + ε) :
+    HasDerivAt (coeffA q ε) (coeffB q ε t) t := by
+  have h := ((hasDerivAt_shift_rpow_Positivity ht (q - 2)).const_mul q).fun_mul
+    (((hasDerivAt_id' t).const_mul q).add_const ε)
+  refine h.congr_deriv ?_
+  obtain ⟨-, h2, h3⟩ := rpow_shift_eqs_Positivity (q := q) ht
+  rw [coeffB, show q - 2 - 1 = q - 3 by ring, h2, h3]
+  ring
+
+private theorem hasDerivAt_coeffB_Positivity {q ε t : ℝ} (ht : 0 < t + ε) :
+    HasDerivAt (coeffB q ε) (coeffB'_Positivity q ε t) t := by
+  have h := ((hasDerivAt_shift_rpow_Positivity ht (q - 3)).const_mul (q * (q - 1))).fun_mul
+    (((hasDerivAt_id' t).const_mul q).add_const (2 * ε))
+  refine h.congr_deriv ?_
+  rw [coeffB'_Positivity, show q - 3 - 1 = q - 4 by ring]
+  ring
+
+/-- `A = x φ'' + φ'`. -/
+private theorem coeffA_eq_Positivity {q ε t : ℝ} (ht : 0 < t + ε) :
+    coeffA q ε t = t * (q * (q - 1) * (t + ε) ^ (q - 2)) + q * (t + ε) ^ (q - 1) := by
+  obtain ⟨h1, h2, -⟩ := rpow_shift_eqs_Positivity (q := q) ht
+  rw [coeffA, h1, h2]
+  ring
+
+/-- `B = x φ''' + 2 φ''`. -/
+private theorem coeffB_eq_Positivity {q ε t : ℝ} (ht : 0 < t + ε) :
+    coeffB q ε t = t * (q * (q - 1) * (q - 2) * (t + ε) ^ (q - 3)) +
+      2 * (q * (q - 1) * (t + ε) ^ (q - 2)) := by
+  obtain ⟨-, h2, h3⟩ := rpow_shift_eqs_Positivity (q := q) ht
+  rw [coeffB, h2, h3]
+  ring
+
+/-- `C = x B' + B`. -/
+private theorem coeffC_eq_Positivity {q ε t : ℝ} (ht : 0 < t + ε) :
+    coeffC q ε t = t * coeffB'_Positivity q ε t + coeffB q ε t := by
+  obtain ⟨-, -, h3⟩ := rpow_shift_eqs_Positivity (q := q) ht
+  rw [coeffC, coeffB'_Positivity, coeffB, h3]
+  ring
+
 /-- The defining relations of `A_ε, B_ε, C_ε` as derivatives (for `x > -ε`). -/
 theorem coeffA_eq_deriv {q ε x : ℝ} (hx : 0 < x + ε) :
     coeffA q ε x = deriv (fun y => y * (q * (y + ε) ^ (q - 1))) x := by
-  sorry
+  rw [((hasDerivAt_id' x).fun_mul (hasDerivAt_phi₁_Positivity hx)).deriv, coeffA_eq_Positivity hx]
+  ring
 
 theorem coeffB_eq_deriv {q ε x : ℝ} (hx : 0 < x + ε) :
-    coeffB q ε x = deriv (coeffA q ε) x := by
-  sorry
+    coeffB q ε x = deriv (coeffA q ε) x :=
+  (hasDerivAt_coeffA_Positivity hx).deriv.symm
 
 theorem coeffC_eq_deriv {q ε x : ℝ} (hx : 0 < x + ε) :
     coeffC q ε x = deriv (fun y => y * coeffB q ε y) x := by
-  sorry
+  rw [((hasDerivAt_id' x).fun_mul (hasDerivAt_coeffB_Positivity hx)).deriv, coeffC_eq_Positivity hx]
+  ring
 
 /-- The discriminant identity of Lemma 2.3:
 `A C - x B² = q²(q-1) ε (x+ε)^{2q-6} (2ε² + 2qεx + q(q-1)x²)`. -/
@@ -1184,7 +4996,12 @@ theorem coeff_discriminant {q ε x : ℝ} (hx : 0 < x + ε) :
     coeffA q ε x * coeffC q ε x - x * coeffB q ε x ^ 2 =
       q ^ 2 * (q - 1) * ε * (x + ε) ^ (2 * q - 6) *
         (2 * ε ^ 2 + 2 * q * ε * x + q * (q - 1) * x ^ 2) := by
-  sorry
+  obtain ⟨-, h2, h3⟩ := rpow_shift_eqs_Positivity (q := q) hx
+  have h6 : (x + ε) ^ (2 * q - 6) = (x + ε) ^ (q - 4) * (x + ε) ^ (q - 4) * (x + ε) * (x + ε) := by
+    rw [show 2 * q - 6 = (q - 4) + (q - 4) + 1 + 1 by ring, Real.rpow_add_one hx.ne',
+      Real.rpow_add_one hx.ne', Real.rpow_add hx]
+  rw [coeffA, coeffB, coeffC, h2, h3, h6]
+  ring
 
 /-- The regularized power `u_ε = (|f|² + ε)^q`, as a complex-valued function. -/
 def regPow (q ε : ℝ) (f : ℂ × ℂ → ℂ) (z : ℂ × ℂ) : ℂ :=
@@ -1196,15 +5013,86 @@ def crossTerm (f : ℂ × ℂ → ℂ) (z : ℂ × ℂ) : ℂ := (z.1 - z.2) * d
 /-- `u_ε` is smooth (of every order, including `ω`) where `f` is holomorphic. -/
 theorem contDiffAt_regPow {n : WithTop ℕ∞} {q ε : ℝ} (hε : 0 < ε) {f : ℂ × ℂ → ℂ} {z : ℂ × ℂ}
     (hf : AnalyticAt ℂ f z) : ContDiffAt ℝ n (regPow q ε f) z := by
-  sorry
+  unfold regPow
+  have hf' : ContDiffAt ℝ n f z := (hf.contDiffAt (n := n)).restrict_scalars ℝ
+  have hn : ContDiffAt ℝ n (fun x => ‖f x‖ ^ 2 + ε) z :=
+    ((contDiff_norm_sq ℝ).contDiffAt.comp z hf').add contDiffAt_const
+  have hpos : ‖f z‖ ^ 2 + ε ≠ 0 := by positivity
+  have := (Real.contDiffAt_rpow_const_of_ne (p := q) (n := n) hpos).comp z hn
+  exact ofRealCLM.contDiff.contDiffAt.comp z this
 
 theorem contDiffOn_regPow {n : WithTop ℕ∞} {q ε : ℝ} (hε : 0 < ε) {f : ℂ × ℂ → ℂ}
-    {U : Set (ℂ × ℂ)} (hf : AnalyticOnNhd ℂ f U) : ContDiffOn ℝ n (regPow q ε f) U := by
-  sorry
+    {U : Set (ℂ × ℂ)} (hf : AnalyticOnNhd ℂ f U) : ContDiffOn ℝ n (regPow q ε f) U :=
+  fun x hx => (contDiffAt_regPow hε (hf x hx)).contDiffWithinAt
 
-theorem analyticOnNhd_crossTerm {f : ℂ × ℂ → ℂ} {U : Set (ℂ × ℂ)} (hU : IsOpen U)
-    (hf : AnalyticOnNhd ℂ f U) : AnalyticOnNhd ℂ (crossTerm f) U := by
-  sorry
+theorem analyticAt_crossTerm {f : ℂ × ℂ → ℂ} {z : ℂ × ℂ} (hf : AnalyticAt ℂ f z) :
+    AnalyticAt ℂ (crossTerm f) z := by
+  have hδ : AnalyticAt ℂ (fun x : ℂ × ℂ => x.1 - x.2) z := analyticAt_fst.sub analyticAt_snd
+  exact (hδ.mul (analyticAt_d₁ hf)).mul (analyticAt_d₂ hf)
+
+theorem analyticOnNhd_crossTerm {f : ℂ × ℂ → ℂ} {U : Set (ℂ × ℂ)} (_hU : IsOpen U)
+    (hf : AnalyticOnNhd ℂ f U) : AnalyticOnNhd ℂ (crossTerm f) U :=
+  fun x hx => analyticAt_crossTerm (hf x hx)
+
+/-! ### Wirtinger derivatives of functions of `|f|²` -/
+
+section NormSq
+
+variable {f : ℂ × ℂ → ℂ} {y : ℂ × ℂ}
+
+private theorem differentiableAt_normSq_Positivity (hf : DifferentiableAt ℂ f y) :
+    DifferentiableAt ℝ (fun x => ‖f x‖ ^ 2) y :=
+  (hf.restrictScalars ℝ).norm_sq ℂ
+
+private theorem differentiableAt_ofReal_comp_normSq_Positivity {χ : ℝ → ℝ} (hf : DifferentiableAt ℂ f y)
+    (hχ : DifferentiableAt ℝ χ (‖f y‖ ^ 2)) :
+    DifferentiableAt ℝ (fun x => ((χ (‖f x‖ ^ 2) : ℝ) : ℂ)) y :=
+  ofRealCLM.differentiableAt.comp y (hχ.comp y (differentiableAt_normSq_Positivity hf))
+
+private theorem normSq_eq_fun_Positivity (f : ℂ × ℂ → ℂ) :
+    (fun x => ((‖f x‖ ^ 2 : ℝ) : ℂ)) = fun x => f x * conj (f x) :=
+  funext fun x => ofReal_norm_sq_eq_mul_conj (f x)
+
+/-- `∂₁ χ(|f|²) = χ'(|f|²) f̄ ∂₁f` for holomorphic `f`. -/
+private theorem d₁_ofReal_comp_normSq_Positivity {χ : ℝ → ℝ} (hf : DifferentiableAt ℂ f y)
+    (hχ : DifferentiableAt ℝ χ (‖f y‖ ^ 2)) :
+    d₁ (fun x => ((χ (‖f x‖ ^ 2) : ℝ) : ℂ)) y =
+      ((deriv χ (‖f y‖ ^ 2) : ℝ) : ℂ) * conj (f y) * d₁ f y := by
+  have hfr : DifferentiableAt ℝ f y := hf.restrictScalars ℝ
+  rw [d₁_ofReal_comp (g := fun x => ‖f x‖ ^ 2) hχ (differentiableAt_normSq_Positivity hf), normSq_eq_fun_Positivity,
+    d₁_mul hfr (differentiableAt_conj hfr), d₁_conj_of_differentiableAt hf]
+  ring
+
+/-- `∂₂ χ(|f|²) = χ'(|f|²) f̄ ∂₂f` for holomorphic `f`. -/
+private theorem d₂_ofReal_comp_normSq_Positivity {χ : ℝ → ℝ} (hf : DifferentiableAt ℂ f y)
+    (hχ : DifferentiableAt ℝ χ (‖f y‖ ^ 2)) :
+    d₂ (fun x => ((χ (‖f x‖ ^ 2) : ℝ) : ℂ)) y =
+      ((deriv χ (‖f y‖ ^ 2) : ℝ) : ℂ) * conj (f y) * d₂ f y := by
+  have hfr : DifferentiableAt ℝ f y := hf.restrictScalars ℝ
+  rw [d₂_ofReal_comp (g := fun x => ‖f x‖ ^ 2) hχ (differentiableAt_normSq_Positivity hf), normSq_eq_fun_Positivity,
+    d₂_mul hfr (differentiableAt_conj hfr), d₂_conj_of_differentiableAt hf]
+  ring
+
+private theorem d₁_ofReal_comp_normSq_mul_Positivity {χ : ℝ → ℝ} {h : ℂ × ℂ → ℂ}
+    (hf : DifferentiableAt ℂ f y) (hχ : DifferentiableAt ℝ χ (‖f y‖ ^ 2))
+    (hh : DifferentiableAt ℝ h y) :
+    d₁ (fun x => ((χ (‖f x‖ ^ 2) : ℝ) : ℂ) * h x) y =
+      ((deriv χ (‖f y‖ ^ 2) : ℝ) : ℂ) * conj (f y) * d₁ f y * h y +
+        ((χ (‖f y‖ ^ 2) : ℝ) : ℂ) * d₁ h y := by
+  rw [d₁_mul (differentiableAt_ofReal_comp_normSq_Positivity hf hχ) hh, d₁_ofReal_comp_normSq_Positivity hf hχ]
+
+private theorem d₂_ofReal_comp_normSq_mul_Positivity {χ : ℝ → ℝ} {h : ℂ × ℂ → ℂ}
+    (hf : DifferentiableAt ℂ f y) (hχ : DifferentiableAt ℝ χ (‖f y‖ ^ 2))
+    (hh : DifferentiableAt ℝ h y) :
+    d₂ (fun x => ((χ (‖f x‖ ^ 2) : ℝ) : ℂ) * h x) y =
+      ((deriv χ (‖f y‖ ^ 2) : ℝ) : ℂ) * conj (f y) * d₂ f y * h y +
+        ((χ (‖f y‖ ^ 2) : ℝ) : ℂ) * d₂ h y := by
+  rw [d₂_mul (differentiableAt_ofReal_comp_normSq_Positivity hf hχ) hh, d₂_ofReal_comp_normSq_Positivity hf hχ]
+
+private theorem normSq_add_pos_Positivity {ε : ℝ} (hε : 0 < ε) (w : ℂ) : 0 < ‖w‖ ^ 2 + ε := by
+  positivity
+
+end NormSq
 
 /-- **(eq:chainrule)**: `𝓛 u_ε = φ'(|f|²) f̄ 𝓛f + φ''(|f|²) f̄² E`. -/
 theorem Lop_regPow {q ε : ℝ} (hε : 0 < ε) (c₁ c₂ : ℂ) {f : ℂ × ℂ → ℂ} {z : ℂ × ℂ}
@@ -1212,7 +5100,100 @@ theorem Lop_regPow {q ε : ℝ} (hε : 0 < ε) (c₁ c₂ : ℂ) {f : ℂ × ℂ
     Lop c₁ c₂ (regPow q ε f) z =
       ((q * (‖f z‖ ^ 2 + ε) ^ (q - 1) : ℝ) : ℂ) * conj (f z) * Lop c₁ c₂ f z +
         ((q * (q - 1) * (‖f z‖ ^ 2 + ε) ^ (q - 2) : ℝ) : ℂ) * conj (f z) ^ 2 * crossTerm f z := by
-  sorry
+  have e : regPow q ε f = fun x => (((fun s => (s + ε) ^ q) (‖f x‖ ^ 2) : ℝ) : ℂ) := rfl
+  have hd : ∀ y, DifferentiableAt ℂ f y →
+      d₂ (regPow q ε f) y = ((q * (‖f y‖ ^ 2 + ε) ^ (q - 1) : ℝ) : ℂ) * (conj (f y) * d₂ f y) := by
+    intro y hy
+    have hφ := hasDerivAt_phi_Positivity (q := q) (normSq_add_pos_Positivity hε (f y))
+    rw [e, d₂_ofReal_comp_normSq_Positivity hy hφ.differentiableAt, hφ.deriv]
+    ring
+  have hev : d₂ (regPow q ε f) =ᶠ[𝓝 z]
+      fun y => ((q * (‖f y‖ ^ 2 + ε) ^ (q - 1) : ℝ) : ℂ) * (conj (f y) * d₂ f y) := by
+    filter_upwards [hf.eventually_analyticAt] with y hy using hd y hy.differentiableAt
+  have hfz := hf.differentiableAt
+  have hfr : DifferentiableAt ℝ f z := hfz.restrictScalars ℝ
+  have hd₂ : DifferentiableAt ℝ (d₂ f) z :=
+    (analyticAt_d₂ hf).differentiableAt.restrictScalars ℝ
+  have hφ := hasDerivAt_phi_Positivity (q := q) (normSq_add_pos_Positivity hε (f z))
+  have hφ₁ := hasDerivAt_phi₁_Positivity (q := q) (normSq_add_pos_Positivity hε (f z))
+  rw [Lop, Lop, d₁_congr_nhds hev, hd z hfz,
+    d₁_ofReal_comp_normSq_mul_Positivity (h := fun y => conj (f y) * d₂ f y) hfz hφ₁.differentiableAt
+      ((differentiableAt_conj hfr).fun_mul hd₂),
+    hφ₁.deriv, d₁_mul (differentiableAt_conj hfr) hd₂, d₁_conj_of_differentiableAt hfz, e,
+    d₁_ofReal_comp_normSq_Positivity hfz hφ.differentiableAt, hφ.deriv, crossTerm]
+  ring
+
+/-- `𝓛(φ'(|f|²) f) = A X + B f̄ E`. -/
+private theorem Lop_G₁_Positivity {q ε : ℝ} (hε : 0 < ε) (c₁ c₂ : ℂ) {f : ℂ × ℂ → ℂ} {z : ℂ × ℂ}
+    (hf : AnalyticAt ℂ f z) :
+    Lop c₁ c₂ (fun x => ((q * (‖f x‖ ^ 2 + ε) ^ (q - 1) : ℝ) : ℂ) * f x) z =
+      (coeffA q ε (‖f z‖ ^ 2) : ℂ) * Lop c₁ c₂ f z +
+        (coeffB q ε (‖f z‖ ^ 2) : ℂ) * conj (f z) * crossTerm f z := by
+  have hd : ∀ y, DifferentiableAt ℂ f y →
+      d₁ (fun x => ((q * (‖f x‖ ^ 2 + ε) ^ (q - 1) : ℝ) : ℂ) * f x) y =
+        (coeffA q ε (‖f y‖ ^ 2) : ℂ) * d₁ f y ∧
+      d₂ (fun x => ((q * (‖f x‖ ^ 2 + ε) ^ (q - 1) : ℝ) : ℂ) * f x) y =
+        (coeffA q ε (‖f y‖ ^ 2) : ℂ) * d₂ f y := by
+    intro y hy
+    have hpos := normSq_add_pos_Positivity hε (f y)
+    have hφ₁ := hasDerivAt_phi₁_Positivity (q := q) hpos
+    have hyr : DifferentiableAt ℝ f y := hy.restrictScalars ℝ
+    rw [d₁_ofReal_comp_normSq_mul_Positivity (χ := fun s => q * (s + ε) ^ (q - 1)) hy
+        hφ₁.differentiableAt hyr,
+      d₂_ofReal_comp_normSq_mul_Positivity (χ := fun s => q * (s + ε) ^ (q - 1)) hy
+        hφ₁.differentiableAt hyr, hφ₁.deriv, coeffA_eq_Positivity hpos]
+    push_cast
+    rw [← Complex.mul_conj']
+    constructor <;> ring
+  have hev : d₂ (fun x => ((q * (‖f x‖ ^ 2 + ε) ^ (q - 1) : ℝ) : ℂ) * f x) =ᶠ[𝓝 z]
+      fun y => (coeffA q ε (‖f y‖ ^ 2) : ℂ) * d₂ f y := by
+    filter_upwards [hf.eventually_analyticAt] with y hy using (hd y hy.differentiableAt).2
+  have hfz := hf.differentiableAt
+  have hd₂ : DifferentiableAt ℝ (d₂ f) z :=
+    (analyticAt_d₂ hf).differentiableAt.restrictScalars ℝ
+  have hA := hasDerivAt_coeffA_Positivity (q := q) (normSq_add_pos_Positivity hε (f z))
+  rw [Lop, d₁_congr_nhds hev, d₁_ofReal_comp_normSq_mul_Positivity hfz hA.differentiableAt hd₂, hA.deriv,
+    (hd z hfz).1, (hd z hfz).2, Lop, crossTerm]
+  ring
+
+/-- `𝓛(φ''(|f|²) f²) = B f X + C E`. -/
+private theorem Lop_G₂_Positivity {q ε : ℝ} (hε : 0 < ε) (c₁ c₂ : ℂ) {f : ℂ × ℂ → ℂ} {z : ℂ × ℂ}
+    (hf : AnalyticAt ℂ f z) :
+    Lop c₁ c₂ (fun x => ((q * (q - 1) * (‖f x‖ ^ 2 + ε) ^ (q - 2) : ℝ) : ℂ) * f x ^ 2) z =
+      (coeffB q ε (‖f z‖ ^ 2) : ℂ) * f z * Lop c₁ c₂ f z +
+        (coeffC q ε (‖f z‖ ^ 2) : ℂ) * crossTerm f z := by
+  have hd : ∀ y, DifferentiableAt ℂ f y →
+      d₁ (fun x => ((q * (q - 1) * (‖f x‖ ^ 2 + ε) ^ (q - 2) : ℝ) : ℂ) * f x ^ 2) y =
+        (coeffB q ε (‖f y‖ ^ 2) : ℂ) * (f y * d₁ f y) ∧
+      d₂ (fun x => ((q * (q - 1) * (‖f x‖ ^ 2 + ε) ^ (q - 2) : ℝ) : ℂ) * f x ^ 2) y =
+        (coeffB q ε (‖f y‖ ^ 2) : ℂ) * (f y * d₂ f y) := by
+    intro y hy
+    have hpos := normSq_add_pos_Positivity hε (f y)
+    have hφ₂ := hasDerivAt_phi₂_Positivity (q := q) hpos
+    have hyr : DifferentiableAt ℝ f y := hy.restrictScalars ℝ
+    rw [d₁_ofReal_comp_normSq_mul_Positivity (χ := fun s => q * (q - 1) * (s + ε) ^ (q - 2))
+        (h := fun x => f x ^ 2) hy hφ₂.differentiableAt (hyr.fun_pow 2),
+      d₂_ofReal_comp_normSq_mul_Positivity (χ := fun s => q * (q - 1) * (s + ε) ^ (q - 2))
+        (h := fun x => f x ^ 2) hy hφ₂.differentiableAt (hyr.fun_pow 2), hφ₂.deriv, d₁_pow hyr,
+      d₂_pow hyr, coeffB_eq_Positivity hpos]
+    push_cast
+    rw [← Complex.mul_conj']
+    constructor <;> ring
+  have hev : d₂ (fun x => ((q * (q - 1) * (‖f x‖ ^ 2 + ε) ^ (q - 2) : ℝ) : ℂ) * f x ^ 2) =ᶠ[𝓝 z]
+      fun y => (coeffB q ε (‖f y‖ ^ 2) : ℂ) * (f y * d₂ f y) := by
+    filter_upwards [hf.eventually_analyticAt] with y hy using (hd y hy.differentiableAt).2
+  have hfz := hf.differentiableAt
+  have hfr : DifferentiableAt ℝ f z := hfz.restrictScalars ℝ
+  have hd₂ : DifferentiableAt ℝ (d₂ f) z :=
+    (analyticAt_d₂ hf).differentiableAt.restrictScalars ℝ
+  have hpos := normSq_add_pos_Positivity hε (f z)
+  have hB := hasDerivAt_coeffB_Positivity (q := q) hpos
+  rw [Lop, d₁_congr_nhds hev, d₁_ofReal_comp_normSq_mul_Positivity (h := fun x => f x * d₂ f x) hfz
+    hB.differentiableAt (hfr.fun_mul hd₂),
+    hB.deriv, d₁_mul hfr hd₂, (hd z hfz).1, (hd z hfz).2, Lop, crossTerm, coeffC_eq_Positivity hpos]
+  push_cast
+  rw [← Complex.mul_conj']
+  ring
 
 /-- The explicit formula `(eq:quadratic)`:
 `𝒬 u_ε = A_ε |𝓛f|² + 2 Re(f B_ε 𝓛f Ē) + C_ε |E|²`, evaluated at `x = |f|²`. -/
@@ -1222,14 +5203,76 @@ theorem Qop_regPow {q ε : ℝ} (hε : 0 < ε) (c₁ c₂ : ℂ) {f : ℂ × ℂ
       ((coeffA q ε (‖f z‖ ^ 2) * ‖Lop c₁ c₂ f z‖ ^ 2 +
         2 * (f z * coeffB q ε (‖f z‖ ^ 2) * Lop c₁ c₂ f z * conj (crossTerm f z)).re +
         coeffC q ε (‖f z‖ ^ 2) * ‖crossTerm f z‖ ^ 2 : ℝ) : ℂ) := by
-  sorry
+  have hreal : ∀ x, conj (regPow q ε f x) = regPow q ε f x := fun x => conj_ofReal _
+  have hev : (fun x => conj (Lop c₁ c₂ (regPow q ε f) x)) =ᶠ[𝓝 z] fun x =>
+      ((q * (‖f x‖ ^ 2 + ε) ^ (q - 1) : ℝ) : ℂ) * f x * conj (Lop c₁ c₂ f x) +
+        ((q * (q - 1) * (‖f x‖ ^ 2 + ε) ^ (q - 2) : ℝ) : ℂ) * f x ^ 2 *
+          conj (crossTerm f x) := by
+    filter_upwards [hf.eventually_analyticAt] with y hy
+    rw [Lop_regPow hε c₁ c₂ hy]
+    simp only [map_add, map_mul, conj_ofReal, conj_conj, map_pow]
+  have hR : ∀ (c a : ℝ), ContDiffAt ℝ 2 (fun x => ((c * (‖f x‖ ^ 2 + ε) ^ a : ℝ) : ℂ)) z := by
+    intro c a
+    have hf' : ContDiffAt ℝ 2 f z := hf.contDiffAt.restrict_scalars ℝ
+    have hn : ContDiffAt ℝ 2 (fun x => ‖f x‖ ^ 2 + ε) z :=
+      ((contDiff_norm_sq ℝ).contDiffAt.comp z hf').add contDiffAt_const
+    have hpos : ‖f z‖ ^ 2 + ε ≠ 0 := by positivity
+    have := (Real.contDiffAt_rpow_const_of_ne (p := a) (n := 2) hpos).comp z hn
+    exact ofRealCLM.contDiff.contDiffAt.comp z (contDiffAt_const.mul this)
+  have hC₁ : ContDiffAt ℝ 2 (fun x => ((q * (‖f x‖ ^ 2 + ε) ^ (q - 1) : ℝ) : ℂ) * f x) z :=
+    (hR q (q - 1)).mul (hf.contDiffAt.restrict_scalars ℝ)
+  have hC₂ : ContDiffAt ℝ 2
+      (fun x => ((q * (q - 1) * (‖f x‖ ^ 2 + ε) ^ (q - 2) : ℝ) : ℂ) * f x ^ 2) z :=
+    (hR (q * (q - 1)) (q - 2)).mul ((hf.contDiffAt.restrict_scalars ℝ).pow 2)
+  have hX := analyticAt_Lop c₁ c₂ hf
+  have hE := analyticAt_crossTerm hf
+  have hX' : ContDiffAt ℝ 2 (fun x => conj (Lop c₁ c₂ f x)) z :=
+    contDiffAt_conj (hX.contDiffAt.restrict_scalars ℝ)
+  have hE' : ContDiffAt ℝ 2 (fun x => conj (crossTerm f x)) z :=
+    contDiffAt_conj (hE.contDiffAt.restrict_scalars ℝ)
+  rw [Qop_eq_Lop_conj_Lop_of_real _ _ hreal, Lop_congr hev, Lop_add _ _ (hC₁.mul hX')
+    (hC₂.mul hE'), Lop_mul_conj _ _ hC₁ hX, Lop_mul_conj _ _ hC₂ hE, Lop_G₁_Positivity hε _ _ hf,
+    Lop_G₂_Positivity hε _ _ hf]
+  push_cast
+  rw [re_eq_add_conj]
+  simp only [map_mul, conj_ofReal, conj_conj, ← Complex.mul_conj']
+  ring
+
+/-- The completion of the square in the proof of Lemma 2.3. -/
+private theorem complete_square_Positivity (a b c : ℝ) (w X E : ℂ) :
+    a * (a * ‖X‖ ^ 2 + 2 * (w * b * X * conj E).re + c * ‖E‖ ^ 2) =
+      ‖a * X + conj w * b * E‖ ^ 2 + (a * c - ‖w‖ ^ 2 * b ^ 2) * ‖E‖ ^ 2 := by
+  apply Complex.ofReal_injective
+  push_cast
+  rw [re_eq_add_conj]
+  simp only [map_mul, map_add, conj_ofReal, conj_conj, ← Complex.mul_conj']
+  ring
 
 /-- **Lemmas 2.3 and 3.5.** For `2 ≤ p`, `ε > 0` and `f` holomorphic near `z`,
 `𝒬_{c₁,c₂} (|f|² + ε)^{p/2} ≥ 0` (a nonnegative real number). -/
 theorem Qop_regPow_nonneg {p ε : ℝ} (hp : 2 ≤ p) (hε : 0 < ε) (c₁ c₂ : ℂ)
     {f : ℂ × ℂ → ℂ} {z : ℂ × ℂ} (hf : AnalyticAt ℂ f z) :
     0 ≤ Qop c₁ c₂ (regPow (p / 2) ε f) z := by
-  sorry
+  rw [Qop_regPow hε c₁ c₂ hf, Complex.zero_le_real]
+  have hq : 1 ≤ p / 2 := by linarith
+  have hx : 0 ≤ ‖f z‖ ^ 2 := sq_nonneg _
+  have hxε : 0 < ‖f z‖ ^ 2 + ε := by linarith
+  have hA : 0 < coeffA (p / 2) ε (‖f z‖ ^ 2) := by
+    rw [coeffA]
+    have := Real.rpow_pos_of_pos hxε (p / 2 - 2)
+    have : 0 < p / 2 * ‖f z‖ ^ 2 + ε := by nlinarith
+    positivity
+  have hD : 0 ≤ coeffA (p / 2) ε (‖f z‖ ^ 2) * coeffC (p / 2) ε (‖f z‖ ^ 2) -
+      ‖f z‖ ^ 2 * coeffB (p / 2) ε (‖f z‖ ^ 2) ^ 2 := by
+    rw [coeff_discriminant hxε]
+    have := Real.rpow_pos_of_pos hxε (2 * (p / 2) - 6)
+    have : 0 ≤ p / 2 - 1 := by linarith
+    have : 0 ≤ 2 * ε ^ 2 + 2 * (p / 2) * ε * ‖f z‖ ^ 2 + p / 2 * (p / 2 - 1) * (‖f z‖ ^ 2) ^ 2 := by
+      positivity
+    positivity
+  refine nonneg_of_mul_nonneg_right ?_ hA
+  rw [complete_square_Positivity]
+  positivity
 
 /-- The paper's Lemma 2.3 (`𝒬 = 𝒬_{-1,1}`), on the closed bidisc neighbourhood. -/
 theorem positivity_bidisc {p ε : ℝ} (hp : 2 < p) (hε : 0 < ε) {f : ℂ × ℂ → ℂ} {R : ℝ}
@@ -1249,7 +5292,32 @@ def hqc (q : ℝ) (c₁ c₂ : ℂ) (f : ℂ × ℂ → ℂ) (z : ℂ × ℂ) : 
   f z * Lop c₁ c₂ f z + ((q : ℂ) - 1) * crossTerm f z
 
 theorem hqc_neg_one_one (q : ℝ) (f : ℂ × ℂ → ℂ) (z : ℂ × ℂ) : hqc q (-1) 1 f z = hq q f z := by
-  sorry
+  rw [hqc, hq, crossTerm]
+  ring
+
+/-- `(|w|²)^{q-2} = |w|^{2q-4}`. -/
+private theorem sq_rpow_eq_Positivity (w : ℂ) (q : ℝ) : (‖w‖ ^ 2) ^ (q - 2) = ‖w‖ ^ (2 * q - 4) := by
+  rw [← Real.rpow_natCast, ← Real.rpow_mul (norm_nonneg w)]
+  congr 1
+  push_cast
+  ring
+
+/-- The value at `ε = 0` of the right-hand side of `eq:quadratic`. -/
+private theorem limit_identity_Positivity (q : ℝ) (w X E : ℂ) (hw : w ≠ 0) :
+    coeffA q 0 (‖w‖ ^ 2) * ‖X‖ ^ 2 + 2 * (w * coeffB q 0 (‖w‖ ^ 2) * X * conj E).re +
+      coeffC q 0 (‖w‖ ^ 2) * ‖E‖ ^ 2 =
+        q ^ 2 * ‖w‖ ^ (2 * q - 4) * ‖w * X + ((q : ℂ) - 1) * E‖ ^ 2 := by
+  have hx : 0 < ‖w‖ ^ 2 := by positivity
+  obtain ⟨-, h2, h3⟩ := rpow_shift_eqs_Positivity (q := q) hx
+  rw [← sq_rpow_eq_Positivity]
+  simp only [coeffA, coeffB, coeffC, add_zero, mul_zero, zero_mul, ne_eq, OfNat.ofNat_ne_zero,
+    not_false_eq_true, zero_pow]
+  rw [h2, h3]
+  apply Complex.ofReal_injective
+  push_cast
+  rw [re_eq_add_conj]
+  simp only [map_mul, map_add, map_sub, map_one, conj_ofReal, conj_conj, ← Complex.mul_conj']
+  ring
 
 /-- The limit `ε → 0⁺` at a point where `f ≠ 0`:
 `𝒬 (|f|²+ε)^q → q² |f|^{2q-4} |h_q f|²`. -/
@@ -1257,7 +5325,25 @@ theorem tendsto_Qop_regPow (q : ℝ) (c₁ c₂ : ℂ) {f : ℂ × ℂ → ℂ} 
     (hf : AnalyticAt ℂ f z) (hz : f z ≠ 0) :
     Tendsto (fun ε => Qop c₁ c₂ (regPow q ε f) z) (𝓝[>] 0)
       (𝓝 (((q ^ 2 * ‖f z‖ ^ (2 * q - 4) * ‖hqc q c₁ c₂ f z‖ ^ 2 : ℝ) : ℂ))) := by
-  sorry
+  let F : ℝ → ℝ := fun ε => coeffA q ε (‖f z‖ ^ 2) * ‖Lop c₁ c₂ f z‖ ^ 2 +
+    2 * (f z * coeffB q ε (‖f z‖ ^ 2) * Lop c₁ c₂ f z * conj (crossTerm f z)).re +
+    coeffC q ε (‖f z‖ ^ 2) * ‖crossTerm f z‖ ^ 2
+  have hcont : ContinuousAt F 0 := by
+    have hb : ∀ a : ℝ, ContinuousAt (fun ε : ℝ => (‖f z‖ ^ 2 + ε) ^ a) 0 := fun a =>
+      (continuousAt_const.add continuousAt_id).rpow_const (Or.inl (by simp [hz]))
+    have hb2 := hb (q - 2)
+    have hb3 := hb (q - 3)
+    have hb4 := hb (q - 4)
+    simp only [F, coeffA, coeffB, coeffC]
+    fun_prop
+  have hlim : Tendsto (fun ε => (F ε : ℂ)) (𝓝[>] 0) (𝓝 (F 0 : ℂ)) :=
+    (Complex.continuous_ofReal.continuousAt.comp hcont).tendsto.mono_left nhdsWithin_le_nhds
+  have hF0 : F 0 = q ^ 2 * ‖f z‖ ^ (2 * q - 4) * ‖hqc q c₁ c₂ f z‖ ^ 2 :=
+    limit_identity_Positivity q (f z) _ _ hz
+  rw [← hF0]
+  refine hlim.congr' ?_
+  filter_upwards [self_mem_nhdsWithin] with ε hε
+  exact (Qop_regPow hε c₁ c₂ hf).symm
 
 /-- The limit in the paper's form `|𝓛 F|²` for a local branch `F = exp(q ℓ)` of `f^q`
 (proof of Theorem 1.1). -/
@@ -1266,7 +5352,24 @@ theorem tendsto_Qop_regPow_branch {q : ℝ} {f ℓ : ℂ × ℂ → ℂ} {V : Se
     {z : ℂ × ℂ} (hz : z ∈ V) :
     Tendsto (fun ε => Qop (-1) 1 (regPow q ε f) z) (𝓝[>] 0)
       (𝓝 ((‖Lop (-1) 1 (fun x => exp (q * ℓ x)) z‖ ^ 2 : ℝ) : ℂ)) := by
-  sorry
+  have hfz : f z ≠ 0 := by
+    rw [← hexp z hz]
+    exact Complex.exp_ne_zero _
+  have hval : q ^ 2 * ‖f z‖ ^ (2 * q - 4) * ‖hqc q (-1) 1 f z‖ ^ 2 =
+      ‖Lop (-1) 1 (fun x => exp (q * ℓ x)) z‖ ^ 2 := by
+    rw [Lop_exp_mul_log hV hf hℓ hexp hz, hqc_neg_one_one, norm_mul, norm_mul, ← hexp z hz,
+      Complex.norm_exp, Complex.norm_exp, Complex.norm_real, Real.norm_eq_abs, ← Real.exp_mul]
+    have hre : ((q - 2 : ℂ) * ℓ z).re = (q - 2) * (ℓ z).re := by
+      simp [Complex.mul_re]
+    rw [hre]
+    have hsq : Real.exp ((q - 2) * (ℓ z).re) ^ 2 = Real.exp ((ℓ z).re * (2 * q - 4)) := by
+      rw [← Real.exp_nat_mul]
+      congr 1
+      push_cast
+      ring
+    rw [mul_pow, mul_pow, hsq, sq_abs]
+  rw [← hval]
+  exact tendsto_Qop_regPow q (-1) 1 (hf z hz) hfz
 
 end RudinDiag
 
@@ -1274,7 +5377,7 @@ end -- noncomputable section
 
 end -- module section
 
-/-! ## Module `RudinDiag.Defect` (SHA-256 `cd341f7088cd743f…`) -/
+/-! ## Module `RudinDiag.Defect` (SHA-256 `194b8ab9b2541d14…`) -/
 
 section
 
@@ -1292,6 +5395,16 @@ Both follow from Lemma 1.2 / 3.4 applied to `u_ε = (|g|²+ε)^q`, the positivit
 boundary terms, Fatou for the Green term).
 
 Blueprint: `blueprint/modules/10-defect.md`.
+
+## Implementation notes
+
+We let `ε → 0⁺` along the sequence `ε_n = 1/(n+1)` (`WP3.epsSeq`), so that every function
+in the argument is defined with `ε > 0` (this avoids measurability questions for `ε ≤ 0`).
+The identities of Lemmas 1.2 and 3.4 for `u_ε` are first turned into real identities
+(`WP3.step_le_eps`, `WP3.defect_eq_eps`): `u_ε` is real-valued and `𝒬_k u_ε` is a nonnegative
+real number on the bidisc. The `p`-th power integrals are converted to `lintegral`s at the
+very end (`WP3.lintegral_enorm_rpow_eq`); `g` is bounded on the closed bidisc, so all of them
+are finite.
 -/
 
 noncomputable section
@@ -1305,13 +5418,288 @@ namespace RudinDiag
 def defectDensity (q : ℝ) (g : ℂ × ℂ → ℂ) (z : ℂ × ℂ) : ℝ :=
   if g z = 0 then 0 else ‖g z‖ ^ (2 * q - 4) * ‖hq q g z‖ ^ 2
 
+namespace WP3
+
+/-! ## The regularization parameter `ε_n = 1/(n+1)` -/
+
+/-- The sequence `ε_n = 1/(n+1)`, which tends to `0⁺`. -/
+def epsSeq (n : ℕ) : ℝ := 1 / ((n : ℝ) + 1)
+
+theorem epsSeq_pos (n : ℕ) : 0 < epsSeq n := by
+  unfold epsSeq
+  positivity
+
+theorem epsSeq_le_one (n : ℕ) : epsSeq n ≤ 1 := by
+  unfold epsSeq
+  rw [div_le_one (by positivity)]
+  linarith [n.cast_nonneg (α := ℝ)]
+
+theorem tendsto_epsSeq_zero : Tendsto epsSeq atTop (𝓝 0) :=
+  tendsto_one_div_add_atTop_nhds_zero_nat
+
+theorem tendsto_epsSeq : Tendsto epsSeq atTop (𝓝[>] 0) :=
+  tendsto_nhdsWithin_iff.2 ⟨tendsto_epsSeq_zero, Eventually.of_forall epsSeq_pos⟩
+
+/-- `(t²)^{p/2} = t^p` for `t ≥ 0`. -/
+theorem sq_rpow_half {t : ℝ} (ht : 0 ≤ t) (p : ℝ) : (t ^ 2) ^ (p / 2) = t ^ p := by
+  rw [← Real.rpow_natCast, ← Real.rpow_mul ht]
+  congr 1
+  push_cast
+  ring
+
+theorem tendsto_rpow_epsSeq {p : ℝ} (hp : 0 < p) (a : ℂ) :
+    Tendsto (fun n => (‖a‖ ^ 2 + epsSeq n) ^ (p / 2)) atTop (𝓝 (‖a‖ ^ p)) := by
+  have hc : ContinuousAt (fun t : ℝ => (‖a‖ ^ 2 + t) ^ (p / 2)) 0 :=
+    (continuous_const.add continuous_id).continuousAt.rpow_const (Or.inr (by positivity))
+  have h := hc.tendsto.comp tendsto_epsSeq_zero
+  rwa [add_zero, sq_rpow_half (norm_nonneg a)] at h
+
+theorem rpow_epsSeq_le {p : ℝ} (hp : 0 < p) {a : ℂ} {M : ℝ} (ha : ‖a‖ ≤ M) (n : ℕ) :
+    ‖(‖a‖ ^ 2 + epsSeq n) ^ (p / 2)‖ ≤ (M ^ 2 + 1) ^ (p / 2) := by
+  have hε := epsSeq_pos n
+  rw [Real.norm_of_nonneg (by positivity)]
+  have hM : ‖a‖ ^ 2 ≤ M ^ 2 := pow_le_pow_left₀ (norm_nonneg a) ha 2
+  exact Real.rpow_le_rpow (by positivity) (by linarith [epsSeq_le_one n]) (by positivity)
+
+theorem continuous_rpow_add {p : ℝ} (hp : 0 < p) (ε : ℝ) :
+    Continuous fun a : ℂ => (‖a‖ ^ 2 + ε) ^ (p / 2) :=
+  (Real.continuous_rpow_const (by positivity)).comp ((continuous_norm.pow 2).add continuous_const)
+
+/-! ## Dominated convergence and conversion to `lintegral` -/
+
+section Generic
+
+variable {X : Type*} [MeasurableSpace X] {ν : Measure X} [IsFiniteMeasure ν] {h : X → ℂ}
+
+/-- Dominated convergence for `∫ (|h|² + ε_n)^{p/2} dν → ∫ |h|^p dν`, `h` bounded. -/
+theorem tendsto_integral_rpow_epsSeq (hh : AEStronglyMeasurable h ν) {M : ℝ}
+    (hM : ∀ᵐ x ∂ν, ‖h x‖ ≤ M) {p : ℝ} (hp : 0 < p) :
+    Tendsto (fun n => ∫ x, (‖h x‖ ^ 2 + epsSeq n) ^ (p / 2) ∂ν) atTop
+      (𝓝 (∫ x, ‖h x‖ ^ p ∂ν)) :=
+  tendsto_integral_of_dominated_convergence (fun _ => (M ^ 2 + 1) ^ (p / 2))
+    (fun _ => (continuous_rpow_add hp _).comp_aestronglyMeasurable hh) (integrable_const _)
+    (fun n => hM.mono fun _ hx => rpow_epsSeq_le hp hx n)
+    (Eventually.of_forall fun x => tendsto_rpow_epsSeq hp (h x))
+
+theorem integrable_norm_rpow (hh : AEStronglyMeasurable h ν) {M : ℝ}
+    (hM : ∀ᵐ x ∂ν, ‖h x‖ ≤ M) {p : ℝ} (hp : 0 ≤ p) : Integrable (fun x => ‖h x‖ ^ p) ν :=
+  Integrable.of_bound ((Real.continuous_rpow_const hp).comp_aestronglyMeasurable hh.norm) (M ^ p)
+    (hM.mono fun x hx => by
+      rw [Real.norm_of_nonneg (by positivity)]
+      exact Real.rpow_le_rpow (norm_nonneg _) hx hp)
+
+/-- For bounded `h`, `∫⁻ |h|^p = ofReal (∫ |h|^p)`. -/
+theorem lintegral_enorm_rpow_eq (hh : AEStronglyMeasurable h ν) {M : ℝ}
+    (hM : ∀ᵐ x ∂ν, ‖h x‖ ≤ M) {p : ℝ} (hp : 0 ≤ p) :
+    ∫⁻ x, ‖h x‖ₑ ^ p ∂ν = ENNReal.ofReal (∫ x, ‖h x‖ ^ p ∂ν) := by
+  rw [ofReal_integral_eq_lintegral_ofReal (integrable_norm_rpow hh hM hp)
+    (ae_of_all _ fun x => Real.rpow_nonneg (norm_nonneg _) p)]
+  refine lintegral_congr fun x => ?_
+  rw [← ofReal_norm, ENNReal.ofReal_rpow_of_nonneg (norm_nonneg _) hp]
+
+end Generic
+
+/-! ## Measurability and boundedness on the closed bidisc -/
+
+theorem mapsTo_swap_ball {R : ℝ} : MapsTo Prod.swap (ball (0 : ℂ × ℂ) R) (ball 0 R) := by
+  intro z hz
+  rw [mem_ball_zero_iff, Prod.norm_def] at hz ⊢
+  rwa [Prod.fst_swap, Prod.snd_swap, max_comm]
+
+theorem continuousOn_comp_swap {E : Type*} [TopologicalSpace E] {f : ℂ × ℂ → E} {R : ℝ}
+    (hf : ContinuousOn f (ball 0 R)) : ContinuousOn (fun z : ℂ × ℂ => f z.swap) (ball 0 R) :=
+  hf.comp continuous_swap.continuousOn mapsTo_swap_ball
+
+/-- `ζ ↦ ∫ f(w,ζ) dν(w)` is `m`-a.e.-strongly measurable for `f` continuous near the closed
+bidisc. -/
+theorem aestronglyMeasurable_integral_slice {ν : Measure ℂ} [SFinite ν]
+    (hν : ∀ᵐ w ∂ν, ‖w‖ ≤ 1) {f : ℂ × ℂ → ℝ} {R : ℝ} (hR : 1 < R)
+    (hf : ContinuousOn f (ball 0 R)) :
+    AEStronglyMeasurable (fun ζ => ∫ w, f (w, ζ) ∂ν) circleMeasure :=
+  (aestronglyMeasurable_prod ae_circleMeasure_norm_le hν hR (f := fun z : ℂ × ℂ => f z.swap)
+    (continuousOn_comp_swap hf)).integral_prod_right'
+
+theorem ae_bidisc : ∀ᵐ z ∂(diskMeasure.prod diskMeasure), z.1 ∈ unitDisc ∧ z.2 ∈ unitDisc :=
+  (Measure.quasiMeasurePreserving_fst.ae ae_diskMeasure_mem).and
+    (Measure.quasiMeasurePreserving_snd.ae ae_diskMeasure_mem)
+
+variable {g : ℂ × ℂ → ℂ} {R : ℝ}
+
+theorem mem_ball_of_mem_unitDisc {z₁ z₂ : ℂ} (h₁ : z₁ ∈ unitDisc) (h₂ : z₂ ∈ unitDisc)
+    (hR : 1 < R) : (z₁, z₂) ∈ ball (0 : ℂ × ℂ) R :=
+  mk_mem_ball ((mem_ball_zero_iff.1 h₁).trans hR) ((mem_ball_zero_iff.1 h₂).trans hR)
+
+/-- `𝒬_{c₁,c₂} u_ε` is a nonnegative real number where `g` is holomorphic. -/
+theorem Qop_regPow_eq_re {p ε : ℝ} (hp : 2 ≤ p) (hε : 0 < ε) (c₁ c₂ : ℂ) {z : ℂ × ℂ}
+    (hg : AnalyticAt ℂ g z) :
+    Qop c₁ c₂ (regPow (p / 2) ε g) z = ((Qop c₁ c₂ (regPow (p / 2) ε g) z).re : ℂ) ∧
+      0 ≤ (Qop c₁ c₂ (regPow (p / 2) ε g) z).re := by
+  have h := Complex.nonneg_iff.1 (Qop_regPow_nonneg hp hε c₁ c₂ hg)
+  exact ⟨Complex.ext (by rw [Complex.ofReal_re]) (by rw [Complex.ofReal_im, ← h.2]), h.1⟩
+
+theorem continuousOn_Qop_regPow {q ε : ℝ} (hε : 0 < ε) (c₁ c₂ : ℂ)
+    (hg : AnalyticOnNhd ℂ g (ball 0 R)) :
+    ContinuousOn (Qop c₁ c₂ (regPow q ε g)) (ball 0 R) := fun z hz =>
+  (continuousAt_Qop c₁ c₂ (contDiffAt_regPow hε (hg z hz))).continuousWithinAt
+
+/-! ## The identities for fixed `ε > 0` -/
+
+/-- Lemmas 1.2 / 3.4 for `u_ε`, in real form, give the inequality at level `ε`. -/
+theorem step_le_eps {k : ℕ} (hk : 2 ≤ k) {p : ℝ} (hp : 2 ≤ p) (hR : 1 < R)
+    (hg : AnalyticOnNhd ℂ g (ball 0 R)) {ε : ℝ} (hε : 0 < ε) :
+    ∫ w, (‖g (w, w)‖ ^ 2 + ε) ^ (p / 2) ∂weightedDiskMeasure k ≤
+      ∫ ζ, ∫ w, (‖g (w, ζ)‖ ^ 2 + ε) ^ (p / 2) ∂chainMeasure (k - 1) ∂circleMeasure := by
+  have h := green_bidisc_chain hk ⟨R, hR, contDiffOn_regPow (n := 4) (q := p / 2) hε hg⟩
+  have e1 : ∫ ζ, ∫ w, regPow (p / 2) ε g (w, ζ) ∂chainMeasure (k - 1) ∂circleMeasure =
+      ((∫ ζ, ∫ w, (‖g (w, ζ)‖ ^ 2 + ε) ^ (p / 2) ∂chainMeasure (k - 1) ∂circleMeasure : ℝ) :
+        ℂ) := by
+    simp only [regPow, integral_complex_ofReal]
+  have e2 : ∫ w, regPow (p / 2) ε g (w, w) ∂weightedDiskMeasure k =
+      ((∫ w, (‖g (w, w)‖ ^ 2 + ε) ^ (p / 2) ∂weightedDiskMeasure k : ℝ) : ℂ) := by
+    simp only [regPow, integral_complex_ofReal]
+  have e3 : ∫ z₁, ∫ z₂, (greenFn z₁ z₂ : ℂ) *
+        Qop (-1) (weightConst k) (regPow (p / 2) ε g) (z₁, z₂) ∂diskMeasure
+          ∂weightedDiskMeasure k =
+      ((∫ z₁, ∫ z₂, greenFn z₁ z₂ *
+        (Qop (-1) (weightConst k) (regPow (p / 2) ε g) (z₁, z₂)).re ∂diskMeasure
+          ∂weightedDiskMeasure k : ℝ) : ℂ) := by
+    rw [← integral_complex_ofReal]
+    refine integral_congr_ae (ae_weightedDiskMeasure_mem.mono fun z₁ hz₁ => ?_)
+    beta_reduce
+    rw [← integral_complex_ofReal]
+    refine integral_congr_ae (ae_diskMeasure_mem.mono fun z₂ hz₂ => ?_)
+    beta_reduce
+    conv_lhs => rw [(Qop_regPow_eq_re hp hε _ _ (hg _ (mem_ball_of_mem_unitDisc hz₁ hz₂ hR))).1]
+    push_cast
+    ring
+  have hT : ∫ z₁, ∫ z₂, greenFn z₁ z₂ *
+      (Qop (-1) (weightConst k) (regPow (p / 2) ε g) (z₁, z₂)).re ∂diskMeasure
+        ∂weightedDiskMeasure k ≤ 0 := by
+    refine integral_nonpos_of_ae (ae_weightedDiskMeasure_mem.mono fun z₁ hz₁ => ?_)
+    refine integral_nonpos_of_ae (ae_diskMeasure_mem.mono fun z₂ hz₂ => ?_)
+    exact mul_nonpos_of_nonpos_of_nonneg (greenFn_nonpos hz₁ hz₂)
+      (Qop_regPow_eq_re hp hε _ _ (hg _ (mem_ball_of_mem_unitDisc hz₁ hz₂ hR))).2
+  have hc : (2 / ((k : ℂ) - 1) ^ 2) = ((2 / ((k : ℝ) - 1) ^ 2 : ℝ) : ℂ) := by push_cast; ring
+  rw [e1, e2, e3, hc, ← Complex.ofReal_mul, ← Complex.ofReal_sub] at h
+  have hc0 : (0 : ℝ) ≤ 2 / ((k : ℝ) - 1) ^ 2 := by positivity
+  rw [Complex.ofReal_injective h]
+  nlinarith [mul_nonpos_of_nonneg_of_nonpos hc0 hT]
+
+/-- Lemma 1.2 for `u_ε`, in real form:
+`∫_{𝕋²} u_ε = ∫_𝔻 u_ε(w,w) dμ + 2 ∫∫ (-G) 𝒬u_ε d(μ⊗μ)`. -/
+theorem defect_eq_eps {p : ℝ} (hp : 2 ≤ p) (hR : 1 < R) (hg : AnalyticOnNhd ℂ g (ball 0 R))
+    {ε : ℝ} (hε : 0 < ε) :
+    ∫ z, (‖g z‖ ^ 2 + ε) ^ (p / 2) ∂torusMeasure₂ =
+      ∫ w, (‖g (w, w)‖ ^ 2 + ε) ^ (p / 2) ∂diskMeasure +
+        2 * ∫ z, -greenFn z.1 z.2 * (Qop (-1) 1 (regPow (p / 2) ε g) z).re
+          ∂(diskMeasure.prod diskMeasure) := by
+  have h := green_bidisc ⟨R, hR, contDiffOn_regPow (n := 4) (q := p / 2) hε hg⟩
+  have e1 : ∫ z, regPow (p / 2) ε g z ∂torusMeasure₂ =
+      ((∫ z, (‖g z‖ ^ 2 + ε) ^ (p / 2) ∂torusMeasure₂ : ℝ) : ℂ) := by
+    simp only [regPow, integral_complex_ofReal]
+  have e2 : ∫ w, regPow (p / 2) ε g (w, w) ∂diskMeasure =
+      ((∫ w, (‖g (w, w)‖ ^ 2 + ε) ^ (p / 2) ∂diskMeasure : ℝ) : ℂ) := by
+    simp only [regPow, integral_complex_ofReal]
+  have e3 : ∫ z, (greenFn z.1 z.2 : ℂ) * Qop (-1) 1 (regPow (p / 2) ε g) z
+        ∂(diskMeasure.prod diskMeasure) =
+      ((-∫ z, -greenFn z.1 z.2 * (Qop (-1) 1 (regPow (p / 2) ε g) z).re
+        ∂(diskMeasure.prod diskMeasure) : ℝ) : ℂ) := by
+    rw [← integral_neg, ← integral_complex_ofReal]
+    refine integral_congr_ae (ae_bidisc.mono fun z hz => ?_)
+    beta_reduce
+    conv_lhs => rw [(Qop_regPow_eq_re hp hε _ _ (hg _ (mem_ball_of_mem_unitDisc hz.1 hz.2 hR))).1]
+    push_cast
+    ring
+  rw [e1, e2, e3] at h
+  have h' : ((∫ z, (‖g z‖ ^ 2 + ε) ^ (p / 2) ∂torusMeasure₂ : ℝ) : ℂ) =
+      ((∫ w, (‖g (w, w)‖ ^ 2 + ε) ^ (p / 2) ∂diskMeasure +
+        2 * ∫ z, -greenFn z.1 z.2 * (Qop (-1) 1 (regPow (p / 2) ε g) z).re
+          ∂(diskMeasure.prod diskMeasure) : ℝ) : ℂ) := by
+    rw [h]
+    push_cast
+    ring
+  exact Complex.ofReal_injective h'
+
+/-- Fatou's pointwise bound: `q² (-G) Φ_g ≤ liminf_n (-G) 𝒬u_{ε_n}` on the bidisc. -/
+theorem defect_le_liminf {p : ℝ} (hg : AnalyticOnNhd ℂ g (ball 0 R)) {z : ℂ × ℂ}
+    (hz : z ∈ ball (0 : ℂ × ℂ) R) :
+    ENNReal.ofReal ((p / 2) ^ 2 * (-greenFn z.1 z.2) * defectDensity (p / 2) g z) ≤
+      liminf (fun n => ENNReal.ofReal
+        (-greenFn z.1 z.2 * (Qop (-1) 1 (regPow (p / 2) (epsSeq n) g) z).re)) atTop := by
+  by_cases hgz : g z = 0
+  · simp [defectDensity, hgz]
+  · have h1 := tendsto_Qop_regPow (p / 2) (-1) 1 (hg z hz) hgz
+    rw [hqc_neg_one_one] at h1
+    have h2 : Tendsto (fun n => ENNReal.ofReal
+        (-greenFn z.1 z.2 * (Qop (-1) 1 (regPow (p / 2) (epsSeq n) g) z).re)) atTop
+        (𝓝 (ENNReal.ofReal (-greenFn z.1 z.2 *
+          ((p / 2) ^ 2 * ‖g z‖ ^ (2 * (p / 2) - 4) * ‖hq (p / 2) g z‖ ^ 2)))) :=
+      ENNReal.tendsto_ofReal
+        ((((Complex.continuous_re.tendsto _).comp h1).comp tendsto_epsSeq).const_mul _)
+    rw [h2.liminf_eq, defectDensity, if_neg hgz]
+    apply le_of_eq
+    congr 1
+    ring
+
+end WP3
+
+open WP3
+
 /-- The restriction step (`I_k ≤ I_{k-1}` in the proof of Theorem 3.2; `k = 2` gives the
 inequality of Theorem 1.1 for functions holomorphic near the closed bidisc). -/
 theorem step_le {k : ℕ} (hk : 2 ≤ k) {p : ℝ} (hp : 2 ≤ p) {g : ℂ × ℂ → ℂ}
     (hg : ∃ R > 1, AnalyticOnNhd ℂ g (ball 0 R)) :
     ∫⁻ w, ‖g (w, w)‖ₑ ^ p ∂weightedDiskMeasure k ≤
       ∫⁻ ζ, ∫⁻ w, ‖g (w, ζ)‖ₑ ^ p ∂chainMeasure (k - 1) ∂circleMeasure := by
-  sorry
+  obtain ⟨R, hR, hg⟩ := hg
+  have hp0 : 0 < p := by linarith
+  have hgc : ContinuousOn g (ball 0 R) := hg.continuousOn
+  obtain ⟨M, -, hM⟩ := exists_bound_of_continuousOn hR hgc
+  have hν := ae_chainMeasure_norm_le (k - 1)
+  -- the diagonal term
+  have hdm : AEStronglyMeasurable (fun w => g (w, w)) (weightedDiskMeasure k) :=
+    aestronglyMeasurable_of_continuousOn isOpen_ball (continuousOn_diag hgc)
+      (ae_mem_ball (ae_weightedDiskMeasure_norm_le k) hR)
+  have hdb : ∀ᵐ w ∂weightedDiskMeasure k, ‖g (w, w)‖ ≤ M :=
+    (ae_weightedDiskMeasure_norm_le k).mono fun w hw => hM (w, w) hw hw
+  -- the slices `w ↦ g(w,ζ)`, `‖ζ‖ ≤ 1`
+  have hsm : ∀ ζ : ℂ, ‖ζ‖ ≤ 1 →
+      AEStronglyMeasurable (fun w => g (w, ζ)) (chainMeasure (k - 1)) := fun ζ hζ =>
+    aestronglyMeasurable_of_continuousOn isOpen_ball (continuousOn_slice₁ hgc (hζ.trans_lt hR))
+      (ae_mem_ball hν hR)
+  have hsb : ∀ ζ : ℂ, ‖ζ‖ ≤ 1 → ∀ᵐ w ∂chainMeasure (k - 1), ‖g (w, ζ)‖ ≤ M := fun ζ hζ =>
+    hν.mono fun w hw => hM (w, ζ) hw hζ
+  -- `ε → 0` in the boundary term, by dominated convergence twice
+  have hB : Tendsto (fun n => ∫ ζ, ∫ w, (‖g (w, ζ)‖ ^ 2 + epsSeq n) ^ (p / 2)
+      ∂chainMeasure (k - 1) ∂circleMeasure) atTop
+      (𝓝 (∫ ζ, ∫ w, ‖g (w, ζ)‖ ^ p ∂chainMeasure (k - 1) ∂circleMeasure)) := by
+    refine tendsto_integral_of_dominated_convergence
+      (fun _ => (M ^ 2 + 1) ^ (p / 2) * (chainMeasure (k - 1)).real univ) (fun n => ?_)
+      (integrable_const _) (fun n => ?_) ?_
+    · exact aestronglyMeasurable_integral_slice hν hR
+        (((continuous_rpow_add hp0 _).comp_continuousOn hgc))
+    · exact ae_circleMeasure_norm_le.mono fun ζ hζ =>
+        norm_integral_le_of_norm_le_const ((hsb ζ hζ).mono fun w hw => rpow_epsSeq_le hp0 hw n)
+    · exact ae_circleMeasure_norm_le.mono fun ζ hζ =>
+        tendsto_integral_rpow_epsSeq (hsm ζ hζ) (hsb ζ hζ) hp0
+  have hA := tendsto_integral_rpow_epsSeq hdm hdb hp0
+  have hle := le_of_tendsto_of_tendsto' hA hB fun n => step_le_eps hk hp hR hg (epsSeq_pos n)
+  -- back to `lintegral`s
+  have hinner : ∀ᵐ ζ ∂circleMeasure, ∫⁻ w, ‖g (w, ζ)‖ₑ ^ p ∂chainMeasure (k - 1) =
+      ENNReal.ofReal (∫ w, ‖g (w, ζ)‖ ^ p ∂chainMeasure (k - 1)) :=
+    ae_circleMeasure_norm_le.mono fun ζ hζ => lintegral_enorm_rpow_eq (hsm ζ hζ) (hsb ζ hζ) hp0.le
+  have hint : Integrable (fun ζ => ∫ w, ‖g (w, ζ)‖ ^ p ∂chainMeasure (k - 1)) circleMeasure :=
+    Integrable.of_bound (aestronglyMeasurable_integral_slice hν hR
+        ((Real.continuous_rpow_const hp0.le).comp_continuousOn hgc.norm))
+      (M ^ p * (chainMeasure (k - 1)).real univ)
+      (ae_circleMeasure_norm_le.mono fun ζ hζ => norm_integral_le_of_norm_le_const
+        ((hsb ζ hζ).mono fun w hw => by
+          rw [Real.norm_of_nonneg (by positivity)]
+          exact Real.rpow_le_rpow (norm_nonneg _) hw hp0.le))
+  rw [lintegral_enorm_rpow_eq hdm hdb hp0.le, lintegral_congr_ae hinner,
+    ← ofReal_integral_eq_lintegral_ofReal hint
+      (ae_of_all _ fun ζ => integral_nonneg fun w => Real.rpow_nonneg (norm_nonneg _) p)]
+  exact ENNReal.ofReal_le_ofReal hle
 
 /-- The defect bound for the first restriction step. -/
 theorem defect_lower_bound {p : ℝ} (hp : 2 ≤ p) {g : ℂ × ℂ → ℂ}
@@ -1320,7 +5708,98 @@ theorem defect_lower_bound {p : ℝ} (hp : 2 ≤ p) {g : ℂ × ℂ → ℂ}
         ∫⁻ z, ENNReal.ofReal (2 * (p / 2) ^ 2 * (-greenFn z.1 z.2) * defectDensity (p / 2) g z)
           ∂(diskMeasure.prod diskMeasure) ≤
       ∫⁻ z, ‖g z‖ₑ ^ p ∂torusMeasure₂ := by
-  sorry
+  obtain ⟨R, hR, hg⟩ := hg
+  have hp0 : 0 < p := by linarith
+  have hgc : ContinuousOn g (ball 0 R) := hg.continuousOn
+  obtain ⟨M, -, hM⟩ := exists_bound_of_continuousOn hR hgc
+  -- the diagonal term and the torus term
+  have hdm : AEStronglyMeasurable (fun w => g (w, w)) diskMeasure :=
+    aestronglyMeasurable_of_continuousOn isOpen_ball (continuousOn_diag hgc)
+      (ae_mem_ball ae_diskMeasure_norm_le hR)
+  have hdb : ∀ᵐ w ∂diskMeasure, ‖g (w, w)‖ ≤ M :=
+    ae_diskMeasure_norm_le.mono fun w hw => hM (w, w) hw hw
+  have htm : AEStronglyMeasurable g torusMeasure₂ :=
+    aestronglyMeasurable_prod ae_circleMeasure_norm_le ae_circleMeasure_norm_le hR hgc
+  have htb : ∀ᵐ z ∂torusMeasure₂, ‖g z‖ ≤ M :=
+    (ae_prod_norm_le ae_circleMeasure_norm_le ae_circleMeasure_norm_le).mono
+      fun z hz => hM z hz.1 hz.2
+  -- the Green term `T_n = ∫∫ (-G) 𝒬u_{ε_n}`
+  have hfm : ∀ n, AEStronglyMeasurable (fun z : ℂ × ℂ =>
+      -greenFn z.1 z.2 * (Qop (-1) 1 (regPow (p / 2) (epsSeq n) g) z).re)
+      (diskMeasure.prod diskMeasure) := fun n =>
+    measurable_greenFn.neg.aestronglyMeasurable.mul
+      (Complex.continuous_re.comp_aestronglyMeasurable
+        (aestronglyMeasurable_prod ae_diskMeasure_norm_le ae_diskMeasure_norm_le hR
+          (continuousOn_Qop_regPow (epsSeq_pos n) _ _ hg)))
+  have hfi : ∀ n, Integrable (fun z : ℂ × ℂ =>
+      -greenFn z.1 z.2 * (Qop (-1) 1 (regPow (p / 2) (epsSeq n) g) z).re)
+      (diskMeasure.prod diskMeasure) := by
+    intro n
+    obtain ⟨C, -, hC⟩ := exists_bound_of_continuousOn hR
+      (continuousOn_Qop_regPow (q := p / 2) (epsSeq_pos n) (-1) 1 hg)
+    exact integrable_greenFn_prod.neg.mul_bdd
+      (Complex.continuous_re.comp_aestronglyMeasurable
+        (aestronglyMeasurable_prod ae_diskMeasure_norm_le ae_diskMeasure_norm_le hR
+          (continuousOn_Qop_regPow (epsSeq_pos n) _ _ hg)))
+      ((ae_prod_norm_le ae_diskMeasure_norm_le ae_diskMeasure_norm_le).mono fun z hz =>
+        (Complex.abs_re_le_norm _).trans (hC z hz.1 hz.2))
+  have hfn : ∀ n, 0 ≤ᵐ[diskMeasure.prod diskMeasure] fun z : ℂ × ℂ =>
+      -greenFn z.1 z.2 * (Qop (-1) 1 (regPow (p / 2) (epsSeq n) g) z).re := fun n =>
+    ae_bidisc.mono fun z hz => mul_nonneg (neg_nonneg.2 (greenFn_nonpos hz.1 hz.2))
+      (Qop_regPow_eq_re hp (epsSeq_pos n) _ _ (hg _ (mem_ball_of_mem_unitDisc hz.1 hz.2 hR))).2
+  -- limits as `ε → 0`
+  have hA := tendsto_integral_rpow_epsSeq hdm hdb hp0
+  have hB := tendsto_integral_rpow_epsSeq htm htb hp0
+  have hT : Tendsto (fun n => ∫ z, -greenFn z.1 z.2 *
+      (Qop (-1) 1 (regPow (p / 2) (epsSeq n) g) z).re ∂(diskMeasure.prod diskMeasure)) atTop
+      (𝓝 ((∫ z, ‖g z‖ ^ p ∂torusMeasure₂ - ∫ w, ‖g (w, w)‖ ^ p ∂diskMeasure) / 2)) := by
+    refine ((hB.sub hA).div_const 2).congr fun n => ?_
+    rw [defect_eq_eps hp hR hg (epsSeq_pos n)]
+    ring
+  have hab : ∫ w, ‖g (w, w)‖ ^ p ∂diskMeasure ≤ ∫ z, ‖g z‖ ^ p ∂torusMeasure₂ := by
+    have := ge_of_tendsto hT (Eventually.of_forall fun n => integral_nonneg_of_ae (hfn n))
+    linarith
+  -- Fatou
+  have hfatou : ∫⁻ z, ENNReal.ofReal ((p / 2) ^ 2 * (-greenFn z.1 z.2) *
+      defectDensity (p / 2) g z) ∂(diskMeasure.prod diskMeasure) ≤
+      ENNReal.ofReal ((∫ z, ‖g z‖ ^ p ∂torusMeasure₂ - ∫ w, ‖g (w, w)‖ ^ p ∂diskMeasure) / 2) :=
+    calc _ ≤ ∫⁻ z, liminf (fun n => ENNReal.ofReal (-greenFn z.1 z.2 *
+          (Qop (-1) 1 (regPow (p / 2) (epsSeq n) g) z).re)) atTop
+            ∂(diskMeasure.prod diskMeasure) :=
+          lintegral_mono_ae (ae_bidisc.mono fun z hz =>
+            defect_le_liminf hg (mem_ball_of_mem_unitDisc hz.1 hz.2 hR))
+      _ ≤ liminf (fun n => ∫⁻ z, ENNReal.ofReal (-greenFn z.1 z.2 *
+          (Qop (-1) 1 (regPow (p / 2) (epsSeq n) g) z).re)
+            ∂(diskMeasure.prod diskMeasure)) atTop :=
+          lintegral_liminf_le' fun n => (hfm n).aemeasurable.ennreal_ofReal
+      _ = liminf (fun n => ENNReal.ofReal (∫ z, -greenFn z.1 z.2 *
+          (Qop (-1) 1 (regPow (p / 2) (epsSeq n) g) z).re
+            ∂(diskMeasure.prod diskMeasure))) atTop := by
+          congr 1
+          funext n
+          rw [ofReal_integral_eq_lintegral_ofReal (hfi n) (hfn n)]
+      _ = _ := (ENNReal.tendsto_ofReal hT).liminf_eq
+  -- conclusion
+  have h2 : ∫⁻ z, ENNReal.ofReal (2 * (p / 2) ^ 2 * (-greenFn z.1 z.2) *
+      defectDensity (p / 2) g z) ∂(diskMeasure.prod diskMeasure) =
+      2 * ∫⁻ z, ENNReal.ofReal ((p / 2) ^ 2 * (-greenFn z.1 z.2) *
+        defectDensity (p / 2) g z) ∂(diskMeasure.prod diskMeasure) := by
+    rw [← lintegral_const_mul' _ _ ENNReal.ofNat_ne_top]
+    refine lintegral_congr fun z => ?_
+    have e : 2 * (p / 2) ^ 2 * (-greenFn z.1 z.2) * defectDensity (p / 2) g z =
+        2 * ((p / 2) ^ 2 * (-greenFn z.1 z.2) * defectDensity (p / 2) g z) := by ring
+    rw [e, ENNReal.ofReal_mul zero_le_two, ENNReal.ofReal_ofNat]
+  have ha0 : 0 ≤ ∫ w, ‖g (w, w)‖ ^ p ∂diskMeasure :=
+    integral_nonneg fun w => Real.rpow_nonneg (norm_nonneg _) p
+  rw [lintegral_enorm_rpow_eq hdm hdb hp0.le, lintegral_enorm_rpow_eq htm htb hp0.le, h2]
+  calc _ ≤ ENNReal.ofReal (∫ w, ‖g (w, w)‖ ^ p ∂diskMeasure) + 2 * ENNReal.ofReal
+        ((∫ z, ‖g z‖ ^ p ∂torusMeasure₂ - ∫ w, ‖g (w, w)‖ ^ p ∂diskMeasure) / 2) := by
+        gcongr
+    _ = _ := by
+      rw [← ENNReal.ofReal_ofNat 2, ← ENNReal.ofReal_mul zero_le_two,
+        ← ENNReal.ofReal_add ha0 (by linarith)]
+      congr 1
+      ring
 
 end RudinDiag
 
@@ -1328,7 +5807,7 @@ end -- noncomputable section
 
 end -- module section
 
-/-! ## Module `RudinDiag.OneVar` (SHA-256 `ebe1f5973790b5e1…`) -/
+/-! ## Module `RudinDiag.OneVar` (SHA-256 `792d7e59d71c92a6…`) -/
 
 section
 
@@ -1337,6 +5816,11 @@ section
 
 If `φ, ψ` are holomorphic in `𝔻` and `φψ' + κφ'ψ ≡ 0` with `κ > 0`, then `φψ` is either
 identically zero or zero-free.
+
+The proof compares orders of vanishing (no branches of `φ^κ` are needed): if near `w₀`
+we write `φ = (w-w₀)^a φ₁`, `ψ = (w-w₀)^b ψ₁` with `φ₁(w₀) ψ₁(w₀) ≠ 0`, then
+`(w-w₀)(φψ' + κφ'ψ) = (w-w₀)^{a+b} [(b+κa) φ₁ψ₁ + (w-w₀)(φ₁ψ₁' + κφ₁'ψ₁)]`,
+so the bracket vanishes at `w₀`, which forces `a = b = 0`.
 
 Blueprint: `blueprint/modules/07-rigidity.md`.
 -/
@@ -1347,12 +5831,99 @@ open Complex Set Filter Topology
 
 namespace RudinDiag
 
+/-- `x · (n x^{n-1}) = n x^n`, also for `n = 0`. -/
+private lemma mul_natCast_mul_pow_pred_OneVar (x : ℂ) (n : ℕ) :
+    x * ((n : ℂ) * x ^ (n - 1)) = n * x ^ n := by
+  rcases n with _ | n
+  · simp
+  · rw [Nat.add_sub_cancel, pow_succ]
+    ring
+
+/-- If `φ = (w-w₀)^a g` near `w₀`, then `(w-w₀) φ' = (w-w₀)^a (a g + (w-w₀) g')` near `w₀`. -/
+private lemma eventually_sub_mul_deriv_OneVar {φ g : ℂ → ℂ} {w₀ : ℂ} {a : ℕ}
+    (hg : AnalyticAt ℂ g w₀) (hφ : ∀ᶠ w in 𝓝 w₀, φ w = (w - w₀) ^ a * g w) :
+    ∀ᶠ w in 𝓝 w₀,
+      (w - w₀) * deriv φ w = (w - w₀) ^ a * (a * g w + (w - w₀) * deriv g w) := by
+  have hφ' : φ =ᶠ[𝓝 w₀] fun w => (w - w₀) ^ a * g w := hφ
+  filter_upwards [hφ'.eventuallyEq_nhds, hg.eventually_analyticAt] with w hw hgw
+  have hd : HasDerivAt (fun w => (w - w₀) ^ a * g w)
+      (a * (w - w₀) ^ (a - 1) * 1 * g w + (w - w₀) ^ a * deriv g w) w :=
+    (((hasDerivAt_id w).sub_const w₀).fun_pow a).mul hgw.differentiableAt.hasDerivAt
+  rw [hw.deriv_eq, hd.deriv]
+  linear_combination g w * mul_natCast_mul_pow_pred_OneVar (w - w₀) a
+
+/-- The local step of Lemma 2.4: if neither `φ` nor `ψ` vanishes identically near `w₀` and
+`φψ' + κφ'ψ = 0` near `w₀`, then `φ(w₀) ψ(w₀) ≠ 0`. -/
+private lemma onevar_local_OneVar {κ : ℝ} (hκ : 0 < κ) {φ ψ : ℂ → ℂ} {w₀ : ℂ}
+    (hφ : AnalyticAt ℂ φ w₀) (hψ : AnalyticAt ℂ ψ w₀)
+    (hφ0 : ¬∀ᶠ w in 𝓝 w₀, φ w = 0) (hψ0 : ¬∀ᶠ w in 𝓝 w₀, ψ w = 0)
+    (h : ∀ᶠ w in 𝓝 w₀, φ w * deriv ψ w + κ * deriv φ w * ψ w = 0) :
+    φ w₀ * ψ w₀ ≠ 0 := by
+  obtain ⟨a, g₁, hg₁, hg₁0, hφg⟩ := hφ.exists_eventuallyEq_pow_smul_nonzero_iff.2 hφ0
+  obtain ⟨b, g₂, hg₂, hg₂0, hψg⟩ := hψ.exists_eventuallyEq_pow_smul_nonzero_iff.2 hψ0
+  simp only [smul_eq_mul] at hφg hψg
+  -- the bracket of the factorization
+  set B : ℂ → ℂ := fun w => ((b : ℂ) + κ * a) * (g₁ w * g₂ w) +
+    (w - w₀) * (g₁ w * deriv g₂ w + κ * deriv g₁ w * g₂ w) with hBdef
+  have hBc : ContinuousAt B w₀ := by
+    have h₁ := hg₁.continuousAt
+    have h₂ := hg₂.continuousAt
+    have h₁' := hg₁.deriv.continuousAt
+    have h₂' := hg₂.deriv.continuousAt
+    fun_prop
+  have hB : ∀ᶠ w in 𝓝[≠] w₀, B w = 0 := by
+    rw [eventually_nhdsWithin_iff]
+    filter_upwards [h, hφg, hψg, eventually_sub_mul_deriv_OneVar hg₁ hφg,
+      eventually_sub_mul_deriv_OneVar hg₂ hψg] with w hw hφw hψw h1w h2w hne
+    have hD : (w - w₀) ^ (a + b) ≠ 0 := pow_ne_zero _ (sub_ne_zero.2 hne)
+    have key : (w - w₀) ^ (a + b) * B w = 0 := by
+      simp only [hBdef]
+      linear_combination (w - w₀) * hw - φ w * h2w - κ * ψ w * h1w -
+        (w - w₀) ^ b * (b * g₂ w + (w - w₀) * deriv g₂ w) * hφw -
+        κ * (w - w₀) ^ a * (a * g₁ w + (w - w₀) * deriv g₁ w) * hψw
+    exact (mul_eq_zero.1 key).resolve_left hD
+  have hB0 : B w₀ = 0 :=
+    tendsto_nhds_unique (hBc.tendsto.mono_left nhdsWithin_le_nhds)
+      (tendsto_const_nhds.congr' (hB.mono fun _ hw => hw.symm))
+  have hsum : ((b : ℝ) + κ * a : ℝ) = 0 := by
+    have h' : ((b : ℂ) + κ * a) * (g₁ w₀ * g₂ w₀) = 0 := by
+      simpa [hBdef] using hB0
+    have h'' : (((b : ℝ) + κ * a : ℝ) : ℂ) = 0 := by
+      push_cast
+      exact (mul_eq_zero.1 h').resolve_right (mul_ne_zero hg₁0 hg₂0)
+    exact_mod_cast h''
+  have ha : a = 0 := by
+    have : (a : ℝ) = 0 := by
+      nlinarith [(Nat.cast_nonneg a : (0 : ℝ) ≤ a), (Nat.cast_nonneg b : (0 : ℝ) ≤ b)]
+    exact_mod_cast this
+  have hb : b = 0 := by
+    have : (b : ℝ) = 0 := by
+      nlinarith [(Nat.cast_nonneg a : (0 : ℝ) ≤ a), (Nat.cast_nonneg b : (0 : ℝ) ≤ b)]
+    exact_mod_cast this
+  subst ha hb
+  rw [hφg.self_of_nhds, hψg.self_of_nhds]
+  simpa using mul_ne_zero hg₁0 hg₂0
+
 /-- **Lemma 2.4.** -/
 theorem onevar {κ : ℝ} (hκ : 0 < κ) {φ ψ : ℂ → ℂ} (hφ : AnalyticOnNhd ℂ φ unitDisc)
     (hψ : AnalyticOnNhd ℂ ψ unitDisc)
     (h : ∀ w ∈ unitDisc, φ w * deriv ψ w + κ * deriv φ w * ψ w = 0) :
     (∀ w ∈ unitDisc, φ w * ψ w = 0) ∨ ∀ w ∈ unitDisc, φ w * ψ w ≠ 0 := by
-  sorry
+  by_cases hall : ∀ w ∈ unitDisc, φ w * ψ w = 0
+  · exact Or.inl hall
+  right
+  push Not at hall
+  obtain ⟨w₁, hw₁, hne⟩ := hall
+  have hpc : IsPreconnected unitDisc := (convex_ball 0 1).isPreconnected
+  have hφne : ∀ w₀ ∈ unitDisc, ¬∀ᶠ w in 𝓝 w₀, φ w = 0 := fun w₀ hw₀ hev => hne <| by
+    rw [hφ.eqOn_zero_of_preconnected_of_eventuallyEq_zero hpc hw₀ hev hw₁, Pi.zero_apply,
+      zero_mul]
+  have hψne : ∀ w₀ ∈ unitDisc, ¬∀ᶠ w in 𝓝 w₀, ψ w = 0 := fun w₀ hw₀ hev => hne <| by
+    rw [hψ.eqOn_zero_of_preconnected_of_eventuallyEq_zero hpc hw₀ hev hw₁, Pi.zero_apply,
+      mul_zero]
+  intro w₀ hw₀
+  refine onevar_local_OneVar hκ (hφ w₀ hw₀) (hψ w₀ hw₀) (hφne w₀ hw₀) (hψne w₀ hw₀) ?_
+  filter_upwards [Metric.isOpen_ball.mem_nhds hw₀] with w hw using h w hw
 
 end RudinDiag
 
@@ -1360,7 +5931,7 @@ end -- noncomputable section
 
 end -- module section
 
-/-! ## Module `RudinDiag.Basic.HolLog` (SHA-256 `631af04f65aae6d1…`) -/
+/-! ## Module `RudinDiag.Basic.HolLog` (SHA-256 `0dcf8ef2031f753e…`) -/
 
 section
 
@@ -1379,14 +5950,61 @@ Blueprint: `blueprint/modules/01-basic.md`.
 noncomputable section
 
 open Complex Set Filter Topology
+open scoped Real
 
 namespace RudinDiag
+
+/-- A continuous logarithm of a function analytic and nonzero at `z₁` is analytic at `z₁`:
+near `z₁` it differs from `ℓ(z₁) + log (f / f(z₁))` by a continuous function with values in
+`2πiℤ` that vanishes at `z₁`. -/
+private theorem analyticAt_of_continuousAt_exp_eq_HolLog {E : Type*} [NormedAddCommGroup E]
+    [NormedSpace ℂ E] {f ℓ : E → ℂ} {z₁ : E} (hf : AnalyticAt ℂ f z₁) (hℓ : ContinuousAt ℓ z₁)
+    (he : ∀ᶠ z in 𝓝 z₁, exp (ℓ z) = f z) (h0 : f z₁ ≠ 0) : AnalyticAt ℂ ℓ z₁ := by
+  set ψ : E → ℂ := fun z => ℓ z₁ + log (f z / f z₁)
+  have hψ : AnalyticAt ℂ ψ z₁ := by
+    refine analyticAt_const.add ((hf.div analyticAt_const h0).clog ?_)
+    simp [h0, Complex.one_mem_slitPlane]
+  have hcont : ContinuousAt (fun z => ℓ z - ψ z) z₁ := hℓ.sub hψ.continuousAt
+  have h00 : ℓ z₁ - ψ z₁ = 0 := by simp [ψ, h0]
+  have hsmall : ∀ᶠ z in 𝓝 z₁, ‖ℓ z - ψ z‖ < 2 * π := by
+    have h2 : ‖ℓ z₁ - ψ z₁‖ < 2 * π := by simp [h00, Real.pi_pos]
+    exact hcont.norm.eventually (eventually_lt_nhds h2)
+  have hfne : ∀ᶠ z in 𝓝 z₁, f z ≠ 0 := hf.continuousAt.eventually_ne h0
+  refine hψ.congr ?_
+  filter_upwards [hsmall, he, hfne] with z hz hez hfz
+  have hez₁ : exp (ℓ z₁) = f z₁ := he.self_of_nhds
+  have h1 : exp (ℓ z - ψ z) = 1 := by
+    rw [Complex.exp_sub, hez]
+    simp only [ψ, Complex.exp_add, Complex.exp_log (div_ne_zero hfz h0), hez₁]
+    field_simp
+  obtain ⟨n, hn⟩ := Complex.exp_eq_one_iff.1 h1
+  have hn0 : n = 0 := by
+    by_contra hn0
+    have h1n : (1 : ℝ) ≤ |(n : ℝ)| := by
+      rw [← Int.cast_abs]; exact_mod_cast Int.one_le_abs hn0
+    have : 2 * π ≤ ‖ℓ z - ψ z‖ := by
+      rw [hn, norm_mul, norm_mul, norm_mul, Complex.norm_intCast, Complex.norm_I, mul_one,
+        Complex.norm_ofNat, Complex.norm_real, Real.norm_of_nonneg Real.pi_pos.le]
+      nlinarith [Real.pi_pos]
+    linarith
+  rw [hn0, Int.cast_zero, zero_mul, sub_eq_zero] at hn
+  exact hn.symm
 
 theorem exists_analytic_log {E : Type*} [NormedAddCommGroup E] [NormedSpace ℂ E]
     {U : Set E} (hU : IsOpen U) (hc : Convex ℝ U) {f : E → ℂ} (hf : AnalyticOnNhd ℂ f U)
     (h0 : ∀ z ∈ U, f z ≠ 0) :
     ∃ ℓ : E → ℂ, AnalyticOnNhd ℂ ℓ U ∧ ∀ z ∈ U, exp (ℓ z) = f z := by
-  sorry
+  rcases U.eq_empty_or_nonempty with rfl | hne
+  · exact ⟨0, fun z hz => hz.elim, fun z hz => hz.elim⟩
+  have : ContractibleSpace U := hc.contractibleSpace hne
+  have hsc : IsSimplyConnected U := SimplyConnectedSpace.ofContractible U
+  obtain ⟨ℓ, hℓc, hℓe⟩ := Complex.exists_continuousOn_eqOn_exp_comp hsc hU hf.continuousOn
+    (fun ⟨z, hz, hfz⟩ => h0 z hz hfz)
+  refine ⟨ℓ, fun z hz => ?_, fun z hz => hℓe hz⟩
+  have he : ∀ᶠ y in 𝓝 z, exp (ℓ y) = f y :=
+    Filter.mem_of_superset (hU.mem_nhds hz) fun y hy => hℓe hy
+  exact analyticAt_of_continuousAt_exp_eq_HolLog (hf z hz) (hℓc.continuousAt (hU.mem_nhds hz)) he
+    (h0 z hz)
 
 end RudinDiag
 
@@ -1394,7 +6012,7 @@ end -- noncomputable section
 
 end -- module section
 
-/-! ## Module `RudinDiag.Rigidity` (SHA-256 `aff2d1b7da9cd8da…`) -/
+/-! ## Module `RudinDiag.Rigidity` (SHA-256 `446798dd6cc81c24…`) -/
 
 section
 
@@ -1408,6 +6026,14 @@ equivalent to the vanishing of the analytic function `h_q f` (`Operators.lean`).
 The paper's appeal to "a nontrivial analytic function in `𝔻²` has no isolated zeros" is
 replaced by a minimum-modulus argument (`not_isolated_zero`).
 
+## Proof outline (analytic form)
+
+* `g = f + q (z₁ - z₂) ∂₁f` satisfies `f ∂₂g + (q-1) g ∂₂f = q h_q f` (`slice_identity_Rigidity`);
+* Lemma 2.4 on the slices `f(z₁, ·)`, `g(z₁, ·)` and `g(z₁, z₁) = f(z₁, z₁)` give
+  `f(z₁, z₂) = 0 → f(z₁, z₁) = 0` (`diag_fst_of_zero_Rigidity`), and by the swap symmetry
+  `f(z₁, z₂) = 0 → f(z₂, z₂) = 0` (`diag_snd_of_zero_Rigidity`);
+* if `Df ≢ 0`, its zeros are isolated, so every zero of `f` would be isolated.
+
 Blueprint: `blueprint/modules/07-rigidity.md`.
 -/
 
@@ -1417,17 +6043,214 @@ open Complex Set Filter Topology Metric
 
 namespace RudinDiag
 
+/-! ### Elementary facts about the bidisc -/
+
+private lemma mem_bidisc_iff_Rigidity {z : ℂ × ℂ} : z ∈ bidisc ↔ z.1 ∈ unitDisc ∧ z.2 ∈ unitDisc := by
+  simp only [mem_ball_zero_iff, Prod.norm_def, max_lt_iff]
+
+private lemma mk_mem_bidisc_Rigidity {a b : ℂ} (ha : a ∈ unitDisc) (hb : b ∈ unitDisc) :
+    (a, b) ∈ bidisc :=
+  mem_bidisc_iff_Rigidity.2 ⟨ha, hb⟩
+
+private lemma swap_mem_bidisc_Rigidity {z : ℂ × ℂ} (hz : z ∈ bidisc) : z.swap ∈ bidisc :=
+  mem_bidisc_iff_Rigidity.2 ⟨(mem_bidisc_iff_Rigidity.1 hz).2, (mem_bidisc_iff_Rigidity.1 hz).1⟩
+
+/-- Slices `w ↦ u(z₁, w)` of a holomorphic function on the bidisc are holomorphic. -/
+private lemma analyticOnNhd_slice₂_Rigidity {u : ℂ × ℂ → ℂ} (hu : AnalyticOnNhd ℂ u bidisc) {z₁ : ℂ}
+    (hz₁ : z₁ ∈ unitDisc) : AnalyticOnNhd ℂ (fun w => u (z₁, w)) unitDisc := fun w hw =>
+  (hu (z₁, w) (mk_mem_bidisc_Rigidity hz₁ hw)).comp (analyticAt_const.prod analyticAt_id)
+
+/-! ### No isolated zeros in two variables -/
+
 /-- A holomorphic function of two variables has no isolated zeros. -/
 theorem not_isolated_zero {f : ℂ × ℂ → ℂ} {U : Set (ℂ × ℂ)} (hU : IsOpen U)
     (hf : AnalyticOnNhd ℂ f U) {z : ℂ × ℂ} (hz : z ∈ U) (h0 : f z = 0) :
     ∃ᶠ w in 𝓝[≠] z, f w = 0 := by
-  sorry
+  intro hne
+  rw [eventually_nhdsWithin_iff] at hne
+  obtain ⟨R, hR, hRsub⟩ := eventually_nhds_iff_ball.1 (hne.and (hU.mem_nhds hz))
+  set r := R / 2
+  have hr : 0 < r := half_pos hR
+  -- on the closed bidisc of radius `r` around `z`, `f` is defined and vanishes only at `z`
+  have hcl : ∀ z₁ w₂, ‖z₁ - z.1‖ ≤ r → ‖w₂ - z.2‖ ≤ r →
+      ((z₁, w₂) ≠ z → f (z₁, w₂) ≠ 0) ∧ (z₁, w₂) ∈ U := by
+    intro z₁ w₂ h1 h2
+    refine hRsub _ (closedBall_subset_ball (half_lt_self hR) ?_)
+    rw [mem_closedBall, Prod.dist_eq]
+    exact max_le (by rwa [dist_eq_norm]) (by rwa [dist_eq_norm])
+  have hcont₀ : ContinuousOn (fun w => ‖f (z.1, w)‖) (sphere z.2 r) := by
+    intro w hw
+    have hU' := (hcl z.1 w (by simp [hr.le]) (mem_sphere_iff_norm.1 hw).le).2
+    exact (((hf _ hU').continuousAt.comp (Continuous.prodMk_right z.1).continuousAt).norm
+      ).continuousWithinAt
+  -- the minimum `c` of `|f(z₁*, ·)|` on the circle `|w - z₂*| = r` is positive
+  obtain ⟨w₀, hw₀, hmin⟩ := (isCompact_sphere z.2 r).exists_isMinOn
+    (NormedSpace.sphere_nonempty.2 hr.le) hcont₀
+  set c := ‖f (z.1, w₀)‖
+  have hc : 0 < c := by
+    refine norm_pos_iff.2 ((hcl z.1 w₀ (by simp [hr.le]) (mem_sphere_iff_norm.1 hw₀).le).1 ?_)
+    intro heq
+    have h2 : w₀ = z.2 := congrArg Prod.snd heq
+    have := mem_sphere_iff_norm.1 hw₀
+    rw [h2, sub_self, norm_zero] at this
+    exact hr.ne this
+  -- tube lemma: `|f| > c/2` on `{z₁} × circle` for `z₁` near `z₁*`
+  have htube : ∀ᶠ z₁ in 𝓝 z.1, ∀ w ∈ sphere z.2 r, c / 2 < ‖f (z₁, w)‖ := by
+    refine (isCompact_sphere z.2 r).eventually_forall_of_forall_eventually fun w hw => ?_
+    have hU' := (hcl z.1 w (by simp [hr.le]) (mem_sphere_iff_norm.1 hw).le).2
+    have hlt : c / 2 < ‖f (z.1, w)‖ :=
+      (half_lt_self hc).trans_le (isMinOn_iff.1 hmin w hw)
+    exact (hf _ hU').continuousAt.norm.eventually (lt_mem_nhds hlt)
+  -- minimum modulus principle on the slices `f(z₁, ·)`, `z₁ ≠ z₁*`
+  have hlow : ∀ z₁, z₁ ≠ z.1 → ‖z₁ - z.1‖ ≤ r →
+      (∀ w ∈ sphere z.2 r, c / 2 < ‖f (z₁, w)‖) → c / 2 ≤ ‖f (z₁, z.2)‖ := by
+    intro z₁ hne1 hle hsph
+    have hnz : ∀ w ∈ closedBall z.2 r, f (z₁, w) ≠ 0 := fun w hw =>
+      (hcl z₁ w hle (mem_closedBall_iff_norm.1 hw)).1 fun heq => hne1 (congrArg Prod.fst heq)
+    have hdiff : DifferentiableOn ℂ (fun w => (f (z₁, w))⁻¹) (closure (ball z.2 r)) := by
+      rw [closure_ball _ hr.ne']
+      intro w hw
+      have hU' := (hcl z₁ w hle (mem_closedBall_iff_norm.1 hw)).2
+      have hd : DifferentiableAt ℂ (fun w => f (z₁, w)) w :=
+        (hf _ hU').differentiableAt.comp w ((differentiableAt_const _).prodMk differentiableAt_id)
+      exact (hd.inv (hnz w hw)).differentiableWithinAt
+    have hmax := Complex.norm_le_of_forall_mem_frontier_norm_le isBounded_ball
+      hdiff.diffContOnCl (C := (c / 2)⁻¹) (fun w hw => by
+        rw [frontier_ball _ hr.ne'] at hw
+        have h1 := hsph w hw
+        rw [norm_inv]
+        exact (inv_le_inv₀ ((half_pos hc).trans h1) (half_pos hc)).2 h1.le)
+      (subset_closure (mem_ball_self hr))
+    rw [norm_inv] at hmax
+    exact (inv_le_inv₀ (norm_pos_iff.2 (hnz _ (mem_closedBall_self hr.le))) (half_pos hc)).1 hmax
+  -- letting `z₁ → z₁*` gives `|f(z*)| ≥ c/2 > 0`
+  have hev : ∀ᶠ z₁ in 𝓝[≠] z.1, c / 2 ≤ ‖f (z₁, z.2)‖ := by
+    rw [eventually_nhdsWithin_iff]
+    filter_upwards [htube, closedBall_mem_nhds z.1 hr] with z₁ h1 h2 hne1
+    exact hlow z₁ hne1 (mem_closedBall_iff_norm.1 h2) h1
+  have hcz : ContinuousAt (fun z₁ => ‖f (z₁, z.2)‖) z.1 :=
+    ((hf z hz).continuousAt.comp (Continuous.prodMk_left z.2).continuousAt).norm
+  have hge := ge_of_tendsto (hcz.tendsto.mono_left nhdsWithin_le_nhds) hev
+  simp only [Prod.mk.eta, h0, norm_zero] at hge
+  linarith
+
+/-! ### Lemma 2.5, analytic form -/
+
+/-- The auxiliary function `g = f + q (z₁ - z₂) ∂₁f` of Lemma 2.5. -/
+private def gAux_Rigidity (q : ℝ) (f : ℂ × ℂ → ℂ) (x : ℂ × ℂ) : ℂ :=
+  f x + q * (x.1 - x.2) * d₁ f x
+
+private lemma analyticOnNhd_gAux_Rigidity {q : ℝ} {f : ℂ × ℂ → ℂ} (hf : AnalyticOnNhd ℂ f bidisc) :
+    AnalyticOnNhd ℂ (gAux_Rigidity q f) bidisc := by
+  intro x hx
+  have hδ : AnalyticAt ℂ (fun x : ℂ × ℂ => x.1 - x.2) x := analyticAt_fst.sub analyticAt_snd
+  exact (hf x hx).add ((analyticAt_const.mul hδ).mul (analyticOnNhd_d₁ isOpen_ball hf x hx))
+
+/-- The slice derivative of a holomorphic function, as a `HasDerivAt` statement. -/
+private lemma hasDerivAt_slice₂_Rigidity {u : ℂ × ℂ → ℂ} {z₁ w : ℂ} (hu : AnalyticAt ℂ u (z₁, w)) :
+    HasDerivAt (fun v => u (z₁, v)) (d₂ u (z₁, w)) w := by
+  have hd : DifferentiableAt ℂ (fun v => u (z₁, v)) w :=
+    hu.differentiableAt.comp w ((differentiableAt_const _).prodMk differentiableAt_id)
+  have := deriv_slice₂ hu
+  dsimp only at this
+  rw [← this]
+  exact hd.hasDerivAt
+
+/-- The identity `f ∂₂g + (q-1) g ∂₂f = q h_q f`, read on the slice `w ↦ (z₁, w)`. -/
+private lemma slice_identity_Rigidity {q : ℝ} {f : ℂ × ℂ → ℂ} (hf : AnalyticOnNhd ℂ f bidisc)
+    (hh : ∀ z ∈ bidisc, hq q f z = 0) {z₁ w : ℂ} (hz : (z₁, w) ∈ bidisc) :
+    f (z₁, w) * deriv (fun v => gAux_Rigidity q f (z₁, v)) w +
+      ((q - 1 : ℝ) : ℂ) * deriv (fun v => f (z₁, v)) w * gAux_Rigidity q f (z₁, w) = 0 := by
+  have hfz := hf _ hz
+  have hdg : HasDerivAt (fun v => gAux_Rigidity q f (z₁, v))
+      (d₂ f (z₁, w) + ((q : ℂ) * -1 * d₁ f (z₁, w) + q * (z₁ - w) * d₂ (d₁ f) (z₁, w))) w :=
+    (hasDerivAt_slice₂_Rigidity hfz).add ((((hasDerivAt_id w).const_sub z₁).const_mul (q : ℂ)).mul
+      (hasDerivAt_slice₂_Rigidity (analyticOnNhd_d₁ isOpen_ball hf _ hz)))
+  have hcomm : d₁ (d₂ f) (z₁, w) = d₂ (d₁ f) (z₁, w) :=
+    d₁_d₂_comm (hfz.contDiffAt.restrict_scalars ℝ)
+  have hhz := hh _ hz
+  rw [hdg.deriv, (hasDerivAt_slice₂_Rigidity hfz).deriv]
+  simp only [hq, Lop, gAux_Rigidity] at hhz ⊢
+  push_cast
+  linear_combination (q : ℂ) * hhz - (q : ℂ) * f (z₁, w) * (z₁ - w) * hcomm
+
+/-- Step 2 of Lemma 2.5: `f(z₁, z₂) = 0 → f(z₁, z₁) = 0`. -/
+private lemma diag_fst_of_zero_Rigidity {q : ℝ} (hq1 : 1 < q) {f : ℂ × ℂ → ℂ}
+    (hf : AnalyticOnNhd ℂ f bidisc) (hh : ∀ z ∈ bidisc, hq q f z = 0) {z : ℂ × ℂ}
+    (hz : z ∈ bidisc) (h0 : f z = 0) : f (z.1, z.1) = 0 := by
+  obtain ⟨z₁, z₂⟩ := z
+  obtain ⟨hz₁, hz₂⟩ := mem_bidisc_iff_Rigidity.1 hz
+  dsimp only at hz₁ hz₂ ⊢
+  rcases onevar (sub_pos.2 hq1) (analyticOnNhd_slice₂_Rigidity hf hz₁)
+      (analyticOnNhd_slice₂_Rigidity (analyticOnNhd_gAux_Rigidity hf) hz₁)
+      (fun w hw => slice_identity_Rigidity hf hh (mk_mem_bidisc_Rigidity hz₁ hw)) with h | h
+  · have := h z₁ hz₁
+    simp only [gAux_Rigidity, sub_self, mul_zero, zero_mul, add_zero] at this
+    exact mul_self_eq_zero.1 this
+  · exact absurd (by rw [h0, zero_mul]) (h z₂ hz₂)
+
+/-- Step 3 of Lemma 2.5 (swap symmetry): `f(z₁, z₂) = 0 → f(z₂, z₂) = 0`. -/
+private lemma diag_snd_of_zero_Rigidity {q : ℝ} (hq1 : 1 < q) {f : ℂ × ℂ → ℂ}
+    (hf : AnalyticOnNhd ℂ f bidisc) (hh : ∀ z ∈ bidisc, hq q f z = 0) {z : ℂ × ℂ}
+    (hz : z ∈ bidisc) (h0 : f z = 0) : f (z.2, z.2) = 0 := by
+  have hf' : AnalyticOnNhd ℂ (fun x : ℂ × ℂ => f x.swap) bidisc := fun x hx =>
+    (hf _ (swap_mem_bidisc_Rigidity hx)).comp (analyticAt_snd.prod analyticAt_fst)
+  have hh' : ∀ x ∈ bidisc, hq q (fun x : ℂ × ℂ => f x.swap) x = 0 := fun x hx => by
+    rw [hq_swap (hf _ (swap_mem_bidisc_Rigidity hx)), hh _ (swap_mem_bidisc_Rigidity hx), neg_zero]
+  exact diag_fst_of_zero_Rigidity hq1 hf' hh' (swap_mem_bidisc_Rigidity hz) (by rwa [Prod.swap_swap])
 
 /-- **Lemma 2.5**, analytic form: `h_q f ≡ 0` on `𝔻²` forces `Df ≡ 0` or `f` zero-free. -/
 theorem rigidity {q : ℝ} (hq1 : 1 < q) {f : ℂ × ℂ → ℂ} (hf : AnalyticOnNhd ℂ f bidisc)
     (hh : ∀ z ∈ bidisc, hq q f z = 0) :
     (∀ w ∈ unitDisc, f (w, w) = 0) ∨ ∀ z ∈ bidisc, f z ≠ 0 := by
-  sorry
+  by_cases hD : ∀ w ∈ unitDisc, f (w, w) = 0
+  · exact Or.inl hD
+  right
+  push Not at hD
+  obtain ⟨w₁, hw₁, hDw₁⟩ := hD
+  have hDa : AnalyticOnNhd ℂ (fun w => f (w, w)) unitDisc := fun w hw =>
+    (hf (w, w) (mk_mem_bidisc_Rigidity hw hw)).comp (f := fun v : ℂ => (v, v))
+      (analyticAt_id.prod analyticAt_id)
+  -- the zeros of `Df` are isolated
+  have hdisc : ∀ w₀ ∈ unitDisc, ∀ᶠ w in 𝓝[≠] w₀, f (w, w) ≠ 0 := by
+    intro w₀ hw₀
+    refine (hDa w₀ hw₀).eventually_eq_zero_or_eventually_ne_zero.resolve_left fun h => hDw₁ ?_
+    exact hDa.eqOn_zero_of_preconnected_of_eventuallyEq_zero (convex_ball 0 1).isPreconnected
+      hw₀ h hw₁
+  -- hence every zero of `f` would be isolated
+  intro z hz h0
+  obtain ⟨hz₁, hz₂⟩ := mem_bidisc_iff_Rigidity.1 hz
+  have e1 := (continuous_fst.tendsto z).eventually (eventually_nhdsWithin_iff.1 (hdisc z.1 hz₁))
+  have e2 := (continuous_snd.tendsto z).eventually (eventually_nhdsWithin_iff.1 (hdisc z.2 hz₂))
+  refine not_isolated_zero isOpen_ball hf hz h0 ?_
+  rw [eventually_nhdsWithin_iff]
+  filter_upwards [e1, e2, isOpen_ball.mem_nhds hz] with w hw1 hw2 hwB hne hfw
+  refine hne (Prod.ext ?_ ?_)
+  · by_contra hc
+    exact hw1 hc (diag_fst_of_zero_Rigidity hq1 hf hh hwB hfw)
+  · by_contra hc
+    exact hw2 hc (diag_snd_of_zero_Rigidity hq1 hf hh hwB hfw)
+
+/-! ### Lemma 2.5 as stated in the paper -/
+
+/-- The branch hypothesis forces `h_q f = 0` at every point of `𝔻² ∩ {f ≠ 0}`. -/
+private lemma hq_eq_zero_of_branches_Rigidity {q : ℝ} (hq1 : 1 < q) {f : ℂ × ℂ → ℂ}
+    (hf : AnalyticOnNhd ℂ f bidisc)
+    (hL : ∀ V : Set (ℂ × ℂ), IsOpen V → V ⊆ bidisc → (∀ z ∈ V, f z ≠ 0) →
+      ∀ ℓ : ℂ × ℂ → ℂ, AnalyticOnNhd ℂ ℓ V → (∀ z ∈ V, exp (ℓ z) = f z) →
+        ∀ z ∈ V, Lop (-1) 1 (fun x => exp (q * ℓ x)) z = 0)
+    {z : ℂ × ℂ} (hz : z ∈ bidisc ∩ f ⁻¹' {0}ᶜ) : hq q f z = 0 := by
+  have hS : IsOpen (bidisc ∩ f ⁻¹' {0}ᶜ) :=
+    hf.continuousOn.isOpen_inter_preimage isOpen_ball isOpen_compl_singleton
+  obtain ⟨ε, hε, hball⟩ := Metric.isOpen_iff.1 hS z hz
+  have hsub : ball z ε ⊆ bidisc := fun x hx => (hball hx).1
+  have hne : ∀ x ∈ ball z ε, f x ≠ 0 := fun x hx => (hball hx).2
+  have hfV : AnalyticOnNhd ℂ f (ball z ε) := hf.mono hsub
+  obtain ⟨ℓ, hℓ, hexp⟩ := exists_analytic_log isOpen_ball (convex_ball z ε) hfV hne
+  have hL0 := hL (ball z ε) isOpen_ball hsub hne ℓ hℓ hexp z (mem_ball_self hε)
+  rw [Lop_exp_mul_log isOpen_ball hfV hℓ hexp (mem_ball_self hε)] at hL0
+  have hq0 : (q : ℂ) ≠ 0 := ofReal_ne_zero.2 (by linarith)
+  exact (mul_eq_zero.1 hL0).resolve_left (mul_ne_zero hq0 (exp_ne_zero _))
 
 /-- **Lemma 2.5**, as stated in the paper: the hypothesis is that `𝓛(F) = 0` on every open
 `V ⊆ 𝔻² ∩ {f ≠ 0}` for every local branch `F = exp(q ℓ)` of `f^q` (`exp ℓ = f` on `V`). -/
@@ -1437,7 +6260,18 @@ theorem rigidity_of_branches {q : ℝ} (hq1 : 1 < q) {f : ℂ × ℂ → ℂ}
       ∀ ℓ : ℂ × ℂ → ℂ, AnalyticOnNhd ℂ ℓ V → (∀ z ∈ V, exp (ℓ z) = f z) →
         ∀ z ∈ V, Lop (-1) 1 (fun x => exp (q * ℓ x)) z = 0) :
     (∀ w ∈ unitDisc, f (w, w) = 0) ∨ ∀ z ∈ bidisc, f z ≠ 0 := by
-  sorry
+  by_cases hex : ∃ z₀ ∈ bidisc, f z₀ ≠ 0
+  · obtain ⟨z₀, hz₀, hfz₀⟩ := hex
+    refine rigidity hq1 hf fun z hz => ?_
+    have hS : IsOpen (bidisc ∩ f ⁻¹' {0}ᶜ) :=
+      hf.continuousOn.isOpen_inter_preimage isOpen_ball isOpen_compl_singleton
+    have hev : hq q f =ᶠ[𝓝 z₀] 0 := by
+      filter_upwards [hS.mem_nhds ⟨hz₀, hfz₀⟩] with x hx
+      exact hq_eq_zero_of_branches_Rigidity hq1 hf hL hx
+    exact (analyticOnNhd_hq isOpen_ball hf).eqOn_zero_of_preconnected_of_eventuallyEq_zero
+      (convex_ball 0 1).isPreconnected hz₀ hev hz
+  · push Not at hex
+    exact Or.inl fun w hw => hex _ (mk_mem_bidisc_Rigidity hw hw)
 
 end RudinDiag
 
@@ -1445,7 +6279,7 @@ end -- noncomputable section
 
 end -- module section
 
-/-! ## Module `RudinDiag.Basic.HardyBergman` (SHA-256 `a7f3ec12cfcf958c…`) -/
+/-! ## Module `RudinDiag.Basic.HardyBergman` (SHA-256 `cdb336e65fc58568…`) -/
 
 section
 
@@ -1483,29 +6317,55 @@ theorem lintegral_le_hardyNormPow {d : ℕ} {p : ℝ} (f : (Fin d → ℂ) → �
 /-- The norms only see values in the (poly)disc. -/
 theorem hardyNormPow₂_congr {p : ℝ} {f g : ℂ × ℂ → ℂ} (h : Set.EqOn f g bidisc) :
     hardyNormPow₂ p f = hardyNormPow₂ p g := by
-  sorry
+  refine iSup_congr fun r => iSup_congr fun hr => lintegral_congr_ae ?_
+  filter_upwards [ae_torusMeasure₂_norm_eq_one] with z hz
+  have hmem : r • z ∈ bidisc := by
+    rw [mem_ball_zero_iff, norm_smul, Prod.norm_def, hz.1, hz.2, max_self, mul_one,
+      Real.norm_of_nonneg hr.1.le]
+    exact hr.2
+  rw [h hmem]
 
 theorem hardyNormPow_congr {d : ℕ} {p : ℝ} {f g : (Fin d → ℂ) → ℂ}
     (h : Set.EqOn f g (polydisc d)) : hardyNormPow d p f = hardyNormPow d p g := by
-  sorry
+  refine iSup_congr fun r => iSup_congr fun hr => lintegral_congr_ae ?_
+  filter_upwards [ae_torusMeasure_norm_eq_one d] with z hz
+  have hz1 : ‖z‖ ≤ 1 := (pi_norm_le_iff_of_nonneg zero_le_one).2 fun j => (hz j).le
+  have hmem : r • z ∈ polydisc d := by
+    rw [mem_ball_zero_iff, norm_smul, Real.norm_of_nonneg hr.1.le]
+    calc r * ‖z‖ ≤ r * 1 := mul_le_mul_of_nonneg_left hz1 hr.1.le
+      _ < 1 := by rw [mul_one]; exact hr.2
+  rw [h hmem]
 
 theorem bergmanNormPow_congr {k : ℕ} {p : ℝ} {g₁ g₂ : ℂ → ℂ} (h : Set.EqOn g₁ g₂ unitDisc) :
     bergmanNormPow k p g₁ = bergmanNormPow k p g₂ := by
-  sorry
+  refine lintegral_congr_ae ?_
+  filter_upwards [ae_weightedDiskMeasure_mem] with w hw
+  rw [h hw]
 
 /-- Homogeneity of the Hardy norm. -/
 theorem hardyNormPow_smul {d : ℕ} {p : ℝ} (hp : 0 ≤ p) (c : ℂ) (f : (Fin d → ℂ) → ℂ) :
     hardyNormPow d p (fun z => c * f z) = ‖c‖ₑ ^ p * hardyNormPow d p f := by
-  sorry
+  have hne : ‖c‖ₑ ^ p ≠ ⊤ := ENNReal.rpow_ne_top_of_nonneg hp enorm_ne_top
+  simp_rw [hardyNormPow, enorm_mul, ENNReal.mul_rpow_of_nonneg _ _ hp,
+    lintegral_const_mul' _ _ hne, ENNReal.mul_iSup]
 
 /-- The diagonal restriction of a holomorphic function is holomorphic. -/
 theorem analyticOnNhd_diag₂ {f : ℂ × ℂ → ℂ} (hf : AnalyticOnNhd ℂ f bidisc) :
     AnalyticOnNhd ℂ (diag₂ f) unitDisc := by
-  sorry
+  intro w hw
+  have hmem : (w, w) ∈ bidisc := by
+    rw [mem_ball_zero_iff] at hw ⊢
+    rw [Prod.norm_def, max_self]; exact hw
+  exact (hf _ hmem).comp (f := fun x : ℂ => (x, x)) (analyticAt_id.prod analyticAt_id)
 
 theorem analyticOnNhd_diag {d : ℕ} {f : (Fin d → ℂ) → ℂ} (hf : AnalyticOnNhd ℂ f (polydisc d)) :
     AnalyticOnNhd ℂ (diag f) unitDisc := by
-  sorry
+  intro w hw
+  have hmem : (fun _ : Fin d => w) ∈ polydisc d := by
+    rw [mem_ball_zero_iff] at hw ⊢
+    exact (pi_norm_const_le w).trans_lt hw
+  exact (hf _ hmem).comp (f := fun x : ℂ => fun _ : Fin d => x)
+    (AnalyticAt.pi fun _ => analyticAt_id)
 
 /-- A measurable extension used for Fatou's lemma in `r`. -/
 theorem measurable_indicator_unitDisc {g : ℂ → ℂ} (hg : ContinuousOn g unitDisc) :
@@ -1514,25 +6374,208 @@ theorem measurable_indicator_unitDisc {g : ℂ → ℂ} (hg : ContinuousOn g uni
   rw [← Set.piecewise_eq_indicator]
   exact hg.measurable_piecewise continuousOn_const measurableSet_ball
 
+/-- The weight `W_k(v/r) ≤ W_k(v)` for `|v| < r ≤ 1`. -/
+private theorem diskWeight_inv_mul_le_HardyBergman {k : ℕ} (hk : 2 ≤ k) {r : ℝ} (hr0 : 0 < r) (hr1 : r ≤ 1)
+    {v : ℂ} (hv : ‖v‖ < r) : diskWeight k ((r : ℂ)⁻¹ * v) ≤ diskWeight k v := by
+  have hk1 : (0 : ℝ) ≤ (k : ℝ) - 1 := by
+    have : (2 : ℝ) ≤ k := by exact_mod_cast hk
+    linarith
+  have hn : ‖(r : ℂ)⁻¹ * v‖ = ‖v‖ / r := by
+    rw [norm_mul, norm_inv, Complex.norm_real, Real.norm_of_nonneg hr0.le, inv_mul_eq_div]
+  have h1 : ‖v‖ / r < 1 := (div_lt_one hr0).2 hv
+  have h2 : ‖v‖ ≤ ‖v‖ / r := le_div_self (norm_nonneg v) hr0 hr1
+  have h0 : 0 ≤ ‖v‖ / r := div_nonneg (norm_nonneg v) hr0.le
+  unfold diskWeight
+  rw [hn]
+  refine mul_le_mul_of_nonneg_left (pow_le_pow_left₀ ?_ ?_ _) hk1
+  · nlinarith
+  · nlinarith [norm_nonneg v]
+
 /-- Dilation bound for the weighted Bergman integrals. -/
 theorem lintegral_dilation_le {k : ℕ} (hk : 2 ≤ k) (g : ℂ → ℂ) {p r : ℝ} (hr0 : 0 < r)
     (hr1 : r ≤ 1) :
     ∫⁻ w, ‖g (r * w)‖ₑ ^ p ∂weightedDiskMeasure k ≤
       (ENNReal.ofReal (r ^ 2))⁻¹ * bergmanNormPow k p g := by
-  sorry
+  set F : ℂ → ℝ≥0∞ := fun v => ‖g v‖ₑ ^ p
+  set W : ℂ → ℝ≥0∞ := fun v => ENNReal.ofReal (diskWeight k v)
+  set H : ℂ → ℝ≥0∞ := (ball (0 : ℂ) r).indicator fun v => W ((r : ℂ)⁻¹ * v) * F v
+  have hr' : (r : ℂ) ≠ 0 := by exact_mod_cast hr0.ne'
+  have hH : ∀ w, H ((r : ℂ) * w) = unitDisc.indicator (fun w => W w * F ((r : ℂ) * w)) w := by
+    intro w
+    have hiff : (r : ℂ) * w ∈ ball (0 : ℂ) r ↔ w ∈ unitDisc := by
+      simp only [mem_ball_zero_iff, norm_mul, Complex.norm_real, Real.norm_of_nonneg hr0.le]
+      constructor
+      · intro h; nlinarith [norm_nonneg w]
+      · intro h; nlinarith [norm_nonneg w]
+    simp only [H]
+    by_cases hw : w ∈ unitDisc
+    · rw [Set.indicator_of_mem (hiff.2 hw), Set.indicator_of_mem hw, ← mul_assoc,
+        inv_mul_cancel₀ hr', one_mul]
+    · rw [Set.indicator_of_notMem (mt hiff.1 hw), Set.indicator_of_notMem hw]
+  have hle : ∀ v, H v ≤ unitDisc.indicator (fun v => W v * F v) v := by
+    intro v
+    simp only [H]
+    by_cases hv : v ∈ ball (0 : ℂ) r
+    · have hv1 : v ∈ unitDisc := ball_subset_ball hr1 hv
+      rw [Set.indicator_of_mem hv, Set.indicator_of_mem hv1]
+      refine mul_le_mul_left (ENNReal.ofReal_le_ofReal ?_) _
+      exact diskWeight_inv_mul_le_HardyBergman hk hr0 hr1 (mem_ball_zero_iff.1 hv)
+    · rw [Set.indicator_of_notMem hv]; exact bot_le
+  calc ∫⁻ w, ‖g (r * w)‖ₑ ^ p ∂weightedDiskMeasure k
+      = (ENNReal.ofReal π)⁻¹ * ∫⁻ w, H ((r : ℂ) * w) := by
+        rw [lintegral_weightedDiskMeasure, diskMeasure, lintegral_smul_measure, smul_eq_mul,
+          ← lintegral_indicator measurableSet_ball]
+        simp_rw [hH]
+        rfl
+    _ = (ENNReal.ofReal π)⁻¹ * (ENNReal.ofReal (r ^ 2)⁻¹ * ∫⁻ v, H v) := by
+        rw [lintegral_comp_ofReal_mul hr0]
+    _ ≤ (ENNReal.ofReal π)⁻¹ * (ENNReal.ofReal (r ^ 2)⁻¹ *
+          ∫⁻ v, unitDisc.indicator (fun v => W v * F v) v) := by
+        gcongr with v
+        exact hle v
+    _ = (ENNReal.ofReal (r ^ 2))⁻¹ * bergmanNormPow k p g := by
+        rw [bergmanNormPow, lintegral_weightedDiskMeasure, diskMeasure, lintegral_smul_measure,
+          smul_eq_mul, lintegral_indicator measurableSet_ball,
+          ENNReal.ofReal_inv_of_pos (by positivity)]
+        ring
+
+private theorem ofReal_mul_mem_unitDisc_HardyBergman {r : ℝ} (hr : |r| ≤ 1) {w : ℂ} (hw : w ∈ unitDisc) :
+    (r : ℂ) * w ∈ unitDisc := by
+  rw [mem_ball_zero_iff] at hw ⊢
+  rw [norm_mul, Complex.norm_real, Real.norm_eq_abs]
+  calc |r| * ‖w‖ ≤ 1 * ‖w‖ := mul_le_mul_of_nonneg_right hr (norm_nonneg w)
+    _ < 1 := by rw [one_mul]; exact hw
+
+private theorem eventually_mem_Ioo_nhdsLT_one_HardyBergman : ∀ᶠ r in 𝓝[<] (1 : ℝ), r ∈ Ioo (0 : ℝ) 1 :=
+  Ioo_mem_nhdsLT zero_lt_one
+
+private theorem abs_le_one_of_mem_Ioo_HardyBergman {r : ℝ} (hr : r ∈ Ioo (0 : ℝ) 1) : |r| ≤ 1 := by
+  rw [abs_of_pos hr.1]; exact hr.2.le
 
 /-- Fatou's lemma for dilations of a function continuous on the disc. -/
 theorem bergmanNormPow_le_liminf {k : ℕ} {g : ℂ → ℂ} (hg : ContinuousOn g unitDisc) {p : ℝ}
-    (hp : 0 < p) :
+    (_hp : 0 < p) :
     bergmanNormPow k p g ≤
       liminf (fun r : ℝ => ∫⁻ w, ‖g (r * w)‖ₑ ^ p ∂weightedDiskMeasure k) (𝓝[<] 1) := by
-  sorry
+  set G := unitDisc.indicator g
+  have hG : Measurable G := measurable_indicator_unitDisc hg
+  have hmeas : ∀ r : ℝ, AEMeasurable (fun w => ‖G (r * w)‖ₑ ^ p) (weightedDiskMeasure k) :=
+    fun r => ((hG.comp (measurable_const_mul _)).enorm.pow_const p).aemeasurable
+  have hev := eventually_mem_Ioo_nhdsLT_one_HardyBergman
+  have hlim : ∀ᵐ w ∂weightedDiskMeasure k,
+      liminf (fun r : ℝ => ‖G (r * w)‖ₑ ^ p) (𝓝[<] 1) = ‖g w‖ₑ ^ p := by
+    filter_upwards [ae_weightedDiskMeasure_mem] with w hw
+    refine Tendsto.liminf_eq ?_
+    have h1 : Tendsto (fun r : ℝ => (r : ℂ) * w) (𝓝[<] 1) (𝓝 w) :=
+      tendsto_nhdsWithin_of_tendsto_nhds
+        ((continuous_ofReal.mul continuous_const).tendsto' 1 w (by simp))
+    have h2 : Tendsto (fun r : ℝ => g (r * w)) (𝓝[<] 1) (𝓝 (g w)) :=
+      (hg.continuousAt (isOpen_ball.mem_nhds hw)).tendsto.comp h1
+    have h3 : (fun r : ℝ => ‖G (r * w)‖ₑ ^ p) =ᶠ[𝓝[<] 1] fun r => ‖g (r * w)‖ₑ ^ p := by
+      filter_upwards [hev] with r hr
+      simp only [G]
+      rw [Set.indicator_of_mem (ofReal_mul_mem_unitDisc_HardyBergman (abs_le_one_of_mem_Ioo_HardyBergman hr) hw)]
+    exact Tendsto.congr' h3.symm
+      ((ENNReal.continuous_rpow_const.tendsto _).comp (continuous_enorm.tendsto _ |>.comp h2))
+  have hint : (fun r : ℝ => ∫⁻ w, ‖G (r * w)‖ₑ ^ p ∂weightedDiskMeasure k) =ᶠ[𝓝[<] 1]
+      fun r => ∫⁻ w, ‖g (r * w)‖ₑ ^ p ∂weightedDiskMeasure k := by
+    filter_upwards [hev] with r hr
+    refine lintegral_congr_ae ?_
+    filter_upwards [ae_weightedDiskMeasure_mem] with w hw
+    simp only [G]
+    rw [Set.indicator_of_mem (ofReal_mul_mem_unitDisc_HardyBergman (abs_le_one_of_mem_Ioo_HardyBergman hr) hw)]
+  calc bergmanNormPow k p g
+      = ∫⁻ w, liminf (fun r : ℝ => ‖G (r * w)‖ₑ ^ p) (𝓝[<] 1) ∂weightedDiskMeasure k :=
+        (lintegral_congr_ae hlim).symm
+    _ ≤ liminf (fun r : ℝ => ∫⁻ w, ‖G (r * w)‖ₑ ^ p ∂weightedDiskMeasure k) (𝓝[<] 1) :=
+        lintegral_liminf_le' hmeas
+    _ = _ := Filter.liminf_congr hint
 
 theorem tendsto_bergman_dilation {k : ℕ} (hk : 2 ≤ k) {g : ℂ → ℂ}
     (hg : ContinuousOn g unitDisc) {p : ℝ} (hp : 0 < p) :
     Tendsto (fun r : ℝ => ∫⁻ w, ‖g (r * w)‖ₑ ^ p ∂weightedDiskMeasure k) (𝓝[<] 1)
       (𝓝 (bergmanNormPow k p g)) := by
-  sorry
+  set N := bergmanNormPow k p g
+  have hup : Tendsto (fun r : ℝ => (ENNReal.ofReal (r ^ 2))⁻¹ * N) (𝓝[<] 1) (𝓝 N) := by
+    have h1 : Tendsto (fun r : ℝ => ENNReal.ofReal (r ^ 2)) (𝓝[<] 1) (𝓝 1) :=
+      tendsto_nhdsWithin_of_tendsto_nhds
+        ((ENNReal.continuous_ofReal.comp (continuous_pow 2)).tendsto' 1 1 (by simp))
+    have h2 := tendsto_inv_iff.2 h1
+    rw [inv_one] at h2
+    simpa using ENNReal.Tendsto.mul_const h2 (Or.inl one_ne_zero)
+  refine tendsto_of_le_liminf_of_limsup_le (bergmanNormPow_le_liminf hg hp) ?_
+  calc limsup (fun r : ℝ => ∫⁻ w, ‖g (r * w)‖ₑ ^ p ∂weightedDiskMeasure k) (𝓝[<] 1)
+      ≤ limsup (fun r : ℝ => (ENNReal.ofReal (r ^ 2))⁻¹ * N) (𝓝[<] 1) := by
+        refine limsup_le_limsup ?_
+        filter_upwards [eventually_mem_Ioo_nhdsLT_one_HardyBergman] with r hr
+        exact lintegral_dilation_le hk g hr.1 hr.2.le
+    _ = N := hup.limsup_eq
+
+/-! ### The Poisson kernel -/
+
+/-- A function continuous on an open neighbourhood of `𝕋` is `m`-a.e. strongly measurable. -/
+private theorem aestronglyMeasurable_circleMeasure_of_continuousOn_HardyBergman {E : Type*} [TopologicalSpace E]
+    [TopologicalSpace.PseudoMetrizableSpace E] {F : ℂ → E} {U : Set ℂ} (hU : IsOpen U)
+    (hT : ∀ z : ℂ, ‖z‖ = 1 → z ∈ U) (hF : ContinuousOn F U) :
+    AEStronglyMeasurable F circleMeasure := by
+  have h := hF.aestronglyMeasurable (μ := circleMeasure) hU.measurableSet
+  rwa [Measure.restrict_eq_self_of_ae_mem
+    (ae_circleMeasure_norm_eq_one.mono fun z hz => hT z hz)] at h
+
+/-- Mathlib's Poisson kernel centred at `0` agrees with `poisson` on the unit circle. -/
+private theorem poissonKernel_zero_eq_poisson_HardyBergman {w ζ : ℂ} (hζ : ‖ζ‖ = 1) :
+    poissonKernel 0 w ζ = poisson w ζ := by
+  simp [poissonKernel, poisson, hζ]
+
+private theorem poisson_nonneg_HardyBergman {w : ℂ} (hw : ‖w‖ ≤ 1) (ζ : ℂ) : 0 ≤ poisson w ζ := by
+  unfold poisson
+  have : 0 ≤ 1 - ‖w‖ ^ 2 := by nlinarith [norm_nonneg w]
+  positivity
+
+private theorem measurable_poisson_HardyBergman : Measurable fun p : ℂ × ℂ => poisson p.1 p.2 := by
+  unfold poisson
+  fun_prop
+
+private theorem measurable_poisson_right_HardyBergman (w : ℂ) : Measurable (poisson w) := by
+  unfold poisson
+  fun_prop
+
+private theorem continuousOn_poissonKernel_zero_HardyBergman (w : ℂ) :
+    ContinuousOn (poissonKernel 0 w) {ζ | ‖w‖ < ‖ζ‖} := by
+  intro ζ hζ
+  have hne : ζ - 0 - (w - 0) ≠ 0 := by
+    intro h
+    simp only [sub_zero, sub_eq_zero] at h
+    rw [h] at hζ
+    exact lt_irrefl ‖w‖ hζ
+  unfold poissonKernel
+  exact (ContinuousAt.div (by fun_prop) (by fun_prop) (by positivity)).continuousWithinAt
+
+/-- The Poisson kernel has total mass one. -/
+private theorem integral_poisson_circleMeasure_HardyBergman {w : ℂ} (hw : ‖w‖ < 1) :
+    ∫ ζ, poisson w ζ ∂circleMeasure = 1 := by
+  have h := (differentiableOn_const (c := (1 : ℂ)) (s := closure (ball (0 : ℂ) 1))).diffContOnCl
+    |>.circleAverage_poissonKernel_smul (c := 0) (mem_ball_zero_iff.2 hw)
+  have hmeas : AEStronglyMeasurable (poissonKernel 0 w • fun _ : ℂ => (1 : ℂ)) circleMeasure := by
+    refine aestronglyMeasurable_circleMeasure_of_continuousOn_HardyBergman (U := {ζ | ‖w‖ < ‖ζ‖})
+      (isOpen_lt continuous_const continuous_norm) (fun z hz => by simpa [hz] using hw) ?_
+    exact (continuousOn_poissonKernel_zero_HardyBergman w).smul continuousOn_const
+  rw [← integral_circleMeasure hmeas] at h
+  simp only [Pi.smul_apply', real_smul, mul_one] at h
+  rw [integral_complex_ofReal] at h
+  have h' : ∫ ζ, poissonKernel 0 w ζ ∂circleMeasure = 1 := by exact_mod_cast h
+  rw [← h']
+  refine integral_congr_ae ?_
+  filter_upwards [ae_circleMeasure_norm_eq_one] with ζ hζ
+  exact (poissonKernel_zero_eq_poisson_HardyBergman hζ).symm
+
+private theorem lintegral_poisson_circleMeasure_HardyBergman {w : ℂ} (hw : ‖w‖ < 1) :
+    ∫⁻ ζ, ENNReal.ofReal (poisson w ζ) ∂circleMeasure = 1 := by
+  have hint : Integrable (fun ζ => poisson w ζ) circleMeasure :=
+    Integrable.of_integral_ne_zero (by rw [integral_poisson_circleMeasure_HardyBergman hw]; exact one_ne_zero)
+  rw [← ofReal_integral_eq_lintegral_ofReal hint
+    (Eventually.of_forall fun ζ => poisson_nonneg_HardyBergman hw.le ζ), integral_poisson_circleMeasure_HardyBergman hw,
+    ENNReal.ofReal_one]
 
 /-- Poisson majorization on a disc: for `g` holomorphic near the closed disc of radius `t`
 and `p ≥ 1`, `|g(w)|^p ≤ ∫_𝕋 P(w/t, ζ) |g(tζ)|^p dm(ζ)` for `|w| < t`. -/
@@ -1540,13 +6583,204 @@ theorem norm_rpow_le_poisson {g : ℂ → ℂ} {t R : ℝ} (ht : 0 < t) (htR : t
     (hg : AnalyticOnNhd ℂ g (ball 0 R)) {p : ℝ} (hp : 1 ≤ p) {w : ℂ} (hw : ‖w‖ < t) :
     ‖g w‖ₑ ^ p ≤
       ∫⁻ ζ, ENNReal.ofReal (poisson (w / t) ζ) * ‖g (t * ζ)‖ₑ ^ p ∂circleMeasure := by
-  sorry
+  set w' := w / t with hw'def
+  set G : ℂ → ℂ := fun v => g (t * v) with hGdef
+  have ht' : (t : ℂ) ≠ 0 := by exact_mod_cast ht.ne'
+  have hw' : ‖w'‖ < 1 := by
+    rw [hw'def, norm_div, Complex.norm_real, Real.norm_of_nonneg ht.le]
+    exact (div_lt_one ht).2 hw
+  have hRt : 1 < R / t := (one_lt_div ht).2 htR
+  have hmaps : MapsTo (fun v : ℂ => (t : ℂ) * v) (ball 0 (R / t)) (ball 0 R) := by
+    intro v hv
+    rw [mem_ball_zero_iff] at hv ⊢
+    rw [norm_mul, Complex.norm_real, Real.norm_of_nonneg ht.le]
+    calc t * ‖v‖ < t * (R / t) := mul_lt_mul_of_pos_left hv ht
+      _ = R := by field_simp
+  have hGd : DifferentiableOn ℂ G (ball 0 (R / t)) :=
+    hg.differentiableOn.comp (differentiableOn_const _ |>.mul differentiableOn_id) hmaps
+  have hdiff : DiffContOnCl ℂ G (ball 0 1) := by
+    refine (hGd.mono ?_).diffContOnCl
+    rw [closure_ball 0 one_ne_zero]
+    exact closedBall_subset_ball hRt
+  have hP := hdiff.circleAverage_poissonKernel_smul (mem_ball_zero_iff.2 hw')
+  have hGw : G w' = g w := by
+    simp only [hGdef, hw'def]
+    rw [mul_div_cancel₀ _ ht']
+  set U : Set ℂ := {ζ | ‖w'‖ < ‖ζ‖} ∩ ball 0 (R / t)
+  have hU : IsOpen U := (isOpen_lt continuous_const continuous_norm).inter isOpen_ball
+  have hT : ∀ z : ℂ, ‖z‖ = 1 → z ∈ U := fun z hz =>
+    ⟨by simpa [hz] using hw', by rw [mem_ball_zero_iff, hz]; exact hRt⟩
+  have hGcont : ContinuousOn G U := hGd.continuousOn.mono inter_subset_right
+  have hmeasP : AEStronglyMeasurable (poissonKernel 0 w' • G) circleMeasure :=
+    aestronglyMeasurable_circleMeasure_of_continuousOn_HardyBergman hU hT
+      (((continuousOn_poissonKernel_zero_HardyBergman w').mono inter_subset_left).smul hGcont)
+  rw [← integral_circleMeasure hmeasP, hGw] at hP
+  set ρ : ℂ → ℝ≥0∞ := fun ζ => ENNReal.ofReal (poisson w' ζ)
+  have hρ : Measurable ρ := ENNReal.measurable_ofReal.comp (measurable_poisson_right_HardyBergman w')
+  have hρfin : ∀ᵐ ζ ∂circleMeasure, ρ ζ < ∞ := Eventually.of_forall fun _ => ENNReal.ofReal_lt_top
+  set ν := circleMeasure.withDensity ρ
+  have hν : IsProbabilityMeasure ν := ⟨by
+    rw [withDensity_apply _ MeasurableSet.univ, Measure.restrict_univ]
+    exact lintegral_poisson_circleMeasure_HardyBergman hw'⟩
+  have hGν : AEStronglyMeasurable G ν :=
+    (aestronglyMeasurable_circleMeasure_of_continuousOn_HardyBergman hU hT hGcont).mono_ac
+      (withDensity_absolutelyContinuous _ _)
+  have h1 : ‖g w‖ₑ ≤ ∫⁻ ζ, ‖G ζ‖ₑ ∂ν := by
+    rw [← hP, lintegral_withDensity_eq_lintegral_mul_non_measurable _ hρ hρfin]
+    refine (enorm_integral_le_lintegral_enorm _).trans (le_of_eq (lintegral_congr_ae ?_))
+    filter_upwards [ae_circleMeasure_norm_eq_one] with ζ hζ
+    rw [Pi.smul_apply', enorm_smul, poissonKernel_zero_eq_poisson_HardyBergman hζ,
+      Real.enorm_of_nonneg (poisson_nonneg_HardyBergman hw'.le ζ)]
+    rfl
+  have hp0 : p ≠ 0 := by positivity
+  have h2 : ∫⁻ ζ, ‖G ζ‖ₑ ∂ν ≤ (∫⁻ ζ, ‖G ζ‖ₑ ^ p ∂ν) ^ p⁻¹ := by
+    have := eLpNorm_le_eLpNorm_of_exponent_le (μ := ν) (p := 1) (q := ENNReal.ofReal p)
+      (by simpa using hp) hGν
+    rwa [eLpNorm_one_eq_lintegral_enorm, eLpNorm_eq_lintegral_rpow_enorm_toReal
+      (by simp; linarith) ENNReal.ofReal_ne_top, ENNReal.toReal_ofReal (by linarith),
+      one_div] at this
+  calc ‖g w‖ₑ ^ p ≤ ((∫⁻ ζ, ‖G ζ‖ₑ ^ p ∂ν) ^ p⁻¹) ^ p :=
+        ENNReal.rpow_le_rpow (h1.trans h2) (by linarith)
+    _ = ∫⁻ ζ, ‖G ζ‖ₑ ^ p ∂ν := ENNReal.rpow_inv_rpow hp0 _
+    _ = _ := lintegral_withDensity_eq_lintegral_mul_non_measurable _ hρ hρfin _
+
+/-! ### Monotonicity of circle means -/
+
+/-- Symmetry of the Poisson kernel on `𝕋 × 𝕋`. -/
+private theorem poisson_ofReal_mul_comm_HardyBergman {ξ ζ : ℂ} (hξ : ‖ξ‖ = 1) (hζ : ‖ζ‖ = 1) (ρ : ℝ) :
+    poisson (ρ * ξ) ζ = poisson (ρ * ζ) ξ := by
+  unfold poisson
+  have h1 : ‖(ρ : ℂ) * ξ‖ = ‖(ρ : ℂ) * ζ‖ := by simp [hξ, hζ]
+  have hξ' : ξ.re * ξ.re + ξ.im * ξ.im = 1 := by
+    rw [← Complex.normSq_apply, Complex.normSq_eq_norm_sq, hξ, one_pow]
+  have hζ' : ζ.re * ζ.re + ζ.im * ζ.im = 1 := by
+    rw [← Complex.normSq_apply, Complex.normSq_eq_norm_sq, hζ, one_pow]
+  have h2 : ‖ζ - ρ * ξ‖ ^ 2 = ‖ξ - ρ * ζ‖ ^ 2 := by
+    rw [← Complex.normSq_eq_norm_sq, ← Complex.normSq_eq_norm_sq, Complex.normSq_apply,
+      Complex.normSq_apply]
+    simp only [sub_re, sub_im, mul_re, mul_im, ofReal_re, ofReal_im, zero_mul, sub_zero,
+      add_zero]
+    linear_combination (1 - ρ ^ 2) * (hζ' - hξ')
+  rw [h1, h2]
+
+/-- `∫_𝕋 P(ρξ, ζ) dm(ξ) = 1` for `ζ ∈ 𝕋`, `0 ≤ ρ < 1`. -/
+private theorem lintegral_poisson_dilation_eq_one_HardyBergman {ζ : ℂ} (hζ : ‖ζ‖ = 1) {ρ : ℝ} (hρ0 : 0 ≤ ρ)
+    (hρ1 : ρ < 1) : ∫⁻ ξ, ENNReal.ofReal (poisson (ρ * ξ) ζ) ∂circleMeasure = 1 := by
+  have : ∀ᵐ ξ ∂circleMeasure,
+      ENNReal.ofReal (poisson (ρ * ξ) ζ) = ENNReal.ofReal (poisson (ρ * ζ) ξ) := by
+    filter_upwards [ae_circleMeasure_norm_eq_one] with ξ hξ
+    rw [poisson_ofReal_mul_comm_HardyBergman hξ hζ]
+  rw [lintegral_congr_ae this]
+  exact lintegral_poisson_circleMeasure_HardyBergman (by simp [hζ, abs_of_nonneg hρ0, hρ1])
+
+private theorem continuousOn_comp_ofReal_mul_HardyBergman {E : Type*} [TopologicalSpace E] {g : ℂ → E} {R t : ℝ}
+    (ht : 0 ≤ t) (hg : ContinuousOn g (ball 0 R)) :
+    ContinuousOn (fun ζ : ℂ => g (t * ζ)) {ζ : ℂ | t * ‖ζ‖ < R} := by
+  refine hg.comp (continuousOn_const.mul continuousOn_id) fun ζ hζ => ?_
+  rw [mem_ball_zero_iff, norm_mul, Complex.norm_real, Real.norm_of_nonneg ht]
+  exact hζ
+
+private theorem isOpen_setOf_mul_norm_lt_HardyBergman (t R : ℝ) : IsOpen {ζ : ℂ | t * ‖ζ‖ < R} :=
+  isOpen_lt (continuous_const.mul continuous_norm) continuous_const
+
+private theorem aemeasurable_circle_dilation_HardyBergman {g : ℂ → ℂ} {R t : ℝ} (ht : 0 ≤ t) (htR : t < R)
+    (hg : ContinuousOn g (ball 0 R)) (p : ℝ) :
+    AEMeasurable (fun ζ : ℂ => ‖g (t * ζ)‖ₑ ^ p) circleMeasure :=
+  aemeasurable_circleMeasure_of_continuousOn (isOpen_setOf_mul_norm_lt_HardyBergman t R)
+    (fun z hz => by simpa [hz] using htR)
+    (ENNReal.continuous_rpow_const.comp_continuousOn
+      (continuousOn_comp_ofReal_mul_HardyBergman ht hg).enorm)
 
 /-- Integral means over the circle are nondecreasing in the radius (`p ≥ 1`). -/
 theorem circle_mean_mono {g : ℂ → ℂ} {R : ℝ} (hg : AnalyticOnNhd ℂ g (ball 0 R)) {p : ℝ}
     (hp : 1 ≤ p) {s t : ℝ} (hs : 0 ≤ s) (hst : s ≤ t) (ht : t < R) :
     ∫⁻ ζ, ‖g (s * ζ)‖ₑ ^ p ∂circleMeasure ≤ ∫⁻ ζ, ‖g (t * ζ)‖ₑ ^ p ∂circleMeasure := by
-  sorry
+  rcases eq_or_lt_of_le hst with rfl | hst'
+  · exact le_rfl
+  have ht0 : 0 < t := hs.trans_lt hst'
+  have hGm := aemeasurable_circle_dilation_HardyBergman ht0.le ht hg.continuousOn p
+  set K : ℂ → ℂ → ℝ≥0∞ := fun ξ ζ =>
+    ENNReal.ofReal (poisson (s * ξ / t) ζ) * ‖g (t * ζ)‖ₑ ^ p
+  have hK : AEMeasurable (Function.uncurry K) (circleMeasure.prod circleMeasure) := by
+    have h1 : Measurable fun x : ℂ × ℂ => ENNReal.ofReal (poisson (s * x.1 / t) x.2) := by
+      unfold poisson; fun_prop
+    exact h1.aemeasurable.mul (hGm.comp_quasiMeasurePreserving Measure.quasiMeasurePreserving_snd)
+  calc ∫⁻ ξ, ‖g (s * ξ)‖ₑ ^ p ∂circleMeasure
+      ≤ ∫⁻ ξ, ∫⁻ ζ, K ξ ζ ∂circleMeasure ∂circleMeasure := by
+        refine lintegral_mono_ae ?_
+        filter_upwards [ae_circleMeasure_norm_eq_one] with ξ hξ
+        refine norm_rpow_le_poisson ht0 ht hg hp ?_
+        rw [norm_mul, hξ, mul_one, Complex.norm_real, Real.norm_of_nonneg hs]
+        exact hst'
+    _ = ∫⁻ ζ, ∫⁻ ξ, K ξ ζ ∂circleMeasure ∂circleMeasure := lintegral_lintegral_swap hK
+    _ = ∫⁻ ζ, ‖g (t * ζ)‖ₑ ^ p ∂circleMeasure := by
+        refine lintegral_congr_ae ?_
+        filter_upwards [ae_circleMeasure_norm_eq_one] with ζ hζ
+        have hmeas : Measurable fun ξ : ℂ => ENNReal.ofReal (poisson (s * ξ / t) ζ) := by
+          unfold poisson; fun_prop
+        have e : ∀ ξ : ℂ, (s : ℂ) * ξ / t = ((s / t : ℝ) : ℂ) * ξ := by
+          intro ξ; push_cast; ring
+        have h1 : ∫⁻ ξ, ENNReal.ofReal (poisson (s * ξ / t) ζ) ∂circleMeasure = 1 := by
+          simp_rw [e]
+          exact lintegral_poisson_dilation_eq_one_HardyBergman hζ (div_nonneg hs ht0.le)
+            ((div_lt_one ht0).2 hst')
+        simp only [K]
+        rw [lintegral_mul_const _ hmeas, h1, one_mul]
+
+/-! ### Monotonicity of torus means -/
+
+/-- A function continuous on an open set of full measure is a.e.-measurable. -/
+private theorem aemeasurable_of_continuousOn_of_ae_HardyBergman {X : Type*} [TopologicalSpace X]
+    [MeasurableSpace X] [OpensMeasurableSpace X] {μ : Measure X} {F : X → ℝ≥0∞} {U : Set X}
+    (hU : IsOpen U) (hae : ∀ᵐ x ∂μ, x ∈ U) (hF : ContinuousOn F U) : AEMeasurable F μ := by
+  have h := hF.aemeasurable (μ := μ) hU.measurableSet
+  rwa [Measure.restrict_eq_self_of_ae_mem hae] at h
+
+private theorem norm_finCons_lt_HardyBergman {n : ℕ} {R : ℝ} (hR : 0 < R) {a : ℂ} {b : Fin n → ℂ} (ha : ‖a‖ < R)
+    (hb : ‖b‖ < R) : ‖(Fin.cons a b : Fin (n + 1) → ℂ)‖ < R := by
+  refine (pi_norm_lt_iff hR).2 fun j => ?_
+  refine Fin.cases ?_ (fun i => ?_) j
+  · simpa using ha
+  · simpa using (norm_le_pi_norm b i).trans_lt hb
+
+private theorem analyticAt_finCons_left_HardyBergman {n : ℕ} (b : Fin n → ℂ) (v : ℂ) :
+    AnalyticAt ℂ (fun v : ℂ => (Fin.cons v b : Fin (n + 1) → ℂ)) v := by
+  refine AnalyticAt.pi (f := fun j (v : ℂ) => (Fin.cons v b : Fin (n + 1) → ℂ) j) fun j => ?_
+  refine Fin.cases ?_ (fun i => ?_) j
+  · simp only [Fin.cons_zero]; exact analyticAt_id
+  · simp only [Fin.cons_succ]; exact analyticAt_const
+
+private theorem analyticAt_finCons_right_HardyBergman {n : ℕ} (a : ℂ) (b : Fin n → ℂ) :
+    AnalyticAt ℂ (fun b : Fin n → ℂ => (Fin.cons a b : Fin (n + 1) → ℂ)) b := by
+  refine AnalyticAt.pi (f := fun j (b : Fin n → ℂ) => (Fin.cons a b : Fin (n + 1) → ℂ) j)
+    fun j => ?_
+  refine Fin.cases ?_ (fun i => ?_) j
+  · simp only [Fin.cons_zero]; exact analyticAt_const
+  · simp only [Fin.cons_succ]
+    exact (ContinuousLinearMap.proj (R := ℂ) (φ := fun _ : Fin n => ℂ) i).analyticAt b
+
+private theorem norm_ofReal_mul_lt_of_torus_HardyBergman {d : ℕ} {R : ℝ} (hR : 0 < R) {s : Fin d → ℝ}
+    (hs : ∀ j, 0 ≤ s j) (hsR : ∀ j, s j < R) {z : Fin d → ℂ} (hz : ∀ j, ‖z j‖ = 1) :
+    ‖fun j => (s j : ℂ) * z j‖ < R := by
+  refine (pi_norm_lt_iff hR).2 fun j => ?_
+  rw [norm_mul, hz j, mul_one, Complex.norm_real, Real.norm_of_nonneg (hs j)]
+  exact hsR j
+
+private theorem aemeasurable_torus_dilation_HardyBergman {d : ℕ} {f : (Fin d → ℂ) → ℂ} {R : ℝ} (hR : 0 < R)
+    (hf : ContinuousOn f (ball 0 R)) {s : Fin d → ℝ} (hs : ∀ j, 0 ≤ s j) (hsR : ∀ j, s j < R)
+    (p : ℝ) : AEMeasurable (fun z => ‖f (fun j => (s j : ℂ) * z j)‖ₑ ^ p) (torusMeasure d) := by
+  have hc : Continuous fun z : Fin d → ℂ => fun j => (s j : ℂ) * z j := by fun_prop
+  refine aemeasurable_torusMeasure_of_continuousOn
+    (hU := (isOpen_ball (x := 0) (ε := R)).preimage hc)
+    (fun z hz => mem_ball_zero_iff.2 (norm_ofReal_mul_lt_of_torus_HardyBergman hR hs hsR hz)) ?_
+  exact ENNReal.continuous_rpow_const.comp_continuousOn
+    (hf.comp hc.continuousOn fun z hz => hz).enorm
+
+private theorem ofReal_mul_finCons_HardyBergman {n : ℕ} (s : Fin (n + 1) → ℝ) (w : ℂ) (ζ : Fin n → ℂ) :
+    (fun j => (s j : ℂ) * (Fin.cons w ζ : Fin (n + 1) → ℂ) j) =
+      Fin.cons ((s 0 : ℂ) * w) (fun j => (s j.succ : ℂ) * ζ j) := by
+  funext j
+  refine Fin.cases ?_ (fun i => ?_) j <;> simp
 
 /-- Torus means are nondecreasing in each radius separately (`p ≥ 1`). -/
 theorem torus_mean_mono {d : ℕ} {f : (Fin d → ℂ) → ℂ} {R : ℝ}
@@ -1554,7 +6788,107 @@ theorem torus_mean_mono {d : ℕ} {f : (Fin d → ℂ) → ℂ} {R : ℝ}
     (hs : ∀ j, 0 ≤ s j) (hst : ∀ j, s j ≤ t j) (ht : ∀ j, t j < R) :
     ∫⁻ ζ, ‖f (fun j => (s j : ℂ) * ζ j)‖ₑ ^ p ∂torusMeasure d ≤
       ∫⁻ ζ, ‖f (fun j => (t j : ℂ) * ζ j)‖ₑ ^ p ∂torusMeasure d := by
-  sorry
+  induction d with
+  | zero =>
+    have : ∀ ζ : Fin 0 → ℂ, (fun j => (s j : ℂ) * ζ j) = fun j => (t j : ℂ) * ζ j :=
+      fun ζ => funext fun j => j.elim0
+    simp only [this, le_refl]
+  | succ n ih =>
+    have hR : 0 < R := (hs 0).trans_lt ((hst 0).trans_lt (ht 0))
+    have htn : ∀ j, 0 ≤ t j := fun j => (hs j).trans (hst j)
+    set s' : Fin n → ℝ := fun j => s j.succ
+    set t' : Fin n → ℝ := fun j => t j.succ
+    -- the integrand after splitting off the first variable
+    set F : ℝ → (Fin n → ℝ) → (Fin n → ℂ) → ℂ → ℝ≥0∞ := fun a b ζ w =>
+      ‖f (Fin.cons ((a : ℂ) * w) (fun j => (b j : ℂ) * ζ j))‖ₑ ^ p
+    have hsplit : ∀ u : Fin (n + 1) → ℝ, (∀ j, 0 ≤ u j) → (∀ j, u j < R) →
+        ∫⁻ ζ, ‖f (fun j => (u j : ℂ) * ζ j)‖ₑ ^ p ∂torusMeasure (n + 1) =
+          ∫⁻ ζ, ∫⁻ w, F (u 0) (fun j => u j.succ) ζ w ∂circleMeasure ∂torusMeasure n := by
+      intro u hu huR
+      rw [lintegral_torusMeasure_succ
+        (aemeasurable_torus_dilation_HardyBergman hR hf.continuousOn hu huR p)]
+      simp only [F, ofReal_mul_finCons_HardyBergman]
+    -- joint measurability on `𝕋^n × 𝕋`
+    have hjoint : ∀ (a : ℝ) (b : Fin n → ℝ), 0 ≤ a → a < R → (∀ j, 0 ≤ b j) → (∀ j, b j < R) →
+        AEMeasurable (Function.uncurry (F a b)) ((torusMeasure n).prod circleMeasure) := by
+      intro a b ha haR hb hbR
+      have hc : Continuous fun x : (Fin n → ℂ) × ℂ =>
+          (Fin.cons ((a : ℂ) * x.2) (fun j => (b j : ℂ) * x.1 j) : Fin (n + 1) → ℂ) := by
+        refine continuous_pi fun j => ?_
+        refine Fin.cases ?_ (fun i => ?_) j
+        · simp only [Fin.cons_zero]; fun_prop
+        · simp only [Fin.cons_succ]; fun_prop
+      refine aemeasurable_of_continuousOn_of_ae_HardyBergman ((isOpen_ball (x := 0) (ε := R)).preimage hc)
+        ?_ (ENNReal.continuous_rpow_const.comp_continuousOn
+          (hf.continuousOn.comp hc.continuousOn fun x hx => hx).enorm)
+      have h1 := (Measure.quasiMeasurePreserving_fst (μ := torusMeasure n)
+        (ν := circleMeasure)).ae (ae_torusMeasure_norm_eq_one n)
+      have h2 := (Measure.quasiMeasurePreserving_snd (μ := torusMeasure n)
+        (ν := circleMeasure)).ae ae_circleMeasure_norm_eq_one
+      filter_upwards [h1, h2] with x hx1 hx2
+      refine mem_ball_zero_iff.2 (norm_finCons_lt_HardyBergman hR ?_ (norm_ofReal_mul_lt_of_torus_HardyBergman hR hb hbR hx1))
+      rw [norm_mul, hx2, mul_one, Complex.norm_real, Real.norm_of_nonneg ha]
+      exact haR
+    rw [hsplit s hs fun j => (hst j).trans_lt (ht j), hsplit t htn ht]
+    calc ∫⁻ ζ, ∫⁻ w, F (s 0) s' ζ w ∂circleMeasure ∂torusMeasure n
+        ≤ ∫⁻ ζ, ∫⁻ w, F (t 0) s' ζ w ∂circleMeasure ∂torusMeasure n := by
+          refine lintegral_mono_ae ?_
+          filter_upwards [ae_torusMeasure_norm_eq_one n] with ζ hζ
+          have hb : ‖fun j => (s' j : ℂ) * ζ j‖ < R :=
+            norm_ofReal_mul_lt_of_torus_HardyBergman hR (fun j => hs _) (fun j => (hst _).trans_lt (ht _)) hζ
+          have hg : AnalyticOnNhd ℂ (fun v => f (Fin.cons v (fun j => (s' j : ℂ) * ζ j)))
+              (ball 0 R) := fun v hv =>
+            (hf _ (mem_ball_zero_iff.2 (norm_finCons_lt_HardyBergman hR (mem_ball_zero_iff.1 hv) hb))).comp
+              (f := fun v : ℂ => (Fin.cons v (fun j => (s' j : ℂ) * ζ j) : Fin (n + 1) → ℂ))
+              (analyticAt_finCons_left_HardyBergman _ v)
+          exact circle_mean_mono hg hp (hs 0) (hst 0) (ht 0)
+      _ = ∫⁻ w, ∫⁻ ζ, F (t 0) s' ζ w ∂torusMeasure n ∂circleMeasure :=
+          lintegral_lintegral_swap (hjoint _ _ (htn 0) (ht 0) (fun j => hs _)
+            (fun j => (hst _).trans_lt (ht _)))
+      _ ≤ ∫⁻ w, ∫⁻ ζ, F (t 0) t' ζ w ∂torusMeasure n ∂circleMeasure := by
+          refine lintegral_mono_ae ?_
+          filter_upwards [ae_circleMeasure_norm_eq_one] with w hw
+          have ha : ‖(t 0 : ℂ) * w‖ < R := by
+            rw [norm_mul, hw, mul_one, Complex.norm_real, Real.norm_of_nonneg (htn 0)]
+            exact ht 0
+          have hg : AnalyticOnNhd ℂ (fun z : Fin n → ℂ => f (Fin.cons ((t 0 : ℂ) * w) z))
+              (ball 0 R) := fun z hz =>
+            (hf _ (mem_ball_zero_iff.2 (norm_finCons_lt_HardyBergman hR ha (mem_ball_zero_iff.1 hz)))).comp
+              (analyticAt_finCons_right_HardyBergman _ z)
+          exact ih hg (fun j => hs _) (fun j => hst _) (fun j => ht _)
+      _ = ∫⁻ ζ, ∫⁻ w, F (t 0) t' ζ w ∂circleMeasure ∂torusMeasure n :=
+          (lintegral_lintegral_swap (hjoint _ _ (htn 0) (ht 0) (fun j => htn _)
+            (fun j => ht _))).symm
+
+/-- Transport between `ℂ × ℂ` and `Fin 2 → ℂ`. -/
+theorem hardyNormPow_fin_two (p : ℝ) (f : ℂ × ℂ → ℂ) :
+    hardyNormPow 2 p (fun z => f (z 0, z 1)) = hardyNormPow₂ p f := by
+  unfold hardyNormPow hardyNormPow₂ torusMeasure torusMeasure₂
+  congr! 3 with r hr
+  have := (measurePreserving_finTwoArrow circleMeasure).lintegral_comp_emb
+    (MeasurableEquiv.finTwoArrow).measurableEmbedding (fun z => ‖f (r • z)‖ₑ ^ p)
+  rw [← this]
+  rfl
+
+/-- Transport of integrals between `𝕋²` in `ℂ × ℂ` and in `Fin 2 → ℂ`. -/
+private theorem lintegral_torusMeasure₂_eq_HardyBergman (H : ℂ × ℂ → ℝ≥0∞) :
+    ∫⁻ z, H z ∂torusMeasure₂ = ∫⁻ z, H (z 0, z 1) ∂torusMeasure 2 := by
+  unfold torusMeasure torusMeasure₂
+  rw [← (measurePreserving_finTwoArrow circleMeasure).lintegral_comp_emb
+    (MeasurableEquiv.finTwoArrow).measurableEmbedding H]
+  rfl
+
+private theorem analyticOnNhd_comp_finTwo_HardyBergman {f : ℂ × ℂ → ℂ} {R : ℝ}
+    (hf : AnalyticOnNhd ℂ f (ball 0 R)) :
+    AnalyticOnNhd ℂ (fun z : Fin 2 → ℂ => f (z 0, z 1)) (ball 0 R) := by
+  intro z hz
+  have hmem : (z 0, z 1) ∈ ball (0 : ℂ × ℂ) R := by
+    rw [mem_ball_zero_iff] at hz ⊢
+    rw [Prod.norm_def]
+    exact max_lt ((norm_le_pi_norm z 0).trans_lt hz) ((norm_le_pi_norm z 1).trans_lt hz)
+  exact (hf _ hmem).comp (f := fun z : Fin 2 → ℂ => (z 0, z 1))
+    (((ContinuousLinearMap.proj (R := ℂ) (φ := fun _ : Fin 2 => ℂ) 0).analyticAt z).prod
+      ((ContinuousLinearMap.proj (R := ℂ) (φ := fun _ : Fin 2 => ℂ) 1).analyticAt z))
 
 /-- Torus means on `𝕋²` are nondecreasing in each radius separately (`p ≥ 1`). -/
 theorem torus₂_mean_mono {f : ℂ × ℂ → ℂ} {R : ℝ} (hf : AnalyticOnNhd ℂ f (ball 0 R)) {p : ℝ}
@@ -1562,33 +6896,153 @@ theorem torus₂_mean_mono {f : ℂ × ℂ → ℂ} {R : ℝ} (hf : AnalyticOnNh
     (ht₁ : t₁ < R) (ht₂ : t₂ < R) :
     ∫⁻ z, ‖f ((s₁ : ℂ) * z.1, (s₂ : ℂ) * z.2)‖ₑ ^ p ∂torusMeasure₂ ≤
       ∫⁻ z, ‖f ((t₁ : ℂ) * z.1, (t₂ : ℂ) * z.2)‖ₑ ^ p ∂torusMeasure₂ := by
-  sorry
+  have key := torus_mean_mono (analyticOnNhd_comp_finTwo_HardyBergman hf) hp (s := ![s₁, s₂])
+    (t := ![t₁, t₂]) (by simp [Fin.forall_fin_two, hs₁, hs₂]) (by simp [Fin.forall_fin_two, h₁, h₂])
+    (by simp [Fin.forall_fin_two, ht₁, ht₂])
+  rw [lintegral_torusMeasure₂_eq_HardyBergman, lintegral_torusMeasure₂_eq_HardyBergman]
+  simpa using key
+
+/-! ### Hardy norms of functions holomorphic near the closed polydisc -/
+
+private theorem smul_eq_ofReal_mul_pi_HardyBergman {d : ℕ} (r : ℝ) (z : Fin d → ℂ) :
+    r • z = fun j => ((fun _ : Fin d => r) j : ℂ) * z j := by
+  funext j
+  simp [Complex.real_smul]
+
+theorem hardyNormPow_eq_lintegral {d : ℕ} {f : (Fin d → ℂ) → ℂ}
+    (hf : ∃ R > 1, AnalyticOnNhd ℂ f (ball 0 R)) {p : ℝ} (hp : 1 ≤ p) :
+    hardyNormPow d p f = ∫⁻ z, ‖f z‖ₑ ^ p ∂torusMeasure d := by
+  obtain ⟨R, hR1, hf⟩ := hf
+  have hR : 0 < R := zero_lt_one.trans hR1
+  have hone : ∀ z : Fin d → ℂ, z = fun j => ((fun _ : Fin d => (1 : ℝ)) j : ℂ) * z j := by
+    intro z; funext j; simp
+  apply le_antisymm
+  · refine iSup₂_le fun r hr => ?_
+    have := torus_mean_mono hf hp (s := fun _ => r) (t := fun _ => 1) (fun _ => hr.1.le)
+      (fun _ => hr.2.le) (fun _ => hR1)
+    simp_rw [smul_eq_ofReal_mul_pi_HardyBergman r]
+    calc _ ≤ _ := this
+      _ = _ := by simp_rw [← hone]
+  · set r : ℕ → ℝ := fun n => 1 - 1 / ((n : ℝ) + 2)
+    have hr : ∀ n, r n ∈ Ioo (0 : ℝ) 1 := by
+      intro n
+      have h2 : (0 : ℝ) < (n : ℝ) + 2 := by positivity
+      refine ⟨?_, ?_⟩
+      · simp only [r, sub_pos]
+        rw [div_lt_one h2]
+        linarith [(Nat.cast_nonneg n : (0 : ℝ) ≤ n)]
+      · simp only [r, sub_lt_self_iff]
+        positivity
+    have hrlim : Tendsto r atTop (𝓝 1) := by
+      have : Tendsto (fun n : ℕ => 1 / ((n : ℝ) + 2)) atTop (𝓝 0) :=
+        tendsto_one_div_add_atTop_nhds_zero_nat.comp (tendsto_add_atTop_nat 1) |>.congr
+          (fun n => by simp; ring)
+      simpa [r] using (tendsto_const_nhds (x := (1 : ℝ))).sub this
+    have hmeas : ∀ n, AEMeasurable (fun z => ‖f (r n • z)‖ₑ ^ p) (torusMeasure d) := by
+      intro n
+      simp_rw [smul_eq_ofReal_mul_pi_HardyBergman (r n)]
+      exact aemeasurable_torus_dilation_HardyBergman hR hf.continuousOn (fun _ => (hr n).1.le)
+        (fun _ => (hr n).2.trans hR1) p
+    have hlim : ∀ᵐ z ∂torusMeasure d,
+        liminf (fun n => ‖f (r n • z)‖ₑ ^ p) atTop = ‖f z‖ₑ ^ p := by
+      filter_upwards [ae_torusMeasure_norm_eq_one d] with z hz
+      refine Tendsto.liminf_eq ?_
+      have hz1 : z ∈ ball (0 : Fin d → ℂ) R := mem_ball_zero_iff.2
+        (((pi_norm_le_iff_of_nonneg zero_le_one).2 fun j => (hz j).le).trans_lt hR1)
+      have h1 : Tendsto (fun n => r n • z) atTop (𝓝 z) := by
+        simpa using hrlim.smul_const z
+      exact (ENNReal.continuous_rpow_const.tendsto _).comp ((continuous_enorm.tendsto _).comp
+        ((hf.continuousOn.continuousAt (isOpen_ball.mem_nhds hz1)).tendsto.comp h1))
+    calc ∫⁻ z, ‖f z‖ₑ ^ p ∂torusMeasure d
+        = ∫⁻ z, liminf (fun n => ‖f (r n • z)‖ₑ ^ p) atTop ∂torusMeasure d :=
+          (lintegral_congr_ae hlim).symm
+      _ ≤ liminf (fun n => ∫⁻ z, ‖f (r n • z)‖ₑ ^ p ∂torusMeasure d) atTop :=
+          lintegral_liminf_le' hmeas
+      _ ≤ hardyNormPow d p f :=
+          liminf_le_of_frequently_le' (Frequently.of_forall fun n =>
+            lintegral_le_hardyNormPow f (hr n))
 
 /-- For `f` holomorphic near the closed bidisc, `‖f‖^p_{H^p} = ∫_{𝕋²} |f|^p dm₂` (`p ≥ 1`). -/
 theorem hardyNormPow₂_eq_lintegral {f : ℂ × ℂ → ℂ} (hf : ∃ R > 1, AnalyticOnNhd ℂ f (ball 0 R))
     {p : ℝ} (hp : 1 ≤ p) :
     hardyNormPow₂ p f = ∫⁻ z, ‖f z‖ₑ ^ p ∂torusMeasure₂ := by
-  sorry
+  obtain ⟨R, hR1, hf⟩ := hf
+  rw [← hardyNormPow_fin_two, hardyNormPow_eq_lintegral ⟨R, hR1, analyticOnNhd_comp_finTwo_HardyBergman hf⟩ hp,
+    lintegral_torusMeasure₂_eq_HardyBergman]
 
-theorem hardyNormPow_eq_lintegral {d : ℕ} {f : (Fin d → ℂ) → ℂ}
-    (hf : ∃ R > 1, AnalyticOnNhd ℂ f (ball 0 R)) {p : ℝ} (hp : 1 ≤ p) :
-    hardyNormPow d p f = ∫⁻ z, ‖f z‖ₑ ^ p ∂torusMeasure d := by
-  sorry
-
-/-- `‖f‖_{H^p(𝔻²)} = 0` forces `f ≡ 0` on the bidisc. -/
-theorem eqOn_zero_of_hardyNormPow₂_eq_zero {f : ℂ × ℂ → ℂ} (hf : AnalyticOnNhd ℂ f bidisc)
-    {p : ℝ} (hp : 0 < p) (h : hardyNormPow₂ p f = 0) : Set.EqOn f 0 bidisc := by
-  sorry
+/-! ### Vanishing Hardy norm -/
 
 theorem eqOn_zero_of_hardyNormPow_eq_zero {d : ℕ} {f : (Fin d → ℂ) → ℂ}
     (hf : AnalyticOnNhd ℂ f (polydisc d)) {p : ℝ} (hp : 0 < p) (h : hardyNormPow d p f = 0) :
     Set.EqOn f 0 (polydisc d) := by
-  sorry
+  intro z hz
+  have hz1 : ‖z‖ < 1 := mem_ball_zero_iff.1 hz
+  obtain ⟨r, hzr, hr1⟩ := exists_between hz1
+  have hr0 : 0 < r := (norm_nonneg z).trans_lt hzr
+  have hr : r ∈ Ioo (0 : ℝ) 1 := ⟨hr0, hr1⟩
+  have h0 : ∫⁻ ζ, ‖f (r • ζ)‖ₑ ^ p ∂torusMeasure d = 0 :=
+    le_antisymm (h ▸ lintegral_le_hardyNormPow f hr) bot_le
+  simp_rw [smul_eq_ofReal_mul_pi_HardyBergman r] at h0
+  rw [lintegral_eq_zero_iff' (aemeasurable_torus_dilation_HardyBergman one_pos hf.continuousOn
+    (fun _ => hr0.le) (fun _ => hr1) p)] at h0
+  have h1 : ∫⁻ ζ, ‖f (fun j => ((fun _ : Fin d => r) j : ℂ) * ζ j)‖ₑ ^ (1 : ℝ)
+      ∂torusMeasure d = 0 := by
+    refine (lintegral_congr_ae ?_).trans lintegral_zero
+    filter_upwards [h0] with ζ hζ
+    have : f (fun j => ((fun _ : Fin d => r) j : ℂ) * ζ j) = 0 := by
+      simpa [ENNReal.rpow_eq_zero_iff, hp, not_lt.2 hp.le] using hζ
+    simp [this]
+  set s : Fin d → ℝ := fun j => ‖z j‖
+  have hs : ∀ j, s j ≤ r := fun j => (norm_le_pi_norm z j).trans hzr.le
+  have hs0 : ∫⁻ ζ, ‖f (fun j => (s j : ℂ) * ζ j)‖ₑ ^ (1 : ℝ) ∂torusMeasure d = 0 :=
+    le_antisymm ((torus_mean_mono hf le_rfl (s := s) (t := fun _ => r)
+      (fun j => norm_nonneg _) hs (fun _ => hr1)).trans h1.le) bot_le
+  rw [lintegral_eq_zero_iff' (aemeasurable_torus_dilation_HardyBergman one_pos hf.continuousOn
+    (fun j => norm_nonneg _) (fun j => (hs j).trans_lt hr1) 1)] at hs0
+  set ζ₀ : Fin d → ℂ := fun j => if z j = 0 then 1 else z j / ‖z j‖
+  have hζ₀ : ∀ j, ‖ζ₀ j‖ = 1 := by
+    intro j
+    by_cases hj : z j = 0
+    · simp [ζ₀, hj]
+    · simp [ζ₀, hj]
+  have hzζ : (fun j => (s j : ℂ) * ζ₀ j) = z := by
+    funext j
+    by_cases hj : z j = 0
+    · simp [s, ζ₀, hj]
+    · have : (‖z j‖ : ℂ) ≠ 0 := by exact_mod_cast norm_ne_zero_iff.2 hj
+      simp only [s, ζ₀, hj, if_false]
+      field_simp
+  by_contra hne
+  have hc : Continuous fun ζ : Fin d → ℂ => fun j => (s j : ℂ) * ζ j := by fun_prop
+  set V : Set (Fin d → ℂ) := (fun ζ : Fin d → ℂ => fun j => (s j : ℂ) * ζ j) ⁻¹'
+    (polydisc d ∩ f ⁻¹' {0}ᶜ)
+  have hVopen : IsOpen V :=
+    (hf.continuousOn.isOpen_inter_preimage isOpen_ball isOpen_compl_singleton).preimage hc
+  have hpos : 0 < torusMeasure d V :=
+    torusMeasure_pos_of_isOpen hVopen ⟨ζ₀, by simp only [V, mem_preimage, hzζ]; exact ⟨hz, hne⟩,
+      hζ₀⟩
+  have hnull : torusMeasure d V = 0 := by
+    refine measure_mono_null (fun ζ hζ => ?_) (ae_iff.1 hs0)
+    simp only [V, mem_preimage, mem_inter_iff, mem_compl_iff, mem_singleton_iff] at hζ
+    intro hF
+    apply hζ.2
+    simpa using hF
+  exact absurd hnull hpos.ne'
 
-/-- Transport between `ℂ × ℂ` and `Fin 2 → ℂ`. -/
-theorem hardyNormPow_fin_two (p : ℝ) (f : ℂ × ℂ → ℂ) :
-    hardyNormPow 2 p (fun z => f (z 0, z 1)) = hardyNormPow₂ p f := by
-  sorry
+/-- `‖f‖_{H^p(𝔻²)} = 0` forces `f ≡ 0` on the bidisc. -/
+theorem eqOn_zero_of_hardyNormPow₂_eq_zero {f : ℂ × ℂ → ℂ} (hf : AnalyticOnNhd ℂ f bidisc)
+    {p : ℝ} (hp : 0 < p) (h : hardyNormPow₂ p f = 0) : Set.EqOn f 0 bidisc := by
+  have := eqOn_zero_of_hardyNormPow_eq_zero (analyticOnNhd_comp_finTwo_HardyBergman hf) hp
+    (by rw [hardyNormPow_fin_two]; exact h)
+  intro z hz
+  have hz' : ![z.1, z.2] ∈ polydisc 2 := by
+    rw [mem_ball_zero_iff] at hz ⊢
+    rw [Prod.norm_def, max_lt_iff] at hz
+    refine (pi_norm_lt_iff one_pos).2 fun j => ?_
+    fin_cases j
+    · simpa using hz.1
+    · simpa using hz.2
+  simpa using this hz'
 
 end RudinDiag
 
@@ -1596,7 +7050,7 @@ end -- noncomputable section
 
 end -- module section
 
-/-! ## Module `RudinDiag.DividedDifference` (SHA-256 `e8f96663bb1ae490…`) -/
+/-! ## Module `RudinDiag.DividedDifference` (SHA-256 `65f3f102390578cb…`) -/
 
 section
 
@@ -1605,8 +7059,16 @@ section
 
 Properties of `a[z₁,…,z_d]` (`eq:dd`): agreement with `(a(z₁)-a(z₂))/(z₁-z₂)` for `d = 2`,
 the diagonal value `a^{(d-1)}/(d-1)!`, the divided differences of monomials
-(complete homogeneous symmetric polynomials), analyticity of `a[z₁,z₂]` on the bidisc, and
-`D* a' = a[z₁,z₂]`.
+(complete homogeneous symmetric polynomials), analyticity of `a[z₁,…,z_d]` on the polydisc and
+of `a[z₁,z₂]` on the bidisc, and `D* a' = a[z₁,z₂]`.
+
+Everything is derived from the expansion `a[z] = ∑ₙ a_{n+d-1} hₙ(z)` (`hasSum_divDiff`):
+* the kernel `1/∏ⱼ(w - zⱼ) = ∑ₙ hₙ(z) w^{-(n+d)}` is expanded by induction on `d` with the
+  recursion `completeHom_cons` and the Cauchy product of absolutely convergent series;
+* it is integrated termwise against `a(w) dw/(2πi)` on `|w| = (1 + ‖z‖)/2` and the Cauchy
+  coefficient formula (`cauchyPowerSeries`) identifies the coefficients;
+* analyticity in `d` variables comes from an explicit `FormalMultilinearSeries`
+  `Pₙ = a_{n+d-1} Hₙ` with `Hₙ(z,…,z) = hₙ(z)` and `‖Hₙ‖ ≤ binom(n+d-1,n)`, of radius `≥ 1`.
 
 Blueprint: `blueprint/modules/08-divided-differences.md`.
 -/
@@ -1614,7 +7076,7 @@ Blueprint: `blueprint/modules/08-divided-differences.md`.
 noncomputable section
 
 open Complex Set Filter Topology Metric
-open scoped BigOperators Nat
+open scoped BigOperators Nat NNReal ENNReal Real
 
 namespace RudinDiag
 
@@ -1634,12 +7096,172 @@ theorem card_antidiagonalTuple (d n : ℕ) :
 theorem completeHom_cons {d : ℕ} (n : ℕ) (z₀ : ℂ) (z : Fin d → ℂ) :
     completeHom n (Fin.cons z₀ z : Fin (d + 1) → ℂ) =
       ∑ k ∈ Finset.range (n + 1), z₀ ^ k * completeHom (n - k) z := by
-  sorry
+  simp only [completeHom, Finset.mul_sum]
+  rw [Finset.sum_sigma']
+  refine Finset.sum_bij' (fun α _ => (⟨α 0, Fin.tail α⟩ : Σ _ : ℕ, Fin d → ℕ))
+    (fun x _ => (Fin.cons x.1 x.2 : Fin (d + 1) → ℕ)) ?_ ?_ ?_ ?_ ?_
+  · intro α hα
+    rw [Finset.Nat.mem_antidiagonalTuple, Fin.sum_univ_succ] at hα
+    simp only [Finset.mem_sigma, Finset.mem_range, Finset.Nat.mem_antidiagonalTuple]
+    exact ⟨by omega, by simp only [Fin.tail]; omega⟩
+  · rintro ⟨k, β⟩ hx
+    simp only [Finset.mem_sigma, Finset.mem_range, Finset.Nat.mem_antidiagonalTuple] at hx
+    rw [Finset.Nat.mem_antidiagonalTuple, Fin.sum_univ_succ]
+    simp only [Fin.cons_zero, Fin.cons_succ]
+    omega
+  · intro α _
+    simp
+  · rintro ⟨k, β⟩ _
+    simp
+  · intro α _
+    rw [Fin.prod_univ_succ]
+    simp [Fin.tail]
 
 /-- `h_n(w,…,w) = binom(n+d-1, n) wⁿ`. -/
 theorem completeHom_const {d : ℕ} (n : ℕ) (w : ℂ) :
     completeHom n (fun _ : Fin d => w) = ((n + d - 1).choose n : ℂ) * w ^ n := by
-  sorry
+  unfold completeHom
+  rw [Finset.sum_congr rfl fun α hα => by
+    rw [Finset.prod_pow_eq_pow_sum, Finset.Nat.mem_antidiagonalTuple.1 hα],
+    Finset.sum_const, card_antidiagonalTuple, nsmul_eq_mul]
+
+/-- `h_n` in zero variables. -/
+private theorem completeHom_fin_zero_DividedDifference (n : ℕ) (z : Fin 0 → ℂ) :
+    completeHom n z = if n = 0 then 1 else 0 := by
+  cases n <;> simp [completeHom]
+
+/-- `h_n` in one variable. -/
+private theorem completeHom_fin_one_DividedDifference (n : ℕ) (z : Fin 1 → ℂ) : completeHom n z = z 0 ^ n := by
+  simp [completeHom]
+
+/-- `h_n(z₀, z₁) = ∑_{k ≤ n} z₀^k z₁^{n-k}`. -/
+private theorem completeHom_fin_two_DividedDifference (n : ℕ) (z : Fin 2 → ℂ) :
+    completeHom n z = ∑ k ∈ Finset.range (n + 1), z 0 ^ k * z 1 ^ (n - k) := by
+  rw [← Fin.cons_self_tail z, completeHom_cons]
+  simp [completeHom_fin_one_DividedDifference, Fin.tail]
+
+/-- `(z₀ - z₁) h_n(z₀, z₁) = z₀^{n+1} - z₁^{n+1}`. -/
+private theorem sub_mul_completeHom_fin_two_DividedDifference (n : ℕ) (z : Fin 2 → ℂ) :
+    (z 0 - z 1) * completeHom n z = z 0 ^ (n + 1) - z 1 ^ (n + 1) := by
+  rw [completeHom_fin_two_DividedDifference, mul_comm, ← geom_sum₂_mul]
+  rfl
+
+/-! ### The kernel expansion -/
+
+/-- The geometric expansion `(w - z₀)⁻¹ = ∑ z₀^k w^{-(k+1)}`. -/
+private theorem hasSum_inv_sub_DividedDifference {z₀ w : ℂ} (h : ‖z₀‖ < ‖w‖) :
+    HasSum (fun k => z₀ ^ k * w⁻¹ ^ (k + 1)) (w - z₀)⁻¹ ∧
+      Summable (fun k => ‖z₀ ^ k * w⁻¹ ^ (k + 1)‖) := by
+  have hw : w ≠ 0 := norm_pos_iff.1 ((norm_nonneg _).trans_lt h)
+  have hξ : ‖z₀ * w⁻¹‖ < 1 := by
+    rw [norm_mul, norm_inv, ← div_eq_mul_inv, div_lt_one (norm_pos_iff.2 hw)]
+    exact h
+  have e : ∀ k : ℕ, z₀ ^ k * w⁻¹ ^ (k + 1) = (z₀ * w⁻¹) ^ k * w⁻¹ := fun k => by ring
+  refine ⟨?_, ?_⟩
+  · simp_rw [e]
+    have := (hasSum_geometric_of_norm_lt_one hξ).mul_right w⁻¹
+    rwa [← mul_inv, sub_mul, one_mul, mul_assoc, inv_mul_cancel₀ hw, mul_one] at this
+  · simp_rw [e, norm_mul, norm_pow]
+    exact (summable_geometric_of_lt_one (norm_nonneg _) hξ).mul_right _
+
+/-- The kernel expansion `1/∏ⱼ (w - zⱼ) = ∑ₙ hₙ(z) w^{-(n+d)}` for `|zⱼ| < |w|`, with absolute
+convergence. -/
+private theorem hasSum_inv_prod_sub_DividedDifference {d : ℕ} {z : Fin d → ℂ} {w : ℂ} (hz : ∀ j, ‖z j‖ < ‖w‖) :
+    HasSum (fun n => completeHom n z * w⁻¹ ^ (n + d)) (∏ j, (w - z j))⁻¹ ∧
+      Summable (fun n => ‖completeHom n z * w⁻¹ ^ (n + d)‖) := by
+  induction d with
+  | zero =>
+    have e : (fun n => completeHom n z * w⁻¹ ^ (n + 0)) = fun n => if n = 0 then 1 else 0 := by
+      funext n; rw [completeHom_fin_zero_DividedDifference]; split_ifs with h <;> simp [h]
+    rw [e]
+    refine ⟨by simpa using hasSum_ite_eq 0 (1 : ℂ), ?_⟩
+    exact summable_of_ne_finset_zero (s := {0}) fun n hn => by
+      rw [Finset.mem_singleton] at hn; simp [completeHom_fin_zero_DividedDifference, hn]
+  | succ d ih =>
+    obtain ⟨h1, h1'⟩ := ih (z := Fin.tail z) fun j => hz j.succ
+    obtain ⟨h0, h0'⟩ := hasSum_inv_sub_DividedDifference (hz 0)
+    have key := hasSum_sum_range_mul_of_summable_norm h0' h1'
+    rw [h0.tsum_eq, h1.tsum_eq] at key
+    have e : ∀ n, ∑ k ∈ Finset.range (n + 1), z 0 ^ k * w⁻¹ ^ (k + 1) *
+        (completeHom (n - k) (Fin.tail z) * w⁻¹ ^ (n - k + d)) =
+        completeHom n z * w⁻¹ ^ (n + (d + 1)) := fun n => by
+      conv_rhs => rw [← Fin.cons_self_tail z, completeHom_cons, Finset.sum_mul]
+      refine Finset.sum_congr rfl fun k hk => ?_
+      have hk : k ≤ n := Nat.lt_succ_iff.1 (Finset.mem_range.1 hk)
+      rw [show n + (d + 1) = (k + 1) + (n - k + d) by omega, pow_add]
+      ring
+    have hprod : (∏ j, (w - z j))⁻¹ = (w - z 0)⁻¹ * (∏ j, (w - Fin.tail z j))⁻¹ := by
+      rw [Fin.prod_univ_succ, mul_inv]
+      rfl
+    simp_rw [e] at key
+    refine ⟨hprod ▸ key, ?_⟩
+    have := summable_norm_sum_mul_range_of_summable_norm h0' h1'
+    simpa only [e] using this
+
+/-! ### Cauchy coefficients and termwise integration -/
+
+/-- The Cauchy coefficient formula `(2πi)⁻¹ ∮_{|w|=ρ} a(w) w^{-(k+1)} dw = a^{(k)}(0)/k!`. -/
+private theorem two_pi_I_inv_smul_circleIntegral_DividedDifference {a : ℂ → ℂ} (ha : AnalyticOnNhd ℂ a unitDisc)
+    {ρ : ℝ} (hρ0 : 0 < ρ) (hρ1 : ρ < 1) (k : ℕ) :
+    (2 * π * I)⁻¹ • ∮ w in C(0, ρ), a w * w⁻¹ ^ (k + 1) = iteratedDeriv k a 0 / (k ! : ℂ) := by
+  lift ρ to ℝ≥0 using hρ0.le
+  have hd : DifferentiableOn ℂ a (closedBall 0 ρ) :=
+    ha.differentiableOn.mono (closedBall_subset_ball (by exact_mod_cast hρ1))
+  have hP := hd.hasFPowerSeriesOnBall (by exact_mod_cast hρ0)
+  have h := hP.factorial_smul (1 : ℂ) k
+  rw [← iteratedDeriv_eq_iteratedFDeriv, cauchyPowerSeries_apply] at h
+  rw [eq_div_iff (by exact_mod_cast k.factorial_ne_zero), ← h, nsmul_eq_mul, mul_comm]
+  congr 2
+  refine circleIntegral.integral_congr (NNReal.coe_nonneg _) fun w _ => ?_
+  simp only [sub_zero, smul_eq_mul, one_div, inv_pow, pow_succ]
+  ring
+
+/-- Termwise integration of the kernel expansion over the circle `|w| = (1 + ‖z‖)/2`. -/
+private theorem hasSum_circleIntegral_completeHom_DividedDifference {d : ℕ} {a : ℂ → ℂ}
+    (ha : AnalyticOnNhd ℂ a unitDisc) {z : Fin d → ℂ} (hz : z ∈ polydisc d) :
+    HasSum (fun n => completeHom n z * ∮ w in C(0, (1 + ‖z‖) / 2), a w * w⁻¹ ^ (n + d))
+      (∮ w in C(0, (1 + ‖z‖) / 2), a w / ∏ j, (w - z j)) := by
+  set ρ : ℝ := (1 + ‖z‖) / 2 with hρ
+  have hz1 : ‖z‖ < 1 := by simpa using hz
+  have hρ0 : 0 < ρ := by positivity
+  have hzρ : ∀ j, ‖z j‖ < ρ := fun j => (norm_le_pi_norm z j).trans_lt (by linarith)
+  have hρ1 : ρ < 1 := by linarith
+  have hsph : sphere (0 : ℂ) ρ ⊆ unitDisc := fun w hw => by
+    rw [mem_sphere_zero_iff_norm] at hw; simpa [hw] using hρ1
+  have hac : ContinuousOn a (sphere 0 ρ) := ha.continuousOn.mono hsph
+  have hai : CircleIntegrable a 0 ρ := hac.circleIntegrable hρ0.le
+  obtain ⟨-, hK⟩ := hasSum_inv_prod_sub_DividedDifference (w := (ρ : ℂ)) (z := z)
+    (by simpa [abs_of_pos hρ0] using hzρ)
+  have e : (fun n => completeHom n z * ∮ w in C(0, ρ), a w * w⁻¹ ^ (n + d)) =
+      fun n => ∮ w in C(0, ρ), completeHom n z * (a w * w⁻¹ ^ (n + d)) := by
+    funext n
+    rw [← smul_eq_mul, ← circleIntegral.integral_smul]
+    simp only [smul_eq_mul]
+  rw [e]
+  refine intervalIntegral.hasSum_integral_of_dominated_convergence
+    (fun n θ => ρ * ‖a (circleMap 0 ρ θ)‖ * ‖completeHom n z * (ρ : ℂ)⁻¹ ^ (n + d)‖)
+    (fun n => ?_) (fun n => ?_) ?_ ?_ ?_
+  · have hc : Continuous fun θ => a (circleMap 0 ρ θ) :=
+      hac.comp_continuous (continuous_circleMap 0 ρ) fun θ => circleMap_mem_sphere 0 hρ0.le θ
+    have hinv : Continuous fun θ => (circleMap 0 ρ θ)⁻¹ :=
+      (continuous_circleMap 0 ρ).inv₀ fun θ => circleMap_ne_center hρ0.ne'
+    simp only [deriv_circleMap]
+    exact (((continuous_circleMap 0 ρ).mul continuous_const).smul
+      (continuous_const.mul (hc.mul (hinv.pow _)))).aestronglyMeasurable
+  · refine Eventually.of_forall fun θ _ => le_of_eq ?_
+    have hw : ‖circleMap 0 ρ θ‖ = ρ := by simp [abs_of_pos hρ0]
+    simp only [deriv_circleMap, norm_smul, norm_mul, norm_I, mul_one, hw, norm_pow, norm_inv,
+      Complex.norm_real, Real.norm_eq_abs, abs_of_pos hρ0]
+    ring
+  · exact Eventually.of_forall fun _ _ => hK.mul_left _
+  · simp_rw [tsum_mul_left]
+    exact (hai.norm.const_mul ρ).mul_const _
+  · refine Eventually.of_forall fun θ _ => HasSum.const_smul _ ?_
+    have hw : ‖circleMap 0 ρ θ‖ = ρ := by simp [abs_of_pos hρ0]
+    obtain ⟨h, -⟩ := hasSum_inv_prod_sub_DividedDifference (w := circleMap 0 ρ θ) (z := z) (by rw [hw]; exact hzρ)
+    have h2 := h.mul_left (a (circleMap 0 ρ θ))
+    rw [← div_eq_mul_inv] at h2
+    exact h2.congr_fun fun n => by ring
 
 /-- The expansion `a[z] = ∑ₙ a_{n+d-1} hₙ(z)`, where `a_m = a^{(m)}(0)/m!` are the Taylor
 coefficients of `a` at `0`. -/
@@ -1647,45 +7269,277 @@ theorem hasSum_divDiff {d : ℕ} (hd : 1 ≤ d) {a : ℂ → ℂ} (ha : Analytic
     {z : Fin d → ℂ} (hz : z ∈ polydisc d) :
     HasSum (fun n => iteratedDeriv (n + d - 1) a 0 / ((n + d - 1)! : ℂ) * completeHom n z)
       (divDiff a z) := by
-  sorry
+  have hz1 : ‖z‖ < 1 := by simpa using hz
+  have h := (hasSum_circleIntegral_completeHom_DividedDifference ha hz).const_smul (2 * π * I)⁻¹
+  refine h.congr_fun fun n => ?_
+  have e := two_pi_I_inv_smul_circleIntegral_DividedDifference ha (ρ := (1 + ‖z‖) / 2) (by positivity)
+    (by linarith) (n + d - 1)
+  rw [Nat.sub_add_cancel (by omega : 1 ≤ n + d)] at e
+  rw [← e]
+  simp only [smul_eq_mul]
+  ring
+
+/-- The coefficients of a power series of `a` at `0` are the Taylor coefficients. -/
+private theorem coeff_eq_iteratedDeriv_div_DividedDifference {a : ℂ → ℂ} {P : FormalMultilinearSeries ℂ ℂ ℂ}
+    {r : ℝ≥0∞} (ha : HasFPowerSeriesOnBall a P 0 r) (k : ℕ) :
+    P.coeff k = iteratedDeriv k a 0 / (k ! : ℂ) := by
+  have h := ha.factorial_smul (1 : ℂ) k
+  rw [← iteratedDeriv_eq_iteratedFDeriv] at h
+  rw [eq_div_iff (by exact_mod_cast k.factorial_ne_zero), ← h, nsmul_eq_mul, mul_comm]
+  rfl
 
 /-- The expansion for an arbitrary power series of `a` at `0` with radius `≥ 1`. -/
 theorem hasSum_divDiff_of_hasFPowerSeriesOnBall {d : ℕ} (hd : 1 ≤ d) {a : ℂ → ℂ}
     {P : FormalMultilinearSeries ℂ ℂ ℂ} (ha : HasFPowerSeriesOnBall a P 0 1)
     {z : Fin d → ℂ} (hz : z ∈ polydisc d) :
     HasSum (fun n => P.coeff (n + d - 1) * completeHom n z) (divDiff a z) := by
-  sorry
+  have ha' : AnalyticOnNhd ℂ a unitDisc := fun x hx =>
+    ha.analyticAt_of_mem (by simpa [← ENNReal.coe_one, Metric.eball_coe] using hx)
+  refine (hasSum_divDiff hd ha' hz).congr_fun fun n => ?_
+  rw [coeff_eq_iteratedDeriv_div_DividedDifference ha]
+
+/-! ### Analyticity in `d` variables -/
+
+/-- The multilinear monomial `(v₁,…,vₙ) ↦ ∏ₗ (vₗ)_{s(l)}`. -/
+private def monomialML_DividedDifference {d n : ℕ} (s : Fin n → Fin d) :
+    ContinuousMultilinearMap ℂ (fun _ : Fin n => Fin d → ℂ) ℂ :=
+  (ContinuousMultilinearMap.mkPiAlgebra ℂ (Fin n) ℂ).compContinuousLinearMap
+    fun l => ContinuousLinearMap.proj (s l)
+
+private theorem monomialML_apply_DividedDifference {d n : ℕ} (s : Fin n → Fin d) (v : Fin n → Fin d → ℂ) :
+    monomialML_DividedDifference s v = ∏ l, v l (s l) := by
+  simp [monomialML_DividedDifference]
+
+private theorem norm_monomialML_le_DividedDifference {d n : ℕ} (s : Fin n → Fin d) : ‖monomialML_DividedDifference s‖ ≤ 1 := by
+  refine ContinuousMultilinearMap.opNorm_le_bound zero_le_one fun v => ?_
+  rw [monomialML_apply_DividedDifference, norm_prod, one_mul]
+  exact Finset.prod_le_prod (fun _ _ => norm_nonneg _) fun l _ => norm_le_pi_norm (v l) (s l)
+
+/-- Every multi-index `α` with `|α| = n` is the counting function of some `s : Fin n → Fin d`. -/
+private theorem exists_tuple_of_mem_antidiagonalTuple_DividedDifference {d n : ℕ} {α : Fin d → ℕ}
+    (hα : α ∈ Finset.Nat.antidiagonalTuple d n) :
+    ∃ s : Fin n → Fin d, ∀ z : Fin d → ℂ, ∏ l, z (s l) = ∏ j, z j ^ α j := by
+  rw [Finset.Nat.mem_antidiagonalTuple] at hα
+  subst hα
+  refine ⟨fun l => (finSigmaFinEquiv.symm l).1, fun z => ?_⟩
+  rw [← Fintype.prod_equiv finSigmaFinEquiv (fun x => z x.1) _ fun x => by simp,
+    Fintype.prod_sigma]
+  simp
+
+/-- A multilinear map `H_n` on `(ℂ^d)^n` with `H_n(z,…,z) = h_n(z)` and `‖H_n‖ ≤ binom(n+d-1,n)`. -/
+private def completeHomML_DividedDifference (d n : ℕ) : ContinuousMultilinearMap ℂ (fun _ : Fin n => Fin d → ℂ) ℂ :=
+  ∑ α ∈ (Finset.Nat.antidiagonalTuple d n).attach,
+    monomialML_DividedDifference (Classical.choose (exists_tuple_of_mem_antidiagonalTuple_DividedDifference α.2))
+
+private theorem completeHomML_apply_diag_DividedDifference (d n : ℕ) (z : Fin d → ℂ) :
+    completeHomML_DividedDifference d n (fun _ => z) = completeHom n z := by
+  rw [completeHomML_DividedDifference, sum_apply]
+  conv_rhs => rw [completeHom, ← Finset.sum_attach]
+  refine Finset.sum_congr rfl fun α _ => ?_
+  rw [monomialML_apply_DividedDifference]
+  exact Classical.choose_spec (exists_tuple_of_mem_antidiagonalTuple_DividedDifference α.2) z
+
+private theorem norm_completeHomML_le_DividedDifference (d n : ℕ) : ‖completeHomML_DividedDifference d n‖ ≤ (n + d - 1).choose n := by
+  refine (norm_sum_le _ _).trans ?_
+  refine (Finset.sum_le_card_nsmul _ _ 1 fun α _ => norm_monomialML_le_DividedDifference _).trans ?_
+  simp [card_antidiagonalTuple]
+
+/-- The power series of `a[·]` at `0`: `Pₙ = a_{n+d-1} Hₙ`. -/
+private def divDiffSeries_DividedDifference (d : ℕ) (a : ℂ → ℂ) : FormalMultilinearSeries ℂ (Fin d → ℂ) ℂ :=
+  fun n => (iteratedDeriv (n + d - 1) a 0 / ((n + d - 1)! : ℂ)) • completeHomML_DividedDifference d n
+
+/-- Cauchy estimates for the Taylor coefficients of `a` at `0`. -/
+private theorem norm_iteratedDeriv_div_le_DividedDifference {a : ℂ → ℂ} (ha : AnalyticOnNhd ℂ a unitDisc) {ρ : ℝ}
+    (hρ0 : 0 < ρ) (hρ1 : ρ < 1) (k : ℕ) :
+    ‖iteratedDeriv k a 0 / (k ! : ℂ)‖ ≤
+      ((2 * π)⁻¹ * ∫ θ in (0 : ℝ)..2 * π, ‖a (circleMap 0 ρ θ)‖) * ρ⁻¹ ^ k := by
+  lift ρ to ℝ≥0 using hρ0.le
+  have hd : DifferentiableOn ℂ a (closedBall 0 ρ) :=
+    ha.differentiableOn.mono (closedBall_subset_ball (by exact_mod_cast hρ1))
+  have hP := hd.hasFPowerSeriesOnBall (by exact_mod_cast hρ0)
+  rw [← coeff_eq_iteratedDeriv_div_DividedDifference hP, ← FormalMultilinearSeries.norm_apply_eq_norm_coef]
+  have := norm_cauchyPowerSeries_le a 0 ρ k
+  rwa [abs_of_pos hρ0] at this
+
+/-- The series `divDiffSeries_DividedDifference d a` has radius `≥ 1`, by Cauchy estimates for `a` and the
+kernel expansion at `z = (r,…,r)`, `w = ρ`. -/
+private theorem le_radius_divDiffSeries_DividedDifference {d : ℕ} (hd : 1 ≤ d) {a : ℂ → ℂ}
+    (ha : AnalyticOnNhd ℂ a unitDisc) : 1 ≤ (divDiffSeries_DividedDifference d a).radius := by
+  refine ENNReal.le_of_forall_nnreal_lt fun r hr => ?_
+  have hr1 : (r : ℝ) < 1 := by exact_mod_cast hr
+  set ρ : ℝ := (1 + r) / 2 with hρ
+  have hρ0 : 0 < ρ := by positivity
+  have hρ1 : ρ < 1 := by linarith
+  have hrρ : (r : ℝ) < ρ := by linarith
+  set M := (2 * π)⁻¹ * ∫ θ in (0 : ℝ)..2 * π, ‖a (circleMap 0 ρ θ)‖
+  obtain ⟨-, hK⟩ := hasSum_inv_prod_sub_DividedDifference (w := (ρ : ℂ)) (z := fun _ : Fin d => ((r : ℝ) : ℂ))
+    (fun _ => by simpa [abs_of_pos hρ0] using hrρ)
+  refine (divDiffSeries_DividedDifference d a).le_radius_of_summable ((hK.mul_left (M * ρ)).of_nonneg_of_le
+    (fun n => by positivity) fun n => ?_)
+  have hc := norm_iteratedDeriv_div_le_DividedDifference ha hρ0 hρ1 (n + d - 1)
+  have hM : 0 ≤ M := mul_nonneg (by positivity)
+    (intervalIntegral.integral_nonneg (by positivity) fun θ _ => norm_nonneg _)
+  have hRHS : ‖completeHom n (fun _ : Fin d => ((r : ℝ) : ℂ)) * (ρ : ℂ)⁻¹ ^ (n + d)‖ =
+      ((n + d - 1).choose n : ℝ) * (r : ℝ) ^ n * ρ⁻¹ ^ (n + d) := by
+    rw [completeHom_const, norm_mul, norm_mul, norm_pow, norm_pow, norm_inv, Complex.norm_real,
+      Complex.norm_real, Complex.norm_natCast, NNReal.norm_eq, Real.norm_of_nonneg hρ0.le]
+  rw [hRHS]
+  have hP : ‖divDiffSeries_DividedDifference d a n‖ ≤ M * ρ⁻¹ ^ (n + d - 1) * ((n + d - 1).choose n) := by
+    rw [divDiffSeries_DividedDifference, norm_smul]
+    exact mul_le_mul hc (norm_completeHomML_le_DividedDifference d n) (norm_nonneg _) (by positivity)
+  have hpow : ρ⁻¹ ^ (n + d - 1) = ρ * ρ⁻¹ ^ (n + d) := by
+    rw [show n + d = (n + d - 1) + 1 by omega, pow_succ, Nat.add_sub_cancel]
+    field_simp
+  calc ‖divDiffSeries_DividedDifference d a n‖ * r ^ n
+      ≤ M * ρ⁻¹ ^ (n + d - 1) * ((n + d - 1).choose n) * r ^ n :=
+        mul_le_mul_of_nonneg_right hP (by positivity)
+    _ = _ := by rw [hpow]; ring
+
+/-- `a[·]` has the power series `divDiffSeries_DividedDifference d a` on the unit polydisc. -/
+private theorem hasFPowerSeriesOnBall_divDiff_DividedDifference {d : ℕ} (hd : 1 ≤ d) {a : ℂ → ℂ}
+    (ha : AnalyticOnNhd ℂ a unitDisc) :
+    HasFPowerSeriesOnBall (divDiff (d := d) a) (divDiffSeries_DividedDifference d a) 0 1 := by
+  refine ⟨le_radius_divDiffSeries_DividedDifference hd ha, zero_lt_one, fun {y} hy => ?_⟩
+  have hy' : y ∈ polydisc d := by simpa [← ENNReal.coe_one, Metric.eball_coe] using hy
+  rw [zero_add]
+  refine (hasSum_divDiff hd ha hy').congr_fun fun n => ?_
+  simp [divDiffSeries_DividedDifference, completeHomML_apply_diag_DividedDifference]
 
 /-- `a[z₁,…,z_d]` is holomorphic on the polydisc (paper, l. 253). -/
 theorem analyticOnNhd_divDiff {d : ℕ} {a : ℂ → ℂ} (ha : AnalyticOnNhd ℂ a unitDisc) :
     AnalyticOnNhd ℂ (divDiff (d := d) a) (polydisc d) := by
-  sorry
+  rcases Nat.eq_zero_or_pos d with rfl | hd
+  · intro z _
+    have : divDiff (d := 0) a = fun _ => divDiff a z :=
+      funext fun y => by rw [Subsingleton.elim y z]
+    rw [this]
+    exact analyticAt_const
+  · intro z hz
+    exact (hasFPowerSeriesOnBall_divDiff_DividedDifference hd ha).analyticAt_of_mem
+      (by simpa [← ENNReal.coe_one, Metric.eball_coe] using hz)
+
+/-- Iterated derivatives of iterated derivatives. -/
+private theorem iteratedDeriv_iteratedDeriv_DividedDifference (m k : ℕ) (a : ℂ → ℂ) :
+    iteratedDeriv m (iteratedDeriv k a) = iteratedDeriv (m + k) a := by
+  simp only [iteratedDeriv_eq_iterate, Function.iterate_add_apply]
+
+/-- The diagonal value, proved here so that it is available for `divDiff_fin_two`. -/
+private theorem divDiff_const_DividedDifference {d : ℕ} (hd : 1 ≤ d) {a : ℂ → ℂ} (ha : AnalyticOnNhd ℂ a unitDisc)
+    {w : ℂ} (hw : w ∈ unitDisc) :
+    divDiff a (fun _ : Fin d => w) = iteratedDeriv (d - 1) a w / ((d - 1)! : ℂ) := by
+  have hz : (fun _ : Fin d => w) ∈ polydisc d := by
+    have : ‖w‖ < 1 := by simpa using hw
+    exact mem_ball_zero_iff.2 ((pi_norm_lt_iff zero_lt_one).2 fun _ => this)
+  have hb : DifferentiableOn ℂ (iteratedDeriv (d - 1) a) unitDisc := by
+    rw [iteratedDeriv_eq_iterate]
+    exact (ha.iterated_deriv (d - 1)).differentiableOn
+  have hT := (hasSum_taylorSeries_on_ball hb hw).div_const ((d - 1)! : ℂ)
+  refine (hasSum_divDiff hd ha hz).unique (hT.congr_fun fun n => ?_)
+  rw [completeHom_const, iteratedDeriv_iteratedDeriv_DividedDifference, sub_zero, smul_eq_mul, smul_eq_mul,
+    show n + (d - 1) = n + d - 1 by omega]
+  have hc : ((n + d - 1).choose n : ℂ) * (n ! : ℂ) * ((d - 1)! : ℂ) = ((n + d - 1)! : ℂ) := by
+    have := Nat.choose_mul_factorial_mul_factorial (show n ≤ n + d - 1 by omega)
+    rw [show n + d - 1 - n = d - 1 by omega] at this
+    exact_mod_cast this
+  have h1 : (n ! : ℂ) ≠ 0 := by exact_mod_cast n.factorial_ne_zero
+  have h2 : ((d - 1)! : ℂ) ≠ 0 := by exact_mod_cast (d - 1).factorial_ne_zero
+  have h3 : ((n + d - 1).choose n : ℂ) ≠ 0 := by
+    exact_mod_cast (Nat.choose_pos (show n ≤ n + d - 1 by omega)).ne'
+  rw [← hc]
+  field_simp
 
 /-- For `d = 2` the contour definition agrees with the difference quotient. -/
 theorem divDiff_fin_two {a : ℂ → ℂ} (ha : AnalyticOnNhd ℂ a unitDisc) {z : Fin 2 → ℂ}
     (hz : z ∈ polydisc 2) : divDiff a z = divDiff₂ a (z 0, z 1) := by
-  sorry
+  have hz1 : ‖z‖ < 1 := by simpa using hz
+  by_cases h01 : z 0 = z 1
+  · have hzc : z = fun _ => z 0 := by
+      funext j
+      fin_cases j
+      · rfl
+      · exact h01.symm
+    have hw : z 0 ∈ unitDisc := by simpa using (norm_le_pi_norm z 0).trans_lt hz1
+    rw [hzc, divDiff_const_DividedDifference (by norm_num) ha hw]
+    simp [divDiff₂]
+  · -- Taylor coefficients `c m` of `a` at `0` and the shifted Taylor series
+    set c : ℕ → ℂ := fun m => iteratedDeriv m a 0 / (m ! : ℂ) with hc
+    have hT : ∀ x ∈ unitDisc, HasSum (fun n => c (n + 1) * x ^ (n + 1)) (a x - c 0) := by
+      intro x hx
+      have h := hasSum_taylorSeries_on_ball ha.differentiableOn hx
+      have h' : HasSum (fun m => c m * x ^ m) (a x) := h.congr_fun fun m => by
+        simp only [hc, sub_zero, smul_eq_mul]
+        ring
+      have := (hasSum_nat_add_iff' 1).2 h'
+      simpa using this
+    have hw0 : z 0 ∈ unitDisc := by simpa using (norm_le_pi_norm z 0).trans_lt hz1
+    have hw1 : z 1 ∈ unitDisc := by simpa using (norm_le_pi_norm z 1).trans_lt hz1
+    have hD := (hasSum_divDiff (by norm_num) ha hz).mul_left (z 0 - z 1)
+    have hS := (hT _ hw0).sub (hT _ hw1)
+    rw [sub_sub_sub_cancel_right] at hS
+    have key : (z 0 - z 1) * divDiff a z = a (z 0) - a (z 1) := by
+      refine hD.unique (hS.congr_fun fun n => ?_)
+      simp only [show n + 2 - 1 = n + 1 by omega]
+      rw [mul_left_comm, sub_mul_completeHom_fin_two_DividedDifference]
+      ring
+    have hne : z 0 - z 1 ≠ 0 := sub_ne_zero.2 h01
+    simp only [divDiff₂]
+    rw [dslope_of_ne _ h01, slope_def_field, ← key]
+    field_simp
 
 /-- `a[w,…,w] = a^{(d-1)}(w)/(d-1)!`. -/
 theorem divDiff_diag {d : ℕ} (hd : 1 ≤ d) {a : ℂ → ℂ} (ha : AnalyticOnNhd ℂ a unitDisc)
     {w : ℂ} (hw : w ∈ unitDisc) :
-    divDiff a (fun _ : Fin d => w) = iteratedDeriv (d - 1) a w / ((d - 1)! : ℂ) := by
-  sorry
+    divDiff a (fun _ : Fin d => w) = iteratedDeriv (d - 1) a w / ((d - 1)! : ℂ) :=
+  divDiff_const_DividedDifference hd ha hw
 
 /-- The divided difference of the monomial `w^{n+d-1}` is `h_n`. -/
 theorem divDiff_monomial {d : ℕ} (hd : 1 ≤ d) (n : ℕ) {z : Fin d → ℂ} (hz : z ∈ polydisc d) :
     divDiff (fun w => w ^ (n + d - 1)) z = completeHom n z := by
-  sorry
+  have ha : AnalyticOnNhd ℂ (fun w : ℂ => w ^ (n + d - 1)) unitDisc := fun x _ =>
+    analyticAt_id.pow _
+  refine (hasSum_divDiff hd ha hz).unique ?_
+  convert hasSum_ite_eq n (completeHom n z) using 1
+  funext m
+  rw [iteratedDeriv_fun_pow_zero]
+  by_cases hm : m = n
+  · subst hm
+    simp [(Nat.factorial_pos _).ne']
+  · simp [hm, show m + d - 1 ≠ n + d - 1 by omega]
 
 /-- Divided differences are symmetric. -/
 theorem divDiff_perm {d : ℕ} (a : ℂ → ℂ) (σ : Equiv.Perm (Fin d)) (z : Fin d → ℂ) :
     divDiff a (z ∘ σ) = divDiff a z := by
-  sorry
+  have hn : ‖z ∘ σ‖ = ‖z‖ := by
+    apply le_antisymm
+    · exact (pi_norm_le_iff_of_nonneg (norm_nonneg _)).2 fun j => norm_le_pi_norm z (σ j)
+    · refine (pi_norm_le_iff_of_nonneg (norm_nonneg _)).2 fun j => ?_
+      simpa using norm_le_pi_norm (z ∘ σ) (σ.symm j)
+  have hp : ∀ w : ℂ, ∏ j, (w - (z ∘ σ) j) = ∏ j, (w - z j) := fun w =>
+    Equiv.prod_comp σ (fun j => w - z j)
+  simp only [divDiff, hn, hp]
 
 /-- `a[z₁,z₂]` is holomorphic on the bidisc. -/
 theorem analyticOnNhd_divDiff₂ {a : ℂ → ℂ} (ha : AnalyticOnNhd ℂ a unitDisc) :
     AnalyticOnNhd ℂ (divDiff₂ a) bidisc := by
-  sorry
+  intro z hz
+  set L : ℂ × ℂ →L[ℂ] (Fin 2 → ℂ) :=
+    (ContinuousLinearEquiv.finTwoArrow ℂ ℂ).symm.toContinuousLinearMap with hL
+  have hL0 : ∀ w, L w 0 = w.1 := fun w => rfl
+  have hL1 : ∀ w, L w 1 = w.2 := fun w => rfl
+  have hLmem : ∀ w ∈ bidisc, L w ∈ polydisc 2 := by
+    intro w hw
+    have hw' : ‖w.1‖ < 1 ∧ ‖w.2‖ < 1 := by
+      have : ‖w‖ < 1 := by simpa using hw
+      exact ⟨(norm_fst_le w).trans_lt this, (norm_snd_le w).trans_lt this⟩
+    refine mem_ball_zero_iff.2 ((pi_norm_lt_iff zero_lt_one).2 fun j => ?_)
+    fin_cases j
+    · simpa [hL0] using hw'.1
+    · simpa [hL1] using hw'.2
+  have hA : AnalyticAt ℂ (divDiff a ∘ L) z :=
+    (analyticOnNhd_divDiff ha (L z) (hLmem z hz)).comp (L.analyticAt z)
+  refine hA.congr ?_
+  filter_upwards [isOpen_ball.mem_nhds hz] with w hw
+  rw [Function.comp_apply, divDiff_fin_two ha (hLmem w hw), hL0, hL1]
 
 /-- `(z₁ - z₂) a[z₁,z₂] = a(z₁) - a(z₂)`. -/
 theorem sub_mul_divDiff₂ (a : ℂ → ℂ) (z : ℂ × ℂ) :
@@ -1698,11 +7552,65 @@ theorem divDiff₂_diag (a : ℂ → ℂ) (w : ℂ) : divDiff₂ a (w, w) = deri
 /-- `D* a' = a[z₁,z₂]` on the bidisc (`eq:adjoint`). -/
 theorem diagAdjoint_deriv {a : ℂ → ℂ} (ha : AnalyticOnNhd ℂ a unitDisc) {z : ℂ × ℂ}
     (hz : z ∈ bidisc) : diagAdjoint (deriv a) z = divDiff₂ a z := by
-  sorry
+  have hz' : ‖z.1‖ < 1 ∧ ‖z.2‖ < 1 := by
+    have : ‖z‖ < 1 := by simpa using hz
+    exact ⟨(norm_fst_le z).trans_lt this, (norm_snd_le z).trans_lt this⟩
+  obtain ⟨γ, hγ⟩ : ∃ γ : ℝ → ℂ, γ = fun t : ℝ => (1 - (t : ℂ)) * z.1 + t * z.2 :=
+    ⟨_, rfl⟩
+  have hγD : ∀ t ∈ uIcc (0 : ℝ) 1, γ t ∈ unitDisc := by
+    intro t ht
+    rw [uIcc_of_le zero_le_one] at ht
+    have h1 : ‖γ t‖ ≤ (1 - t) * ‖z.1‖ + t * ‖z.2‖ := by
+      rw [hγ]
+      refine (norm_add_le _ _).trans ?_
+      rw [norm_mul, norm_mul, show (1 - (t : ℂ)) = ((1 - t : ℝ) : ℂ) by push_cast; ring,
+        Complex.norm_real, Complex.norm_real, Real.norm_of_nonneg (by linarith [ht.2]),
+        Real.norm_of_nonneg ht.1]
+    have h2 : (1 - t) * ‖z.1‖ + t * ‖z.2‖ < 1 := by
+      calc (1 - t) * ‖z.1‖ + t * ‖z.2‖
+          ≤ (1 - t) * max ‖z.1‖ ‖z.2‖ + t * max ‖z.1‖ ‖z.2‖ :=
+            add_le_add (mul_le_mul_of_nonneg_left (le_max_left _ _) (by linarith [ht.2]))
+              (mul_le_mul_of_nonneg_left (le_max_right _ _) ht.1)
+        _ = max ‖z.1‖ ‖z.2‖ := by ring
+        _ < 1 := max_lt hz'.1 hz'.2
+    simpa using h1.trans_lt h2
+  have hda : AnalyticOnNhd ℂ (deriv a) unitDisc := ha.deriv_of_isOpen isOpen_ball
+  have hγc : Continuous γ := by rw [hγ]; fun_prop
+  have hint : IntervalIntegrable (fun t => deriv a (γ t)) MeasureTheory.volume 0 1 :=
+    (hda.continuousOn.comp hγc.continuousOn fun t ht => hγD t ht).intervalIntegrable
+  have hdiag : diagAdjoint (deriv a) z = ∫ t in (0 : ℝ)..1, deriv a (γ t) := by
+    simp only [diagAdjoint, hγ]
+  rw [hdiag]
+  by_cases h : z.1 = z.2
+  · have hc : ∀ t, γ t = z.1 := fun t => by rw [hγ, ← h]; ring
+    simp only [hc, intervalIntegral.integral_const, sub_zero, one_smul, divDiff₂, h,
+      dslope_same]
+  · have hder : ∀ t ∈ uIcc (0 : ℝ) 1,
+        HasDerivAt (fun t => a (γ t)) (deriv a (γ t) * (z.2 - z.1)) t := by
+      intro t ht
+      have hγ' : HasDerivAt γ (z.2 - z.1) t := by
+        have H := ((hasDerivAt_id t).ofReal_comp.mul_const (z.2 - z.1)).const_add z.1
+        have e : γ = fun y : ℝ => z.1 + ((id y : ℝ) : ℂ) * (z.2 - z.1) := by
+          rw [hγ]
+          funext y
+          simp only [id]
+          ring
+        rw [e]
+        simpa using H
+      exact (ha (γ t) (hγD t ht)).differentiableAt.hasDerivAt.comp t hγ'
+    have hF := intervalIntegral.integral_eq_sub_of_hasDerivAt hder (hint.mul_const _)
+    rw [intervalIntegral.integral_mul_const] at hF
+    have hne : z.2 - z.1 ≠ 0 := sub_ne_zero.2 (Ne.symm h)
+    have e0 : γ 0 = z.1 := by simp [hγ]
+    have e1 : γ 1 = z.2 := by simp [hγ]
+    rw [e0, e1] at hF
+    rw [divDiff₂, dslope_of_ne _ h, slope_def_field, ← neg_sub (a z.2), ← neg_sub z.2,
+      neg_div_neg_eq, ← hF]
+    field_simp
 
 /-- `D D* g = g`. -/
 theorem diagAdjoint_diag (g : ℂ → ℂ) (w : ℂ) : diagAdjoint g (w, w) = g w := by
-  sorry
+  simp [diagAdjoint, ← add_mul]
 
 end RudinDiag
 
@@ -1710,7 +7618,168 @@ end -- noncomputable section
 
 end -- module section
 
-/-! ## Module `RudinDiag.RudinPolydisc` (SHA-256 `93f1ceb7790a91da…`) -/
+/-! ## Module `RudinDiag.WP6.Coefficients` (SHA-256 `f940f0f6d03db453…`) -/
+
+section
+
+/-!
+# Coefficient tools for the case `p = 2`
+
+Helpers for `RudinDiag.RudinPolydisc` that only use Mathlib:
+* uniqueness of the coefficients of a one-variable power series;
+* the expansion `q(ζ,…,ζ) = ∑_{|α| = n} c_α ζ^α` of the diagonal of a multilinear map;
+* homogeneity of `h_n`;
+* the variance identity `∑ |c_α - b|² = ∑ |c_α|² - |∑ c_α|²/N`, `b = (∑ c_α)/N`, which is the
+  Cauchy–Schwarz step of Theorem 3.1 together with its equality case.
+
+All declarations live in the namespace `RudinDiag.WP6`, so that they cannot clash with
+declarations of the modules that import `RudinDiag.RudinPolydisc`.
+
+Blueprint: `blueprint/modules/09-rudin-p2.md`.
+-/
+
+noncomputable section
+
+open Complex Set Filter Topology Metric
+open scoped BigOperators Nat NNReal ENNReal
+
+namespace RudinDiag.WP6
+
+/-! ### One-variable power series -/
+
+/-- A function given by a power series on a disc has that power series. -/
+theorem hasFPowerSeriesOnBall_ofScalars_of_hasSum {g : ℂ → ℂ} {b : ℕ → ℂ} {ε : ℝ} (hε : 0 < ε)
+    (h : ∀ x ∈ ball (0 : ℂ) ε, HasSum (fun n => b n * x ^ n) (g x)) :
+    HasFPowerSeriesOnBall g (FormalMultilinearSeries.ofScalars ℂ b) 0 (ENNReal.ofReal ε) where
+  r_le := by
+    refine ENNReal.le_of_forall_nnreal_lt fun s hs => ?_
+    have hs' : (s : ℝ) < ε := by
+      rwa [← ENNReal.ofReal_coe_nnreal, ENNReal.ofReal_lt_ofReal_iff hε] at hs
+    have hsum := (h s (by simpa [abs_of_nonneg s.2] using hs')).summable
+    refine (FormalMultilinearSeries.ofScalars ℂ b).le_radius_of_tendsto (l := 0) ?_
+    have := hsum.tendsto_atTop_zero.norm
+    simpa [FormalMultilinearSeries.ofScalars_norm, norm_mul, norm_pow] using this
+  r_pos := ENNReal.ofReal_pos.2 hε
+  hasSum := fun {y} hy => by
+    rw [Metric.eball_ofReal] at hy
+    rw [zero_add]
+    refine (h y hy).congr_fun fun n => ?_
+    rw [FormalMultilinearSeries.ofScalars_apply_eq, smul_eq_mul]
+
+/-- Uniqueness of the coefficients of a one-variable power series. -/
+theorem coeff_unique {g : ℂ → ℂ} {u v : ℕ → ℂ} {ε : ℝ} (hε : 0 < ε)
+    (hu : ∀ x ∈ ball (0 : ℂ) ε, HasSum (fun n => u n * x ^ n) (g x))
+    (hv : ∀ x ∈ ball (0 : ℂ) ε, HasSum (fun n => v n * x ^ n) (g x)) : u = v := by
+  have hv' := (hasFPowerSeriesOnBall_ofScalars_of_hasSum hε hv).hasFPowerSeriesAt
+  have h := (hasFPowerSeriesOnBall_ofScalars_of_hasSum hε hu).hasFPowerSeriesAt
+    |>.eq_formalMultilinearSeries hv'
+  funext n
+  have := congrArg (fun P => FormalMultilinearSeries.coeff P n) h
+  simpa [FormalMultilinearSeries.coeff_ofScalars] using this
+
+/-! ### Monomial expansion -/
+
+/-- The counting function `α(i)_j = #{l | i l = j}` of `i : Fin n → Fin d`. -/
+def countTuple {d n : ℕ} (i : Fin n → Fin d) : Fin d → ℕ :=
+  fun j => (Finset.univ.filter fun l => i l = j).card
+
+/-- `|α(i)| = n`. -/
+theorem countTuple_mem {d n : ℕ} (i : Fin n → Fin d) :
+    countTuple i ∈ Finset.Nat.antidiagonalTuple d n := by
+  rw [Finset.Nat.mem_antidiagonalTuple]
+  unfold countTuple
+  rw [← Finset.card_eq_sum_card_fiberwise (fun l _ => Finset.mem_univ (i l)), Finset.card_univ,
+    Fintype.card_fin]
+
+/-- `∏ₗ z_{i(l)} = z^{α(i)}`. -/
+theorem prod_comp_eq_prod_pow_countTuple {d n : ℕ} (i : Fin n → Fin d) (z : Fin d → ℂ) :
+    ∏ l, z (i l) = ∏ j, z j ^ countTuple i j := by
+  rw [← Finset.prod_fiberwise' Finset.univ i z]
+  refine Finset.prod_congr rfl fun j _ => ?_
+  rw [Finset.prod_const, countTuple]
+
+/-- The diagonal of a multilinear map on `(ℂ^d)^n` is a homogeneous polynomial of degree `n`:
+`q(ζ,…,ζ) = ∑_{|α| = n} c_α ζ^α`. -/
+theorem exists_monomial_expansion {d n : ℕ}
+    (q : ContinuousMultilinearMap ℂ (fun _ : Fin n => Fin d → ℂ) ℂ) :
+    ∃ c : (Fin d → ℕ) → ℂ, ∀ ζ : Fin d → ℂ,
+      q (fun _ => ζ) = ∑ α ∈ Finset.Nat.antidiagonalTuple d n, c α * ∏ j, ζ j ^ α j := by
+  classical
+  refine ⟨fun α => ∑ i ∈ Finset.univ.filter (fun i : Fin n → Fin d => countTuple i = α),
+    q fun l => Pi.single (i l) 1, fun ζ => ?_⟩
+  have hζ : ζ = ∑ j, ζ j • Pi.single (M := fun _ => ℂ) j 1 := pi_eq_sum_univ' ζ
+  have e1 : q (fun _ => ζ) =
+      ∑ i : Fin n → Fin d, (∏ l, ζ (i l)) * q fun l => Pi.single (i l) 1 := by
+    conv_lhs => rw [hζ]
+    rw [q.map_sum]
+    refine Finset.sum_congr rfl fun i _ => ?_
+    rw [q.map_smul_univ (fun l => ζ (i l)) fun l => Pi.single (i l) 1, smul_eq_mul]
+  rw [e1, ← Finset.sum_fiberwise_of_maps_to (g := countTuple)
+    (t := Finset.Nat.antidiagonalTuple d n) fun i _ => countTuple_mem i]
+  refine Finset.sum_congr rfl fun α _ => ?_
+  rw [Finset.sum_mul]
+  refine Finset.sum_congr rfl fun i hi => ?_
+  rw [(Finset.mem_filter.1 hi).2.symm, prod_comp_eq_prod_pow_countTuple, mul_comm]
+
+/-- Homogeneity `h_n(λz) = λⁿ h_n(z)`. -/
+theorem completeHom_smul {d : ℕ} (n : ℕ) (c : ℂ) (z : Fin d → ℂ) :
+    completeHom n (c • z) = c ^ n * completeHom n z := by
+  rw [completeHom, completeHom, Finset.mul_sum]
+  refine Finset.sum_congr rfl fun α hα => ?_
+  simp only [Pi.smul_apply, smul_eq_mul, mul_pow, Finset.prod_mul_distrib,
+    Finset.prod_pow_eq_pow_sum, Finset.Nat.mem_antidiagonalTuple.1 hα]
+
+/-! ### The variance identity -/
+
+/-- `∑ |c_α - b|² = ∑ |c_α|² - |∑ c_α|²/N` with `b = (∑ c_α)/N`, `N = #T`. -/
+theorem sum_norm_sub_sq {ι : Type*} (T : Finset ι) (c : ι → ℂ) (hT : T.Nonempty) :
+    ∑ α ∈ T, ‖c α - (∑ β ∈ T, c β) / T.card‖ ^ 2 =
+      ∑ α ∈ T, ‖c α‖ ^ 2 - ‖∑ β ∈ T, c β‖ ^ 2 / T.card := by
+  set σ := ∑ β ∈ T, c β
+  set N : ℝ := (T.card : ℝ)
+  have hN : (0 : ℝ) < N := by simpa [N] using hT.card_pos
+  have hNc : (N : ℂ) ≠ 0 := by exact_mod_cast hN.ne'
+  simp_rw [Complex.sq_norm, Complex.normSq_sub]
+  rw [Finset.sum_sub_distrib, Finset.sum_add_distrib, Finset.sum_const, nsmul_eq_mul,
+    ← Finset.mul_sum, ← Complex.re_sum, ← Finset.sum_mul]
+  have hb : ((σ * (starRingEnd ℂ) (σ / (T.card : ℂ))).re) = Complex.normSq σ / N := by
+    rw [map_div₀, Complex.conj_natCast, ← mul_div_assoc, Complex.mul_conj,
+      show ((T.card : ℂ)) = ((N : ℝ) : ℂ) by simp [N], ← Complex.ofReal_div, Complex.ofReal_re]
+  rw [Complex.normSq_div, hb,
+    show Complex.normSq (T.card : ℂ) = N ^ 2 by simp [N, Complex.normSq_natCast, sq]]
+  field_simp
+  ring
+
+/-- Cauchy–Schwarz: `|∑ c_α|² ≤ N ∑ |c_α|²`. -/
+theorem norm_sum_sq_div_card_le {ι : Type*} (T : Finset ι) (c : ι → ℂ) :
+    ‖∑ β ∈ T, c β‖ ^ 2 / T.card ≤ ∑ α ∈ T, ‖c α‖ ^ 2 := by
+  rcases T.eq_empty_or_nonempty with rfl | hT
+  · simp
+  · have h := sum_norm_sub_sq T c hT
+    have h0 : 0 ≤ ∑ α ∈ T, ‖c α - (∑ β ∈ T, c β) / T.card‖ ^ 2 :=
+      Finset.sum_nonneg fun _ _ => sq_nonneg _
+    linarith
+
+/-- The equality case of Cauchy–Schwarz: all `c_α` are equal to their mean. -/
+theorem eq_mean_of_norm_sum_sq_div_card_eq {ι : Type*} (T : Finset ι) (c : ι → ℂ)
+    (h : ‖∑ β ∈ T, c β‖ ^ 2 / T.card = ∑ α ∈ T, ‖c α‖ ^ 2) :
+    ∀ α ∈ T, c α = (∑ β ∈ T, c β) / T.card := by
+  rcases T.eq_empty_or_nonempty with rfl | hT
+  · simp
+  · have h' := sum_norm_sub_sq T c hT
+    rw [← h, sub_self] at h'
+    intro α hα
+    have := (Finset.sum_eq_zero_iff_of_nonneg fun _ _ => sq_nonneg _).1 h' α hα
+    rw [sq_eq_zero_iff, norm_eq_zero, sub_eq_zero] at this
+    exact this
+
+end RudinDiag.WP6
+
+end -- noncomputable section
+
+end -- module section
+
+/-! ## Module `RudinDiag.RudinPolydisc` (SHA-256 `7578cdfd57e4517c…`) -/
 
 section
 
@@ -1723,15 +7792,240 @@ Cauchy–Schwarz inequality over `{|α| = n}`, whose cardinality is `binom(n+d-1
 
 Theorem 2.2 is deduced from the case `d = 2` of Theorem 3.1.
 
+The norms are computed exactly, in `ℝ≥0∞`, following the route of the blueprint revision:
+* `hasSum_radial`: `f(cz) = ∑ cⁿ Pₙ(z)` along complex lines (one-variable Taylor theory);
+* Parseval on the circle for power series of radius `> 1`;
+* Hardy side: averaging over the diagonal rotations `ζ ↦ xζ` of `𝕋^d` and Parseval in `x`
+  give `∫|f(sζ)|² dm_d = ∑ s^{2n} ∫|Pₙ|² dm_d`, hence `‖f‖²_{H²} = ∑ ∫|Pₙ|² dm_d`;
+* Bergman side: polar coordinates and Parseval on circles give
+  `‖D_d f‖²_{A²_d} = ∑ |Pₙ(1,…,1)|² / binom(n+d-1,n)`;
+* in each degree, the monomial expansion `Pₙ = ∑_{|α|=n} c_α ζ^α`, orthogonality on `𝕋^d`
+  and the variance identity give `|∑ c_α|²/N ≤ ∑ |c_α|²` with equality iff `Pₙ ∈ ℂ hₙ`.
+
 Blueprint: `blueprint/modules/09-rudin-p2.md`.
 -/
 
 noncomputable section
 
 open MeasureTheory Complex Set Filter Topology Metric
-open scoped ENNReal
+open scoped ENNReal NNReal Real ComplexConjugate Nat
 
 namespace RudinDiag
+
+open RudinDiag.WP6
+
+/-! ### Orthogonality and Parseval on the circle -/
+
+/-- `∫₀^{2π} e^{-imθ} e^{inθ} dθ = 2π δ_{mn}`. -/
+private theorem intervalIntegral_conj_pow_mul_pow_RudinPolydisc (m n : ℕ) :
+    ∫ θ in (0 : ℝ)..2 * π, conj (circleMap 0 1 θ) ^ m * circleMap 0 1 θ ^ n =
+      if m = n then (2 * π : ℂ) else 0 := by
+  have e : ∀ θ : ℝ, conj (circleMap 0 1 θ) ^ m * circleMap 0 1 θ ^ n =
+      exp (((n : ℂ) - m) * I * θ) := fun θ => by
+    rw [circleMap, zero_add, ofReal_one, one_mul, ← exp_conj, map_mul, conj_ofReal, conj_I,
+      ← exp_nat_mul, ← exp_nat_mul, ← exp_add]
+    congr 1
+    ring
+  simp_rw [e]
+  split_ifs with h
+  · subst h
+    simp
+  · have hc : ((n : ℂ) - m) * I ≠ 0 :=
+      mul_ne_zero (sub_ne_zero.2 (by exact_mod_cast Ne.symm h)) I_ne_zero
+    have h1 : exp (((n : ℂ) - m) * I * ((2 * π : ℝ) : ℂ)) = 1 := by
+      rw [← exp_int_mul_two_pi_mul_I ((n : ℤ) - m)]
+      congr 1
+      push_cast
+      ring
+    rw [integral_exp_mul_complex hc, h1]
+    simp
+
+/-- Orthogonality of the monomials in `L²(m)`. -/
+private theorem integral_circleMeasure_conj_pow_mul_pow_RudinPolydisc (m n : ℕ) :
+    ∫ x, conj x ^ m * x ^ n ∂circleMeasure = if m = n then 1 else 0 := by
+  have hc : Continuous fun x : ℂ => conj x ^ m * x ^ n :=
+    (continuous_conj.pow m).mul (continuous_pow n)
+  rw [integral_circleMeasure hc.aestronglyMeasurable, Real.circleAverage_def,
+    intervalIntegral_conj_pow_mul_pow_RudinPolydisc]
+  split_ifs
+  · rw [Complex.real_smul, ofReal_inv, ofReal_mul, ofReal_ofNat]
+    field_simp
+  · simp
+
+/-- `m` is concentrated on the closed unit disc. -/
+private theorem ae_circleMeasure_mem_closedBall_one_RudinPolydisc :
+    ∀ᵐ x ∂circleMeasure, x ∈ closedBall (0 : ℂ) 1 :=
+  ae_circleMeasure_norm_eq_one.mono fun x hx => by simp [hx]
+
+/-- Functions continuous on the closed disc are `m`-a.e. strongly measurable. -/
+private theorem aestronglyMeasurable_circleMeasure_RudinPolydisc {E : Type*} [NormedAddCommGroup E] {F : ℂ → E}
+    (hF : ContinuousOn F (closedBall 0 1)) :
+    AEStronglyMeasurable F circleMeasure := by
+  have h := hF.aestronglyMeasurable (μ := circleMeasure) measurableSet_closedBall
+  rwa [Measure.restrict_eq_self_of_ae_mem ae_circleMeasure_mem_closedBall_one_RudinPolydisc] at h
+
+/-- Termwise integration over the circle under a uniform summable bound. -/
+private theorem hasSum_integral_circleMeasure_RudinPolydisc {F : ℕ → ℂ → ℂ} {S : ℂ → ℂ} {u : ℕ → ℝ}
+    (hu : Summable u)
+    (hF : ∀ n, ContinuousOn (F n) (closedBall 0 1)) (hb : ∀ n x, ‖x‖ = 1 → ‖F n x‖ ≤ u n)
+    (hS : ∀ x, ‖x‖ = 1 → HasSum (fun n => F n x) (S x)) :
+    HasSum (fun n => ∫ x, F n x ∂circleMeasure) (∫ x, S x ∂circleMeasure) := by
+  refine hasSum_integral_of_dominated_convergence (fun n _ => u n)
+    (fun n => aestronglyMeasurable_circleMeasure_RudinPolydisc (hF n))
+    (fun n => ae_circleMeasure_norm_eq_one.mono fun x hx => hb n x hx)
+    (Eventually.of_forall fun _ => hu) (integrable_const _)
+    (ae_circleMeasure_norm_eq_one.mono fun x hx => hS x hx)
+
+/-- **Parseval** on the circle for a power series converging on a disc of radius `R > 1`. -/
+private theorem lintegral_circleMeasure_enorm_sq_RudinPolydisc {g : ℂ → ℂ} {b : ℕ → ℂ} {R : ℝ} (hR : 1 < R)
+    (hg : ∀ x : ℂ, ‖x‖ < R → HasSum (fun n => b n * x ^ n) (g x)) :
+    ∫⁻ x, ‖g x‖ₑ ^ 2 ∂circleMeasure = ∑' n, ‖b n‖ₑ ^ 2 := by
+  -- absolute summability of the coefficients
+  have hb : Summable fun n => ‖b n‖ := by
+    set x₀ : ℝ := (1 + R) / 2
+    have hx₀ : 1 < x₀ := by simp only [x₀]; linarith
+    have hx₀R : x₀ < R := by simp only [x₀]; linarith
+    have hs := (hg x₀ (by rw [Complex.norm_real, Real.norm_of_nonneg (by linarith)]; linarith))
+    have ht := hs.summable.tendsto_atTop_zero.norm
+    rw [norm_zero] at ht
+    have hev : ∀ᶠ n in atTop, ‖b n * (x₀ : ℂ) ^ n‖ ≤ 1 :=
+      ht.eventually (ge_mem_nhds (by norm_num : (0 : ℝ) < 1))
+    refine Summable.of_norm_bounded_eventually (g := fun n => x₀⁻¹ ^ n)
+      (summable_geometric_of_lt_one (by positivity) (inv_lt_one_of_one_lt₀ hx₀)) ?_
+    rw [Nat.cofinite_eq_atTop]
+    filter_upwards [hev] with n hn
+    rw [norm_mul, norm_pow, Complex.norm_real, Real.norm_of_nonneg (by linarith)] at hn
+    rw [norm_norm, inv_pow, ← one_div, le_div_iff₀ (by positivity)]
+    exact hn
+  set B := ∑' n, ‖b n‖ with hB
+  set G : ℂ → ℂ := fun x => ∑' n, b n * x ^ n with hG
+  have hterm : ∀ n x, ‖x‖ ≤ 1 → ‖b n * x ^ n‖ ≤ ‖b n‖ := fun n x hx => by
+    rw [norm_mul, norm_pow]
+    exact mul_le_of_le_one_right (norm_nonneg _) (pow_le_one₀ (norm_nonneg _) hx)
+  have hGs : ∀ x, ‖x‖ ≤ 1 → HasSum (fun n => b n * x ^ n) (G x) := fun x hx =>
+    (Summable.of_norm_bounded hb fun n => hterm n x hx).hasSum
+  have hGc : ContinuousOn G (closedBall 0 1) :=
+    continuousOn_tsum (fun n => (continuous_const.mul (continuous_pow n)).continuousOn) hb
+      fun n x hx => hterm n x (by simpa using hx)
+  have hGB : ∀ x, ‖x‖ ≤ 1 → ‖G x‖ ≤ B := fun x hx =>
+    (hGs x hx).norm_le_of_bounded hb.hasSum fun n => hterm n x hx
+  have hgG : ∀ᵐ x ∂circleMeasure, g x = G x :=
+    ae_circleMeasure_norm_eq_one.mono fun x hx => (hg x (by linarith)).unique (hGs x hx.le)
+  -- `∫ x̄^m G = b m`
+  have h1 : ∀ m, ∫ x, conj x ^ m * G x ∂circleMeasure = b m := by
+    intro m
+    have hs := hasSum_integral_circleMeasure_RudinPolydisc (F := fun n x => conj x ^ m * (b n * x ^ n))
+      (S := fun x => conj x ^ m * G x) hb
+      (fun n =>
+        ((continuous_conj.pow m).mul (continuous_const.mul (continuous_pow n))).continuousOn)
+      (fun n x hx => by
+        rw [norm_mul, norm_pow, Complex.norm_conj, hx, one_pow, one_mul]
+        exact hterm n x hx.le)
+      (fun x hx => (hGs x hx.le).mul_left _)
+    have e : ∀ n, ∫ x, conj x ^ m * (b n * x ^ n) ∂circleMeasure = if n = m then b m else 0 := by
+      intro n
+      simp_rw [mul_left_comm (conj _ ^ m)]
+      rw [integral_const_mul, integral_circleMeasure_conj_pow_mul_pow_RudinPolydisc]
+      by_cases h : n = m
+      · subst h; simp
+      · simp [h, Ne.symm h]
+    simp_rw [e] at hs
+    exact hs.unique (hasSum_ite_eq m (b m))
+  -- `∫ |G|² = ∑ |b m|²`
+  have h2 : HasSum (fun m => conj (b m) * b m) (∫ x, conj (G x) * G x ∂circleMeasure) := by
+    have hs := hasSum_integral_circleMeasure_RudinPolydisc (F := fun m x => conj (b m) * (conj x ^ m * G x))
+      (S := fun x => conj (G x) * G x) (u := fun m => ‖b m‖ * B) (hb.mul_right B)
+      (fun m => continuousOn_const.mul (((continuous_conj.pow m).continuousOn).mul hGc))
+      (fun m x hx => by
+        rw [norm_mul, norm_mul, norm_pow, Complex.norm_conj, Complex.norm_conj, hx, one_pow,
+          one_mul]
+        exact mul_le_mul_of_nonneg_left (hGB x hx.le) (norm_nonneg _))
+      (fun x hx => by
+        have := (Complex.hasSum_conj'.2 (hGs x hx.le)).mul_right (G x)
+        refine this.congr_fun fun m => ?_
+        simp only [map_mul, map_pow]
+        ring)
+    refine hs.congr_fun fun m => ?_
+    rw [integral_const_mul, h1]
+  have hsq : Summable fun n => ‖b n‖ ^ 2 :=
+    (hb.mul_left B).of_nonneg_of_le (fun n => sq_nonneg _) fun n => by
+      rw [sq]
+      exact mul_le_mul_of_nonneg_right (hb.le_tsum n fun j _ => norm_nonneg _) (norm_nonneg _)
+  have h3 : ∫ x, ‖G x‖ ^ 2 ∂circleMeasure = ∑' n, ‖b n‖ ^ 2 := by
+    apply Complex.ofReal_injective
+    rw [← integral_complex_ofReal, ofReal_tsum]
+    simp_rw [Complex.ofReal_pow, ← Complex.conj_mul']
+    exact h2.tsum_eq.symm
+  have hint : Integrable (fun x => ‖G x‖ ^ 2) circleMeasure := by
+    refine Integrable.of_bound (aestronglyMeasurable_circleMeasure_RudinPolydisc (hGc.norm.pow 2)) (B ^ 2)
+      (ae_circleMeasure_norm_eq_one.mono fun x hx => ?_)
+    rw [Real.norm_of_nonneg (sq_nonneg _)]
+    exact pow_le_pow_left₀ (norm_nonneg _) (hGB x hx.le) 2
+  calc ∫⁻ x, ‖g x‖ₑ ^ 2 ∂circleMeasure = ∫⁻ x, ENNReal.ofReal (‖G x‖ ^ 2) ∂circleMeasure := by
+        refine lintegral_congr_ae (hgG.mono fun x hx => ?_)
+        dsimp only
+        rw [hx, ENNReal.ofReal_pow (norm_nonneg _), ofReal_norm]
+    _ = ENNReal.ofReal (∑' n, ‖b n‖ ^ 2) := by
+        rw [← ofReal_integral_eq_lintegral_ofReal hint
+          (Eventually.of_forall fun x => sq_nonneg _), h3]
+    _ = ∑' n, ‖b n‖ₑ ^ 2 := by
+        rw [ENNReal.ofReal_tsum_of_nonneg (fun n => sq_nonneg _) hsq]
+        simp_rw [ENNReal.ofReal_pow (norm_nonneg _), ofReal_norm]
+
+
+/-! ### Orthogonality on the torus -/
+
+/-- Orthogonality of the monomials `ζ^α` in `L²(m_d)`. -/
+private theorem integral_torusMeasure_monomial_RudinPolydisc (d : ℕ) (α β : Fin d → ℕ) :
+    ∫ ζ, conj (∏ j, ζ j ^ α j) * ∏ j, ζ j ^ β j ∂torusMeasure d = if α = β then 1 else 0 := by
+  have e : ∀ ζ : Fin d → ℂ, conj (∏ j, ζ j ^ α j) * ∏ j, ζ j ^ β j =
+      ∏ j, (conj (ζ j) ^ α j * ζ j ^ β j) := fun ζ => by
+    rw [map_prod, ← Finset.prod_mul_distrib]
+    simp only [map_pow]
+  simp_rw [e]
+  rw [torusMeasure, integral_fintype_prod_eq_prod (fun j x => conj x ^ α j * x ^ β j)]
+  simp_rw [integral_circleMeasure_conj_pow_mul_pow_RudinPolydisc, Fintype.prod_boole]
+  split_ifs with h1 h2 h2
+  · rfl
+  · exact absurd (funext h1) h2
+  · exact absurd (fun j => congrFun h2 j) h1
+  · rfl
+
+/-- Continuous functions are `m_d`-integrable (`m_d` is a finite measure carried by `𝕋^d`). -/
+private theorem integrable_torusMeasure_of_continuous_RudinPolydisc {d : ℕ} {E : Type*} [NormedAddCommGroup E]
+    {F : (Fin d → ℂ) → E} (hF : Continuous F) : Integrable F (torusMeasure d) := by
+  obtain ⟨C, hC⟩ := (isCompact_univ_pi fun _ : Fin d => isCompact_sphere (0 : ℂ) 1)
+    |>.exists_bound_of_continuousOn hF.continuousOn
+  refine Integrable.of_bound hF.aestronglyMeasurable C
+    ((ae_torusMeasure_norm_eq_one d).mono fun ζ hζ => hC ζ fun j _ => ?_)
+  simpa using hζ j
+
+/-- Parseval for polynomials on the torus. -/
+private theorem integral_torusMeasure_norm_sq_sum_RudinPolydisc (d : ℕ) (T : Finset (Fin d → ℕ))
+    (c : (Fin d → ℕ) → ℂ) :
+    ∫ ζ, ‖∑ α ∈ T, c α * ∏ j, ζ j ^ α j‖ ^ 2 ∂torusMeasure d = ∑ α ∈ T, ‖c α‖ ^ 2 := by
+  classical
+  apply Complex.ofReal_injective
+  rw [← integral_complex_ofReal, ofReal_sum]
+  simp_rw [Complex.ofReal_pow, ← Complex.conj_mul', map_sum, map_mul, Finset.sum_mul_sum]
+  have hint : ∀ α β : Fin d → ℕ, Integrable (fun ζ : Fin d → ℂ =>
+      conj (c α) * conj (∏ j, ζ j ^ α j) * (c β * ∏ j, ζ j ^ β j)) (torusMeasure d) :=
+    fun α β => integrable_torusMeasure_of_continuous_RudinPolydisc (by fun_prop)
+  rw [integral_finsetSum _ fun α _ => integrable_finsetSum _ fun β _ => hint α β]
+  refine Finset.sum_congr rfl fun α _ => ?_
+  rw [integral_finsetSum _ fun β _ => hint α β]
+  have e : ∀ β, ∫ ζ, conj (c α) * conj (∏ j, ζ j ^ α j) * (c β * ∏ j, ζ j ^ β j)
+      ∂torusMeasure d = if α = β then conj (c α) * c α else 0 := fun β => by
+    simp_rw [mul_mul_mul_comm (conj (c α)), integral_const_mul,
+      integral_torusMeasure_monomial_RudinPolydisc]
+    split_ifs with h
+    · rw [h, mul_one]
+    · rw [mul_zero]
+  simp_rw [e]
+  rw [Finset.sum_ite_eq, if_pos ‹_›]
+
+
+/-! ### The radial expansion -/
 
 /-- The radial expansion `f(c z) = ∑ cⁿ pₙ(z,…,z)` along complex lines through `0`, for any power
 series `p` of `f` at `0`, whenever `|c| ‖z‖_∞ < 1` (no assumption `z ∈ 𝔻^d`). -/
@@ -1739,13 +8033,374 @@ theorem hasSum_radial {d : ℕ} {f : (Fin d → ℂ) → ℂ} (hf : AnalyticOnNh
     {p : FormalMultilinearSeries ℂ (Fin d → ℂ) ℂ} {r : ℝ≥0∞} (hp : HasFPowerSeriesOnBall f p 0 r)
     {z : Fin d → ℂ} {c : ℂ} (hz : ‖c‖ * ‖z‖ < 1) :
     HasSum (fun n => c ^ n * p n (fun _ => z)) (f (c • z)) := by
-  sorry
+  -- a radius `R > ‖c‖` with `R ‖z‖ < 1`
+  obtain ⟨ε, hε, hεR⟩ := Metric.eventually_nhds_iff.1
+    (((continuous_id.mul continuous_const).tendsto ‖c‖).eventually (gt_mem_nhds hz))
+  obtain ⟨R, hRdef⟩ : ∃ R : ℝ, R = ‖c‖ + ε / 2 := ⟨_, rfl⟩
+  have hcR : ‖c‖ < R := by linarith
+  have hR : R * ‖z‖ < 1 := hεR (by rw [Real.dist_eq, hRdef, abs_of_pos] <;> linarith)
+  set L : ℂ →L[ℂ] (Fin d → ℂ) := (ContinuousLinearMap.id ℂ ℂ).smulRight z
+  have hL : ∀ x, L x = x • z := fun x => rfl
+  have hgd : DifferentiableOn ℂ (f ∘ L) (ball 0 R) := by
+    intro x hx
+    have hxz : L x ∈ polydisc d := by
+      rw [hL, mem_ball_zero_iff, norm_smul]
+      have : ‖x‖ < R := by simpa using hx
+      calc ‖x‖ * ‖z‖ ≤ R * ‖z‖ := mul_le_mul_of_nonneg_right this.le (norm_nonneg _)
+        _ < 1 := hR
+    exact ((hf _ hxz).differentiableAt.comp x L.differentiableAt).differentiableWithinAt
+  have hT := Complex.hasSum_taylorSeries_on_ball hgd (show c ∈ ball (0 : ℂ) R by simpa using hcR)
+  have hp' : HasFPowerSeriesOnBall f p (L 0) r := by rwa [map_zero]
+  have hq := hp'.compContinuousLinearMap
+  have hcoef : ∀ n, iteratedDeriv n (f ∘ L) 0 = n ! * p n (fun _ => z) := by
+    intro n
+    rw [iteratedDeriv_eq_iteratedFDeriv, ← hq.factorial_smul (1 : ℂ) n, nsmul_eq_mul,
+      FormalMultilinearSeries.compContinuousLinearMap_apply]
+    congr 2
+    funext l
+    simp [hL]
+  have := hT.congr_fun (g := fun n => c ^ n * p n (fun _ => z)) fun n => by
+    have hn : (n ! : ℂ) ≠ 0 := by exact_mod_cast n.factorial_ne_zero
+    rw [hcoef, sub_zero, smul_eq_mul, smul_eq_mul]
+    field_simp
+  simpa [hL] using this
+
+/-! ### Rotations of the torus and the Hardy norm -/
+
+/-- Rotation invariance of `m_d` along the diagonal: `ζ ↦ cζ`, `|c| = 1`. -/
+private theorem torusMeasure_map_diagRotation_RudinPolydisc {d : ℕ} {c : ℂ} (hc : ‖c‖ = 1) :
+    (torusMeasure d).map (fun ζ => c • ζ) = torusMeasure d := by
+  have hm : ∀ _ : Fin d, AEMeasurable (fun x : ℂ => c * x) circleMeasure :=
+    fun _ => (measurable_const_mul c).aemeasurable
+  have : ∀ _ : Fin d, SigmaFinite (circleMeasure.map fun x : ℂ => c * x) := fun _ => by
+    rw [circleMeasure_map_mul hc]
+    infer_instance
+  have h := Measure.pi_map_pi (μ := fun _ : Fin d => circleMeasure) (f := fun _ x => c * x) hm
+  simp only [circleMeasure_map_mul hc] at h
+  exact h
+
+/-- Integrals against `m_d` are invariant under the diagonal rotations. -/
+private theorem lintegral_torusMeasure_diagRotation_RudinPolydisc {d : ℕ} {c : ℂ} (hc : ‖c‖ = 1)
+    (F : (Fin d → ℂ) → ℝ≥0∞) :
+    ∫⁻ ζ, F (c • ζ) ∂torusMeasure d = ∫⁻ ζ, F ζ ∂torusMeasure d := by
+  have hc0 : c ≠ 0 := by rintro rfl; simp at hc
+  conv_rhs => rw [← torusMeasure_map_diagRotation_RudinPolydisc (d := d) hc]
+  have := lintegral_map_equiv F (MeasurableEquiv.smul₀ c hc0 : (Fin d → ℂ) ≃ᵐ (Fin d → ℂ))
+    (μ := torusMeasure d)
+  rw [MeasurableEquiv.coe_smul₀] at this
+  exact this.symm
+
+/-- The dilated torus integrals as series: `∫|f(sζ)|² dm_d = ∑ s^{2n} ∫|Pₙ|² dm_d`. -/
+private theorem lintegral_torusMeasure_dilation_RudinPolydisc {d : ℕ} {f : (Fin d → ℂ) → ℂ}
+    (hf : AnalyticOnNhd ℂ f (polydisc d)) {p : FormalMultilinearSeries ℂ (Fin d → ℂ) ℂ}
+    {r : ℝ≥0∞} (hp : HasFPowerSeriesOnBall f p 0 r) {s : ℝ} (hs0 : 0 < s) (hs1 : s < 1) :
+    ∫⁻ ζ, ‖f (s • ζ)‖ₑ ^ 2 ∂torusMeasure d =
+      ∑' n, ‖(s : ℂ) ^ n‖ₑ ^ 2 * ∫⁻ ζ, ‖p n (fun _ => ζ)‖ₑ ^ 2 ∂torusMeasure d := by
+  set F : (Fin d → ℂ) → ℝ≥0∞ := fun ζ => ‖f (s • ζ)‖ₑ ^ 2 with hF
+  -- averaging over the rotations `ζ ↦ xζ`
+  have h1 : ∫⁻ x, ∫⁻ ζ, F (x • ζ) ∂torusMeasure d ∂circleMeasure =
+      ∫⁻ ζ, F ζ ∂torusMeasure d := by
+    rw [lintegral_congr_ae (ae_circleMeasure_norm_eq_one.mono fun x hx =>
+      lintegral_torusMeasure_diagRotation_RudinPolydisc hx F), lintegral_const, measure_univ, mul_one]
+  -- measurability of `(x, ζ) ↦ F (x • ζ)`
+  have hmeas : AEMeasurable (Function.uncurry fun x ζ => F (x • ζ))
+      (circleMeasure.prod (torusMeasure d)) := by
+    set U : Set (ℂ × (Fin d → ℂ)) := {q | s • (q.1 • q.2) ∈ polydisc d}
+    have hU : IsOpen U := isOpen_ball.preimage (by fun_prop)
+    have hcont : ContinuousOn (fun q : ℂ × (Fin d → ℂ) => f (s • (q.1 • q.2))) U :=
+      hf.continuousOn.comp (by fun_prop) fun q hq => hq
+    have hae : ∀ᵐ q ∂circleMeasure.prod (torusMeasure d), q ∈ U := by
+      have h1 := (Measure.quasiMeasurePreserving_fst (μ := circleMeasure)
+        (ν := torusMeasure d)).ae ae_circleMeasure_norm_eq_one
+      have h2 := (Measure.quasiMeasurePreserving_snd (μ := circleMeasure)
+        (ν := torusMeasure d)).ae (ae_torusMeasure_norm_eq_one d)
+      filter_upwards [h1, h2] with q hq1 hq2
+      have hq : ‖q.2‖ ≤ 1 := (pi_norm_le_iff_of_nonneg zero_le_one).2 fun j => (hq2 j).le
+      simp only [U, mem_ofPred_eq, mem_ball_zero_iff, norm_smul, Real.norm_of_nonneg hs0.le, hq1,
+        one_mul]
+      calc s * ‖q.2‖ ≤ s * 1 := mul_le_mul_of_nonneg_left hq hs0.le
+        _ < 1 := by linarith
+    have h := ((hcont.aemeasurable (μ := circleMeasure.prod (torusMeasure d))
+      hU.measurableSet).enorm.pow_const 2 :)
+    rwa [Measure.restrict_eq_self_of_ae_mem hae] at h
+  rw [← h1, lintegral_lintegral_swap hmeas]
+  -- Parseval in the rotation variable
+  have hP : ∀ n, Continuous fun ζ : Fin d → ℂ => p n (fun _ => ζ) := fun n =>
+    (p n).cont.comp (continuous_pi fun _ => continuous_id)
+  have h2 : ∀ᵐ ζ ∂torusMeasure d, ∫⁻ x, F (x • ζ) ∂circleMeasure =
+      ∑' n, ‖(s : ℂ) ^ n * p n (fun _ => ζ)‖ₑ ^ 2 := by
+    filter_upwards [ae_torusMeasure_norm_eq_one d] with ζ hζ
+    have hζ1 : ‖ζ‖ ≤ 1 := (pi_norm_le_iff_of_nonneg zero_le_one).2 fun j => (hζ j).le
+    refine lintegral_circleMeasure_enorm_sq_RudinPolydisc (R := s⁻¹) (one_lt_inv₀ hs0 |>.2 hs1) fun x hx => ?_
+    have hc : ‖(s : ℂ) * x‖ * ‖ζ‖ < 1 := by
+      rw [norm_mul, Complex.norm_real, Real.norm_of_nonneg hs0.le]
+      calc s * ‖x‖ * ‖ζ‖ ≤ s * ‖x‖ * 1 := by gcongr
+        _ < s * s⁻¹ := by rw [mul_one]; gcongr
+        _ = 1 := mul_inv_cancel₀ hs0.ne'
+    have := hasSum_radial hf hp hc
+    rw [mul_smul, Complex.coe_smul] at this
+    exact this.congr_fun fun n => by ring
+  rw [lintegral_congr_ae h2, lintegral_tsum fun n =>
+    (((hP n).const_mul _).enorm.measurable.pow_const 2).aemeasurable]
+  refine tsum_congr fun n => ?_
+  simp_rw [enorm_mul, mul_pow]
+  exact lintegral_const_mul _ ((hP n).enorm.measurable.pow_const 2)
+
+/-- `‖f‖²_{H²(𝔻^d)} = ∑ₙ ∫ |Pₙ|² dm_d`. -/
+private theorem hardyNormPow_two_eq_tsum_RudinPolydisc {d : ℕ} {f : (Fin d → ℂ) → ℂ}
+    (hf : AnalyticOnNhd ℂ f (polydisc d)) {p : FormalMultilinearSeries ℂ (Fin d → ℂ) ℂ}
+    {r : ℝ≥0∞} (hp : HasFPowerSeriesOnBall f p 0 r) :
+    hardyNormPow d 2 f = ∑' n, ∫⁻ ζ, ‖p n (fun _ => ζ)‖ₑ ^ 2 ∂torusMeasure d := by
+  set S : ℕ → ℝ≥0∞ := fun n => ∫⁻ ζ, ‖p n (fun _ => ζ)‖ₑ ^ 2 ∂torusMeasure d
+  have hH : hardyNormPow d 2 f = ⨆ s ∈ Ioo (0 : ℝ) 1, ∑' n, ‖(s : ℂ) ^ n‖ₑ ^ 2 * S n := by
+    simp only [hardyNormPow, ENNReal.rpow_two]
+    exact iSup_congr fun s => iSup_congr fun hs => lintegral_torusMeasure_dilation_RudinPolydisc hf hp hs.1 hs.2
+  rw [hH]
+  apply le_antisymm
+  · refine iSup₂_le fun s hs => ENNReal.tsum_le_tsum fun n => ?_
+    have h1 : ‖(s : ℂ) ^ n‖ₑ ^ 2 ≤ 1 := by
+      rw [enorm_pow, ← pow_mul]
+      refine pow_le_one₀ (by positivity) ?_
+      rw [← ofReal_norm, Complex.norm_real, Real.norm_of_nonneg hs.1.le]
+      exact ENNReal.ofReal_le_one.2 hs.2.le
+    calc ‖(s : ℂ) ^ n‖ₑ ^ 2 * S n ≤ 1 * S n := mul_le_mul_left h1 _
+      _ = S n := one_mul _
+  · rw [ENNReal.tsum_eq_iSup_nat]
+    refine iSup_le fun N => ?_
+    have ht : Tendsto (fun s : ℝ => ∑ n ∈ Finset.range N, ‖(s : ℂ) ^ n‖ₑ ^ 2 * S n)
+        (𝓝[<] 1) (𝓝 (∑ n ∈ Finset.range N, S n)) := by
+      refine tendsto_finsetSum _ fun n _ => ?_
+      have hc : Continuous fun s : ℝ => ‖(s : ℂ) ^ n‖ₑ ^ 2 := by fun_prop
+      have h1 : Tendsto (fun s : ℝ => ‖(s : ℂ) ^ n‖ₑ ^ 2) (𝓝[<] 1) (𝓝 1) := by
+        simpa using (hc.tendsto 1).mono_left nhdsWithin_le_nhds
+      simpa using ENNReal.Tendsto.mul_const h1 (Or.inl one_ne_zero) (b := S n)
+    refine le_of_tendsto ht ?_
+    filter_upwards [Ioo_mem_nhdsLT (show (0 : ℝ) < 1 by norm_num)] with s hs
+    exact (ENNReal.sum_le_tsum _).trans
+      (le_iSup₂ (f := fun s (_ : s ∈ Ioo (0 : ℝ) 1) => ∑' n, ‖(s : ℂ) ^ n‖ₑ ^ 2 * S n) s hs)
+
+/-! ### The Bergman norm -/
+
+/-- Polar coordinates for `μ_k` with the radial weight pulled out of the circle integral. -/
+private theorem lintegral_weightedDiskMeasure_polar_radial_RudinPolydisc (k : ℕ) {F : ℂ → ℝ≥0∞}
+    (hF : Measurable F) :
+    ∫⁻ w, F w ∂weightedDiskMeasure k = ∫⁻ t in Ioo (0 : ℝ) 1, ENNReal.ofReal (2 * t) *
+      (ENNReal.ofReal (diskWeight k t) * ∫⁻ ζ, F (t * ζ) ∂circleMeasure) := by
+  have hW : Continuous (diskWeight k) := by unfold diskWeight; fun_prop
+  have hm : Measurable fun w => ENNReal.ofReal (diskWeight k w) * F w :=
+    hW.measurable.ennreal_ofReal.mul hF
+  rw [lintegral_weightedDiskMeasure, lintegral_diskMeasure_polar hm]
+  refine setLIntegral_congr_fun measurableSet_Ioo fun t ht => ?_
+  congr 1
+  rw [← lintegral_const_mul' _ _ ENNReal.ofReal_ne_top]
+  refine lintegral_congr_ae (ae_circleMeasure_norm_eq_one.mono fun ζ hζ => ?_)
+  simp only [diskWeight, norm_mul, Complex.norm_real, Real.norm_of_nonneg ht.1.le, hζ, mul_one]
+
+/-- The Bergman norm of a power series: `‖g‖²_{A²_k} = ∑ |σₙ|² ∫|w|^{2n} dμ_k`. -/
+private theorem bergmanNormPow_two_eq_tsum_RudinPolydisc (k : ℕ) {g : ℂ → ℂ} (hg : ContinuousOn g unitDisc)
+    {σ : ℕ → ℂ} (hs : ∀ w ∈ unitDisc, HasSum (fun n => σ n * w ^ n) (g w)) :
+    bergmanNormPow k 2 g = ∑' n, ‖σ n‖ₑ ^ 2 * ∫⁻ w, ‖w ^ n‖ₑ ^ 2 ∂weightedDiskMeasure k := by
+  set G := unitDisc.indicator g
+  have hGm : Measurable G := measurable_indicator_unitDisc hg
+  have hm : ∀ n, Measurable fun w : ℂ => ‖σ n * w ^ n‖ₑ ^ 2 := fun n =>
+    ((measurable_const.mul (measurable_id.pow_const n)).enorm).pow_const 2
+  set F₂ : ℂ → ℝ≥0∞ := fun w => ∑' n, ‖σ n * w ^ n‖ₑ ^ 2
+  have hF₂m : Measurable F₂ := Measurable.tsum hm
+  have e1 : bergmanNormPow k 2 g = ∫⁻ w, ‖G w‖ₑ ^ 2 ∂weightedDiskMeasure k := by
+    rw [bergmanNormPow]
+    refine lintegral_congr_ae (ae_weightedDiskMeasure_mem.mono fun w hw => ?_)
+    simp [G, Set.indicator_of_mem hw]
+  have e2 : ∫⁻ w, ‖G w‖ₑ ^ 2 ∂weightedDiskMeasure k = ∫⁻ w, F₂ w ∂weightedDiskMeasure k := by
+    rw [lintegral_weightedDiskMeasure_polar_radial_RudinPolydisc k (hGm.enorm.pow_const 2),
+      lintegral_weightedDiskMeasure_polar_radial_RudinPolydisc k hF₂m]
+    refine setLIntegral_congr_fun measurableSet_Ioo fun t ht => ?_
+    have hP : ∫⁻ ζ, ‖G (t * ζ)‖ₑ ^ 2 ∂circleMeasure = ∑' n, ‖σ n * (t : ℂ) ^ n‖ₑ ^ 2 := by
+      refine lintegral_circleMeasure_enorm_sq_RudinPolydisc (R := t⁻¹) ((one_lt_inv₀ ht.1).2 ht.2)
+        fun x hx => ?_
+      have htx : (t : ℂ) * x ∈ unitDisc := by
+        rw [mem_ball_zero_iff, norm_mul, Complex.norm_real, Real.norm_of_nonneg ht.1.le]
+        calc t * ‖x‖ < t * t⁻¹ := by gcongr; exact ht.1
+          _ = 1 := mul_inv_cancel₀ ht.1.ne'
+      rw [show G (t * x) = g (t * x) from Set.indicator_of_mem htx g]
+      exact (hs _ htx).congr_fun fun n => by ring
+    have hQ : ∫⁻ ζ, F₂ (t * ζ) ∂circleMeasure = ∑' n, ‖σ n * (t : ℂ) ^ n‖ₑ ^ 2 := by
+      rw [lintegral_congr_ae (ae_circleMeasure_norm_eq_one.mono fun ζ hζ => ?_), lintegral_const,
+        measure_univ, mul_one]
+      have hζ' : ‖ζ‖ₑ = 1 := by rw [← ofReal_norm, hζ, ENNReal.ofReal_one]
+      simp only [F₂, enorm_mul, enorm_pow, hζ', mul_one, mul_pow]
+    rw [hP, hQ]
+  rw [e1, e2, lintegral_tsum fun n => (hm n).aemeasurable]
+  refine tsum_congr fun n => ?_
+  simp_rw [enorm_mul, mul_pow]
+  exact lintegral_const_mul _ (((measurable_id.pow_const n).enorm).pow_const 2)
+
+/-- The moments `∫ |w|^{2n} dμ_d = 1/binom(n+d-1, n)` (`eq:binom`). -/
+private theorem lintegral_enorm_pow_sq_weightedDiskMeasure_RudinPolydisc {d : ℕ} (hd : 2 ≤ d) (n : ℕ) :
+    ∫⁻ w, ‖w ^ n‖ₑ ^ 2 ∂weightedDiskMeasure d =
+      ENNReal.ofReal (1 / ((n + d - 1).choose n : ℝ)) := by
+  have hint : Integrable (fun w : ℂ => ‖w‖ ^ (2 * n)) (weightedDiskMeasure d) := by
+    refine Integrable.of_bound
+      ((by fun_prop : Continuous fun w : ℂ => ‖w‖ ^ (2 * n)).aestronglyMeasurable) 1
+      (ae_weightedDiskMeasure_mem.mono fun w hw => ?_)
+    have : ‖w‖ < 1 := by simpa using hw
+    rw [Real.norm_of_nonneg (by positivity)]
+    exact pow_le_one₀ (norm_nonneg _) this.le
+  rw [← integral_norm_pow_weightedDiskMeasure hd n,
+    ofReal_integral_eq_lintegral_ofReal hint (Eventually.of_forall fun w => by positivity)]
+  refine lintegral_congr fun w => ?_
+  rw [enorm_pow, ← pow_mul, ← ofReal_norm, ← ENNReal.ofReal_pow (norm_nonneg _), mul_comm]
+
+/-- Scaling of the Bergman norm. -/
+private theorem bergmanNormPow_two_const_mul_RudinPolydisc (k : ℕ) (c : ℂ) (g : ℂ → ℂ) :
+    bergmanNormPow k 2 (fun w => c * g w) = ‖c‖ₑ ^ 2 * bergmanNormPow k 2 g := by
+  simp only [bergmanNormPow, ENNReal.rpow_two, enorm_mul, mul_pow]
+  exact lintegral_const_mul' _ _ (by simp)
+
+/-! ### The per-degree inequality -/
+
+/-- Parseval for polynomials on the torus, in `ℝ≥0∞`. -/
+private theorem lintegral_torusMeasure_enorm_sq_sum_RudinPolydisc (d : ℕ) (T : Finset (Fin d → ℕ))
+    (c : (Fin d → ℕ) → ℂ) :
+    ∫⁻ ζ, ‖∑ α ∈ T, c α * ∏ j, ζ j ^ α j‖ₑ ^ 2 ∂torusMeasure d =
+      ENNReal.ofReal (∑ α ∈ T, ‖c α‖ ^ 2) := by
+  have hc : Continuous fun ζ : Fin d → ℂ => ‖∑ α ∈ T, c α * ∏ j, ζ j ^ α j‖ ^ 2 := by fun_prop
+  rw [← integral_torusMeasure_norm_sq_sum_RudinPolydisc d T c,
+    ofReal_integral_eq_lintegral_ofReal (integrable_torusMeasure_of_continuous_RudinPolydisc hc)
+      (Eventually.of_forall fun ζ => by positivity)]
+  refine lintegral_congr fun ζ => ?_
+  rw [ENNReal.ofReal_pow (norm_nonneg _), ofReal_norm]
+
+/-- The binomial count `N = binom(n+d-1, n)` as a real number. -/
+private theorem card_antidiagonalTuple_real_RudinPolydisc (d n : ℕ) :
+    ((Finset.Nat.antidiagonalTuple d n).card : ℝ) = ((n + d - 1).choose n : ℝ) := by
+  rw [card_antidiagonalTuple]
+
+/-- Rudin's Cauchy–Schwarz step in degree `n`: `|σ|²/N ≤ ∫|P|² dm_d`, `σ = P(1,…,1)`. -/
+private theorem enorm_sq_mul_le_lintegral_RudinPolydisc {d n : ℕ}
+    (q : ContinuousMultilinearMap ℂ (fun _ : Fin n => Fin d → ℂ) ℂ) :
+    ‖q (fun _ => 1)‖ₑ ^ 2 * ENNReal.ofReal (1 / ((n + d - 1).choose n : ℝ)) ≤
+      ∫⁻ ζ, ‖q (fun _ => ζ)‖ₑ ^ 2 ∂torusMeasure d := by
+  obtain ⟨c, hc⟩ := exists_monomial_expansion q
+  rw [lintegral_congr fun ζ => by rw [hc ζ], lintegral_torusMeasure_enorm_sq_sum_RudinPolydisc, hc 1]
+  simp only [Pi.one_apply, one_pow, Finset.prod_const_one, mul_one]
+  rw [← ofReal_norm, ← ENNReal.ofReal_pow (norm_nonneg _), ← ENNReal.ofReal_mul (by positivity),
+    ← div_eq_mul_one_div, ← card_antidiagonalTuple_real_RudinPolydisc]
+  exact ENNReal.ofReal_le_ofReal (norm_sum_sq_div_card_le _ c)
+
+/-- The equality case: `P = (σ/N) hₙ`. -/
+private theorem eq_completeHom_of_enorm_sq_mul_eq_RudinPolydisc {d n : ℕ}
+    (q : ContinuousMultilinearMap ℂ (fun _ : Fin n => Fin d → ℂ) ℂ)
+    (h : ‖q (fun _ => 1)‖ₑ ^ 2 * ENNReal.ofReal (1 / ((n + d - 1).choose n : ℝ)) =
+      ∫⁻ ζ, ‖q (fun _ => ζ)‖ₑ ^ 2 ∂torusMeasure d) (ζ : Fin d → ℂ) :
+    q (fun _ => ζ) = q (fun _ => 1) / ((n + d - 1).choose n : ℂ) * completeHom n ζ := by
+  obtain ⟨c, hc⟩ := exists_monomial_expansion q
+  rw [lintegral_congr fun ζ => by rw [hc ζ], lintegral_torusMeasure_enorm_sq_sum_RudinPolydisc, hc 1] at h
+  simp only [Pi.one_apply, one_pow, Finset.prod_const_one, mul_one] at h
+  rw [← ofReal_norm, ← ENNReal.ofReal_pow (norm_nonneg _), ← ENNReal.ofReal_mul (by positivity),
+    ← div_eq_mul_one_div, ← card_antidiagonalTuple_real_RudinPolydisc,
+    ENNReal.ofReal_eq_ofReal_iff (by positivity) (by positivity)] at h
+  have hmean := eq_mean_of_norm_sum_sq_div_card_eq _ c h
+  rw [hc ζ, hc 1, completeHom, Finset.mul_sum]
+  simp only [Pi.one_apply, one_pow, Finset.prod_const_one, mul_one]
+  refine Finset.sum_congr rfl fun α hα => ?_
+  rw [hmean α hα, card_antidiagonalTuple]
+
+/-- Conversely, multiples of `hₙ` give equality, and `∫|b hₙ|² dm_d = N |b|²`. -/
+private theorem enorm_sq_mul_eq_of_eq_completeHom_RudinPolydisc {d n : ℕ} (hd : 1 ≤ d)
+    (q : ContinuousMultilinearMap ℂ (fun _ : Fin n => Fin d → ℂ) ℂ) (b : ℂ)
+    (hq : ∀ ζ, q (fun _ => ζ) = b * completeHom n ζ) :
+    ‖q (fun _ => 1)‖ₑ ^ 2 * ENNReal.ofReal (1 / ((n + d - 1).choose n : ℝ)) =
+        ∫⁻ ζ, ‖q (fun _ => ζ)‖ₑ ^ 2 ∂torusMeasure d ∧
+      ∫⁻ ζ, ‖q (fun _ => ζ)‖ₑ ^ 2 ∂torusMeasure d =
+        ENNReal.ofReal (((n + d - 1).choose n : ℝ) * ‖b‖ ^ 2) := by
+  have hN : (0 : ℝ) < ((n + d - 1).choose n : ℝ) := by
+    exact_mod_cast Nat.choose_pos (by omega)
+  have h2 : ∫⁻ ζ, ‖q (fun _ => ζ)‖ₑ ^ 2 ∂torusMeasure d =
+      ENNReal.ofReal (((n + d - 1).choose n : ℝ) * ‖b‖ ^ 2) := by
+    rw [lintegral_congr fun ζ => by rw [hq ζ, completeHom, Finset.mul_sum],
+      lintegral_torusMeasure_enorm_sq_sum_RudinPolydisc, Finset.sum_const, nsmul_eq_mul,
+      card_antidiagonalTuple_real_RudinPolydisc]
+  refine ⟨?_, h2⟩
+  rw [h2, hq 1]
+  have h1 : completeHom n (1 : Fin d → ℂ) = ((n + d - 1).choose n : ℂ) := by
+    have := completeHom_const (d := d) n (1 : ℂ)
+    rw [one_pow, mul_one] at this
+    exact this
+  rw [h1, ← ofReal_norm, ← ENNReal.ofReal_pow (norm_nonneg _),
+    ← ENNReal.ofReal_mul (by positivity), norm_mul, Complex.norm_natCast]
+  congr 1
+  field_simp
+
+/-! ### Theorem 3.1 -/
+
+/-- `‖D_d f‖²_{A²_d} = ∑ₙ |Pₙ(1,…,1)|²/binom(n+d-1,n)`. -/
+private theorem bergmanNormPow_diag_eq_tsum_RudinPolydisc {d : ℕ} (hd : 2 ≤ d) {f : (Fin d → ℂ) → ℂ}
+    (hf : AnalyticOnNhd ℂ f (polydisc d)) {p : FormalMultilinearSeries ℂ (Fin d → ℂ) ℂ}
+    {r : ℝ≥0∞} (hp : HasFPowerSeriesOnBall f p 0 r) :
+    bergmanNormPow d 2 (diag f) = ∑' n, ‖p n (fun _ => 1)‖ₑ ^ 2 *
+      ENNReal.ofReal (1 / ((n + d - 1).choose n : ℝ)) := by
+  have hconst : ∀ w ∈ unitDisc, (fun _ : Fin d => w) ∈ polydisc d := fun w hw =>
+    mem_ball_zero_iff.2 ((pi_norm_lt_iff zero_lt_one).2 fun _ => by simpa using hw)
+  have hg : ContinuousOn (diag f) unitDisc :=
+    hf.continuousOn.comp (continuous_pi fun _ => continuous_id).continuousOn hconst
+  have h1 : ‖(1 : Fin d → ℂ)‖ ≤ 1 :=
+    (pi_norm_le_iff_of_nonneg zero_le_one).2 fun _ => by simp
+  have hs : ∀ w ∈ unitDisc, HasSum (fun n => p n (fun _ => 1) * w ^ n) (diag f w) := by
+    intro w hw
+    have hw' : ‖w‖ < 1 := by simpa using hw
+    have := hasSum_radial hf hp (z := 1) (c := w)
+      (by calc ‖w‖ * ‖(1 : Fin d → ℂ)‖ ≤ ‖w‖ * 1 := by gcongr
+            _ < 1 := by rwa [mul_one])
+    have e : w • (1 : Fin d → ℂ) = fun _ => w := by funext; simp
+    rw [e] at this
+    exact this.congr_fun fun n => mul_comm _ _
+  rw [bergmanNormPow_two_eq_tsum_RudinPolydisc d hg hs]
+  simp_rw [lintegral_enorm_pow_sq_weightedDiskMeasure_RudinPolydisc hd]
 
 /-- **Theorem 3.1**, inequality. -/
 theorem rudin_polydisc_le {d : ℕ} (hd : 2 ≤ d) {f : (Fin d → ℂ) → ℂ}
     (hf : AnalyticOnNhd ℂ f (polydisc d)) :
     bergmanNormPow d 2 (diag f) ≤ hardyNormPow d 2 f := by
-  sorry
+  obtain ⟨p, r, hp⟩ := hf 0 (mem_ball_self one_pos)
+  rw [bergmanNormPow_diag_eq_tsum_RudinPolydisc hd hf hp, hardyNormPow_two_eq_tsum_RudinPolydisc hf hp]
+  exact ENNReal.tsum_le_tsum fun n => enorm_sq_mul_le_lintegral_RudinPolydisc (p n)
+
+/-- If `f = a[·]` on the polydisc, the homogeneous parts are `Pₙ = a_{n+d-1} hₙ`. -/
+private theorem eq_completeHom_of_eqOn_divDiff_RudinPolydisc {d : ℕ} (hd : 1 ≤ d) {f : (Fin d → ℂ) → ℂ}
+    (hf : AnalyticOnNhd ℂ f (polydisc d)) {p : FormalMultilinearSeries ℂ (Fin d → ℂ) ℂ}
+    {r : ℝ≥0∞} (hp : HasFPowerSeriesOnBall f p 0 r) {a : ℂ → ℂ}
+    (ha : AnalyticOnNhd ℂ a unitDisc) (hfa : EqOn f (divDiff a) (polydisc d)) (n : ℕ)
+    (ζ : Fin d → ℂ) :
+    p n (fun _ => ζ) =
+      iteratedDeriv (n + d - 1) a 0 / ((n + d - 1)! : ℂ) * completeHom n ζ := by
+  have hε : (0 : ℝ) < 1 / (‖ζ‖ + 1) := by positivity
+  have hsmall : ∀ x ∈ ball (0 : ℂ) (1 / (‖ζ‖ + 1)), ‖x‖ * ‖ζ‖ < 1 := by
+    intro x hx
+    have hx' : ‖x‖ < 1 / (‖ζ‖ + 1) := by simpa using hx
+    rw [lt_div_iff₀ (by positivity)] at hx'
+    nlinarith [norm_nonneg x]
+  have h := coeff_unique hε (g := fun x => f (x • ζ)) (u := fun n => p n (fun _ => ζ))
+    (v := fun n => iteratedDeriv (n + d - 1) a 0 / ((n + d - 1)! : ℂ) * completeHom n ζ)
+    (fun x hx => (hasSum_radial hf hp (hsmall x hx)).congr_fun fun n => mul_comm _ _)
+    (fun x hx => by
+      have hxζ : x • ζ ∈ polydisc d := by
+        rw [mem_ball_zero_iff, norm_smul]
+        exact hsmall x hx
+      rw [hfa hxζ]
+      refine (hasSum_divDiff hd ha hxζ).congr_fun fun n => ?_
+      rw [completeHom_smul]
+      ring)
+  exact congrFun h n
+
+/-- The converse direction of Theorem 3.1 and the norm identity for divided differences. -/
+private theorem bergmanNormPow_diag_eq_of_eqOn_divDiff_RudinPolydisc {d : ℕ} (hd : 2 ≤ d) {f : (Fin d → ℂ) → ℂ}
+    (hf : AnalyticOnNhd ℂ f (polydisc d)) {a : ℂ → ℂ} (ha : AnalyticOnNhd ℂ a unitDisc)
+    (hfa : EqOn f (divDiff a) (polydisc d)) :
+    bergmanNormPow d 2 (diag f) = hardyNormPow d 2 f := by
+  obtain ⟨p, r, hp⟩ := hf 0 (mem_ball_self one_pos)
+  rw [bergmanNormPow_diag_eq_tsum_RudinPolydisc hd hf hp, hardyNormPow_two_eq_tsum_RudinPolydisc hf hp]
+  exact tsum_congr fun n => (enorm_sq_mul_eq_of_eq_completeHom_RudinPolydisc (by omega) (p n) _
+    (eq_completeHom_of_eqOn_divDiff_RudinPolydisc (by omega) hf hp ha hfa n)).1
 
 /-- **Theorem 3.1**, equality cases. -/
 theorem rudin_polydisc_eq_iff {d : ℕ} (hd : 2 ≤ d) {f : (Fin d → ℂ) → ℂ}
@@ -1753,12 +8408,101 @@ theorem rudin_polydisc_eq_iff {d : ℕ} (hd : 2 ≤ d) {f : (Fin d → ℂ) → 
     bergmanNormPow d 2 (diag f) = hardyNormPow d 2 f ↔
       ∃ a : ℂ → ℂ, AnalyticOnNhd ℂ a unitDisc ∧
         bergmanNormPow d 2 (iteratedDeriv (d - 1) a) < ⊤ ∧ EqOn f (divDiff a) (polydisc d) := by
-  sorry
+  refine ⟨fun hBH => ?_, fun ⟨a, ha, _, hfa⟩ => bergmanNormPow_diag_eq_of_eqOn_divDiff_RudinPolydisc hd hf ha hfa⟩
+  obtain ⟨p, r, hp⟩ := hf 0 (mem_ball_self one_pos)
+  set N : ℕ → ℝ := fun n => ((n + d - 1).choose n : ℝ)
+  set S : ℕ → ℝ≥0∞ := fun n => ∫⁻ ζ, ‖p n (fun _ => ζ)‖ₑ ^ 2 ∂torusMeasure d
+  set T : ℕ → ℝ≥0∞ := fun n => ‖p n (fun _ => 1)‖ₑ ^ 2 * ENNReal.ofReal (1 / N n)
+  have hB : bergmanNormPow d 2 (diag f) = ∑' n, T n := bergmanNormPow_diag_eq_tsum_RudinPolydisc hd hf hp
+  have hH : hardyNormPow d 2 f = ∑' n, S n := hardyNormPow_two_eq_tsum_RudinPolydisc hf hp
+  have hTS : ∀ n, T n ≤ S n := fun n => enorm_sq_mul_le_lintegral_RudinPolydisc (p n)
+  -- equality in every degree
+  have heq : ∀ n, T n = S n := by
+    by_contra hne
+    obtain ⟨n, hn⟩ := not_forall.1 hne
+    have hlt := ENNReal.tsum_lt_tsum (hB ▸ hBH ▸ hH ▸ hH2.ne) hTS (lt_of_le_of_ne (hTS n) hn)
+    rw [← hB, ← hH, hBH] at hlt
+    exact lt_irrefl _ hlt
+  -- `Pₙ = bₙ hₙ`
+  set b : ℕ → ℂ := fun n => p n (fun _ => 1) / ((n + d - 1).choose n : ℂ)
+  have hPb : ∀ n ζ, p n (fun _ => ζ) = b n * completeHom n ζ := fun n ζ =>
+    eq_completeHom_of_enorm_sq_mul_eq_RudinPolydisc (p n) (heq n) ζ
+  -- the `bₙ` are bounded
+  set K : ℝ := (hardyNormPow d 2 f).toReal + 1
+  have hb : ∀ n, ‖b n‖ ≤ K := by
+    intro n
+    have hS := (enorm_sq_mul_eq_of_eq_completeHom_RudinPolydisc (by omega) (p n) (b n) (hPb n)).2
+    have hle : S n ≤ hardyNormPow d 2 f := hH ▸ ENNReal.le_tsum n
+    rw [show S n = _ from hS, ENNReal.ofReal_le_iff_le_toReal hH2.ne] at hle
+    have hN : (1 : ℝ) ≤ ((n + d - 1).choose n : ℝ) := by
+      exact_mod_cast (Nat.choose_pos (by omega) : 0 < (n + d - 1).choose n)
+    have : ‖b n‖ ^ 2 ≤ (hardyNormPow d 2 f).toReal := by nlinarith [sq_nonneg ‖b n‖]
+    simp only [K]
+    nlinarith [sq_nonneg (‖b n‖ - 1)]
+  have hK : 0 ≤ K := by positivity
+  -- the function `a(w) = ∑ bₙ w^{n+d-1}`
+  set A : ℕ → ℂ := fun m => if d - 1 ≤ m then b (m - (d - 1)) else 0
+  set Pa := FormalMultilinearSeries.ofScalars ℂ A
+  have hA : ∀ m, ‖A m‖ ≤ K := fun m => by
+    simp only [A]
+    split_ifs
+    · exact hb _
+    · simpa using hK
+  have hrad : 1 ≤ Pa.radius := by
+    refine ENNReal.le_of_forall_nnreal_lt fun t ht => Pa.le_radius_of_bound K fun m => ?_
+    have ht1 : (t : ℝ) ≤ 1 := by exact_mod_cast (ENNReal.coe_lt_one_iff.1 ht).le
+    rw [FormalMultilinearSeries.ofScalars_norm]
+    calc ‖A m‖ * (t : ℝ) ^ m ≤ K * 1 :=
+          mul_le_mul (hA m) (pow_le_one₀ t.2 ht1) (by positivity) hK
+      _ = K := mul_one K
+  have hPa : HasFPowerSeriesOnBall Pa.sum Pa 0 1 :=
+    (Pa.hasFPowerSeriesOnBall (zero_lt_one.trans_le hrad)).mono one_pos hrad
+  have ha : AnalyticOnNhd ℂ Pa.sum unitDisc := fun w hw =>
+    hPa.analyticAt_of_mem (by simpa [← ENNReal.coe_one, Metric.eball_coe] using hw)
+  have hfa : EqOn f (divDiff Pa.sum) (polydisc d) := by
+    intro z hz
+    have hz1 : ‖(1 : ℂ)‖ * ‖z‖ < 1 := by simpa using hz
+    have h1 := hasSum_radial hf hp hz1
+    rw [one_smul] at h1
+    refine h1.unique ((hasSum_divDiff_of_hasFPowerSeriesOnBall (by omega) hPa hz).congr_fun
+      fun n => ?_)
+    rw [one_pow, one_mul, hPb n z, FormalMultilinearSeries.coeff_ofScalars]
+    simp only [A, if_pos (show d - 1 ≤ n + d - 1 by omega), show n + d - 1 - (d - 1) = n by omega]
+  refine ⟨Pa.sum, ha, ?_, hfa⟩
+  -- `a^{(d-1)} = (d-1)! D_d f` on the disc
+  have hdiag : EqOn (iteratedDeriv (d - 1) Pa.sum) (fun w => ((d - 1)! : ℂ) * diag f w)
+      unitDisc := by
+    intro w hw
+    have hwz : (fun _ : Fin d => w) ∈ polydisc d :=
+      mem_ball_zero_iff.2 ((pi_norm_lt_iff zero_lt_one).2 fun _ => by simpa using hw)
+    have := divDiff_diag (by omega) ha hw (d := d)
+    rw [← hfa hwz] at this
+    have hfact : ((d - 1)! : ℂ) ≠ 0 := by exact_mod_cast (d - 1).factorial_ne_zero
+    simp only [diag, this]
+    field_simp
+  rw [bergmanNormPow_congr hdiag, bergmanNormPow_two_const_mul_RudinPolydisc, hBH]
+  exact ENNReal.mul_lt_top (by simp) hH2
+
+/-! ### Theorem 2.2 -/
+
+/-- Transport of analyticity from the bidisc `𝔻² ⊆ ℂ × ℂ` to `polydisc 2`. -/
+private theorem analyticOnNhd_comp_fin_two_RudinPolydisc {f : ℂ × ℂ → ℂ} (hf : AnalyticOnNhd ℂ f bidisc) :
+    AnalyticOnNhd ℂ (fun z : Fin 2 → ℂ => f (z 0, z 1)) (polydisc 2) := by
+  intro z hz
+  set L : (Fin 2 → ℂ) →L[ℂ] ℂ × ℂ := (ContinuousLinearEquiv.finTwoArrow ℂ ℂ).toContinuousLinearMap
+  have hL : ∀ z, L z = (z 0, z 1) := fun z => rfl
+  have hLz : L z ∈ bidisc := by
+    have hz1 : ‖z‖ < 1 := by simpa using hz
+    rw [hL, mem_ball_zero_iff, Prod.norm_def]
+    exact max_lt ((norm_le_pi_norm z 0).trans_lt hz1) ((norm_le_pi_norm z 1).trans_lt hz1)
+  exact (hf (L z) hLz).comp (L.analyticAt z)
 
 /-- **Theorem 2.2** (Rudin), inequality. -/
 theorem rudin_bidisc_le {f : ℂ × ℂ → ℂ} (hf : AnalyticOnNhd ℂ f bidisc) :
     bergmanNormPow 2 2 (diag₂ f) ≤ hardyNormPow₂ 2 f := by
-  sorry
+  have h := rudin_polydisc_le le_rfl (analyticOnNhd_comp_fin_two_RudinPolydisc hf)
+  rw [hardyNormPow_fin_two] at h
+  exact h
 
 /-- **Theorem 2.2** (Rudin), equality cases. -/
 theorem rudin_bidisc_eq_iff {f : ℂ × ℂ → ℂ} (hf : AnalyticOnNhd ℂ f bidisc)
@@ -1766,18 +8510,49 @@ theorem rudin_bidisc_eq_iff {f : ℂ × ℂ → ℂ} (hf : AnalyticOnNhd ℂ f b
     bergmanNormPow 2 2 (diag₂ f) = hardyNormPow₂ 2 f ↔
       ∃ a : ℂ → ℂ, AnalyticOnNhd ℂ a unitDisc ∧ bergmanNormPow 2 2 (deriv a) < ⊤ ∧
         EqOn f (divDiff₂ a) bidisc := by
-  sorry
+  have h := rudin_polydisc_eq_iff le_rfl (analyticOnNhd_comp_fin_two_RudinPolydisc hf)
+    (by rwa [hardyNormPow_fin_two])
+  rw [hardyNormPow_fin_two] at h
+  refine h.trans ⟨fun ⟨a, ha, hb, he⟩ => ⟨a, ha, by simpa [iteratedDeriv_one] using hb, ?_⟩,
+    fun ⟨a, ha, hb, he⟩ => ⟨a, ha, by simpa [iteratedDeriv_one] using hb, ?_⟩⟩
+  · intro w hw
+    have hw' : ‖w.1‖ < 1 ∧ ‖w.2‖ < 1 := by
+      have : ‖w‖ < 1 := by simpa using hw
+      exact ⟨(norm_fst_le w).trans_lt this, (norm_snd_le w).trans_lt this⟩
+    have hz : ![w.1, w.2] ∈ polydisc 2 := by
+      refine mem_ball_zero_iff.2 ((pi_norm_lt_iff zero_lt_one).2 fun j => ?_)
+      fin_cases j
+      · simpa using hw'.1
+      · simpa using hw'.2
+    have := he hz
+    rw [divDiff_fin_two ha hz] at this
+    simpa using this
+  · intro z hz
+    rw [divDiff_fin_two ha hz]
+    have hz1 : ‖z‖ < 1 := by simpa using hz
+    exact he (mem_ball_zero_iff.2 (by
+      rw [Prod.norm_def]
+      exact max_lt ((norm_le_pi_norm z 0).trans_lt hz1) ((norm_le_pi_norm z 1).trans_lt hz1)))
 
 /-- The norm identity for divided differences: `‖a[z₁,z₂]‖²_{H²} = ‖a'‖²_{A²}`. -/
 theorem hardyNormPow₂_divDiff₂ {a : ℂ → ℂ} (ha : AnalyticOnNhd ℂ a unitDisc) :
     hardyNormPow₂ 2 (divDiff₂ a) = bergmanNormPow 2 2 (deriv a) := by
-  sorry
+  calc hardyNormPow₂ 2 (divDiff₂ a)
+      = hardyNormPow 2 2 (fun z => divDiff₂ a (z 0, z 1)) := (hardyNormPow_fin_two 2 _).symm
+    _ = hardyNormPow 2 2 (divDiff a) :=
+        hardyNormPow_congr fun z hz => (divDiff_fin_two ha hz).symm
+    _ = bergmanNormPow 2 2 (diag (divDiff a)) :=
+        (bergmanNormPow_diag_eq_of_eqOn_divDiff_RudinPolydisc le_rfl (analyticOnNhd_divDiff ha) ha
+          fun _ _ => rfl).symm
+    _ = bergmanNormPow 2 2 (deriv a) := bergmanNormPow_congr fun w hw => by
+        rw [diag, divDiff_diag (d := 2) (by norm_num) ha hw]
+        simp [iteratedDeriv_one]
 
 /-- The norm identity for divided differences of order `d-1`:
 `‖a[z₁,…,z_d]‖²_{H²(𝔻^d)} = ‖D_d(a[·])‖²_{A²_d} = ‖a^{(d-1)}/(d-1)!‖²_{A²_d}`. -/
 theorem hardyNormPow_divDiff {d : ℕ} (hd : 2 ≤ d) {a : ℂ → ℂ} (ha : AnalyticOnNhd ℂ a unitDisc) :
-    hardyNormPow d 2 (divDiff (d := d) a) = bergmanNormPow d 2 (diag (divDiff (d := d) a)) := by
-  sorry
+    hardyNormPow d 2 (divDiff (d := d) a) = bergmanNormPow d 2 (diag (divDiff (d := d) a)) :=
+  (bergmanNormPow_diag_eq_of_eqOn_divDiff_RudinPolydisc hd (analyticOnNhd_divDiff ha) ha fun _ _ => rfl).symm
 
 end RudinDiag
 
@@ -1785,7 +8560,7 @@ end -- noncomputable section
 
 end -- module section
 
-/-! ## Module `RudinDiag.Basic.Area` (SHA-256 `b362cdf117eda131…`) -/
+/-! ## Module `RudinDiag.Basic.Area` (SHA-256 `3df64a1972969460…`) -/
 
 section
 
@@ -1802,31 +8577,152 @@ Blueprint: `blueprint/modules/01-basic.md`.
 
 noncomputable section
 
-open MeasureTheory Complex Metric Set
+open MeasureTheory Complex Metric Set Filter Topology
 open scoped ENNReal Real
 
 namespace RudinDiag
+
+/-- The real determinant of multiplication by `c` on `ℂ = ℝ²` is `|c|²`. -/
+private theorem det_smul_one_Area (c : ℂ) :
+    ((c • (1 : ℂ →L[ℝ] ℂ)) : ℂ →L[ℝ] ℂ).det = Complex.normSq c := by
+  have : ((c • (1 : ℂ →L[ℝ] ℂ)) : ℂ →L[ℝ] ℂ).toLinearMap = Algebra.lmul ℝ ℂ c := by
+    ext x; simp
+  rw [ContinuousLinearMap.det, this, ← Algebra.norm_apply, Algebra.norm_complex_apply]
 
 /-- The area formula for univalent holomorphic maps of the disc. -/
 theorem volume_image_eq {a : ℂ → ℂ} (ha : AnalyticOnNhd ℂ a unitDisc)
     (hinj : InjOn a unitDisc) :
     volume (a '' unitDisc) = ENNReal.ofReal π * bergmanNormPow 2 2 (deriv a) := by
-  sorry
+  have hf' : ∀ x ∈ unitDisc, HasFDerivWithinAt a (deriv a x • (1 : ℂ →L[ℝ] ℂ)) unitDisc x :=
+    fun x hx => ((ha x hx).differentiableAt.hasDerivAt.complexToReal_fderiv).hasFDerivWithinAt
+  rw [← lintegral_abs_det_fderiv_eq_addHaar_image volume measurableSet_ball hf' hinj]
+  have hw2 : weightedDiskMeasure 2 = diskMeasure := by
+    have : (fun w => ENNReal.ofReal (diskWeight 2 w)) = 1 := by
+      funext w; norm_num [diskWeight]
+    rw [weightedDiskMeasure, this, withDensity_one]
+  rw [bergmanNormPow, hw2, diskMeasure, lintegral_smul_measure, smul_eq_mul, ← mul_assoc,
+    ENNReal.mul_inv_cancel (by simp [Real.pi_pos]) ENNReal.ofReal_ne_top, one_mul]
+  refine setLIntegral_congr_fun measurableSet_ball fun x _ => ?_
+  rw [det_smul_one_Area, abs_of_nonneg (Complex.normSq_nonneg _), Complex.normSq_eq_norm_sq,
+    ENNReal.ofReal_pow (norm_nonneg _), ofReal_norm, ← ENNReal.rpow_natCast]
+  norm_num
+
+/-- An analytic function with a nonvanishing value has a local analytic `m`-th root. -/
+private theorem exists_analyticAt_pow_eq_Area {G : ℂ → ℂ} {w₀ : ℂ} (hG : AnalyticAt ℂ G w₀)
+    (h0 : G w₀ ≠ 0) {m : ℕ} (hm : m ≠ 0) :
+    ∃ h : ℂ → ℂ, AnalyticAt ℂ h w₀ ∧ h w₀ ≠ 0 ∧ ∀ᶠ w in 𝓝 w₀, G w = h w ^ m := by
+  set c : ℂ := G w₀ ^ ((m : ℂ)⁻¹)
+  refine ⟨fun w => c * (G w / G w₀) ^ ((m : ℂ)⁻¹), ?_, ?_, ?_⟩
+  · refine analyticAt_const.mul ((hG.div analyticAt_const h0).cpow analyticAt_const ?_)
+    simp [h0, Complex.one_mem_slitPlane]
+  · simp only [div_self h0, one_cpow, mul_one, c]
+    rw [Ne, cpow_eq_zero_iff]
+    exact fun h => h0 h.1
+  · refine Eventually.of_forall fun w => ?_
+    rw [mul_pow, cpow_nat_inv_pow _ hm, cpow_nat_inv_pow _ hm]
+    field_simp
 
 /-- The derivative of a univalent holomorphic function does not vanish. -/
 theorem deriv_ne_zero_of_injOn {a : ℂ → ℂ} {U : Set ℂ} (hU : IsOpen U)
     (ha : AnalyticOnNhd ℂ a U) (hinj : InjOn a U) {w : ℂ} (hw : w ∈ U) : deriv a w ≠ 0 := by
-  sorry
+  intro hd
+  have haw := ha w hw
+  -- `a - a w` is not eventually zero near `w`
+  have hnz : ¬∀ᶠ z in 𝓝 w, a z - a w = 0 := by
+    intro hev
+    have : ∀ᶠ z in 𝓝[≠] w, (a z - a w = 0 ∧ z ∈ U) ∧ z ≠ w :=
+      ((hev.and (hU.mem_nhds hw)).filter_mono nhdsWithin_le_nhds).and self_mem_nhdsWithin
+    obtain ⟨z, ⟨hz0, hzU⟩, hzne⟩ := this.exists
+    exact hzne (hinj hzU hw (sub_eq_zero.1 hz0))
+  obtain ⟨m, G, hG, hG0, hGeq⟩ :=
+    (haw.sub analyticAt_const).exists_eventuallyEq_pow_smul_nonzero_iff.2 hnz
+  simp only [Pi.sub_apply, smul_eq_mul] at hGeq
+  -- the order of the zero is at least two
+  have hm2 : 2 ≤ m := by
+    rcases Nat.lt_or_ge m 2 with hm | hm
+    · exfalso
+      interval_cases m
+      · have := hGeq.self_of_nhds
+        simp only [sub_self, pow_zero, one_mul] at this
+        exact hG0 this.symm
+      · have hda : HasDerivAt (fun z => a w + (z - w) * G z) (G w) w := by
+          have := (((hasDerivAt_id w).sub_const w).fun_mul
+            hG.differentiableAt.hasDerivAt).const_add (a w)
+          exact this.congr_deriv (by simp)
+        have hev : (fun z => a w + (z - w) * G z) =ᶠ[𝓝 w] a := by
+          filter_upwards [hGeq] with z hz
+          linear_combination -hz
+        have := hda.deriv
+        rw [hev.deriv_eq] at this
+        exact hG0 (this ▸ hd)
+    · exact hm
+  have hm0 : m ≠ 0 := by omega
+  obtain ⟨h, hh, hh0, hheq⟩ := exists_analyticAt_pow_eq_Area hG hG0 hm0
+  set k : ℂ → ℂ := fun z => (z - w) * h z
+  have hk : HasStrictDerivAt k (h w) w := by
+    have hka : AnalyticAt ℂ k w := (analyticAt_id.sub analyticAt_const).mul hh
+    have hkd : HasDerivAt k (h w) w := by
+      have := ((hasDerivAt_id w).sub_const w).fun_mul hh.differentiableAt.hasDerivAt
+      exact this.congr_deriv (by simp)
+    have := hka.hasStrictDerivAt
+    rwa [hkd.deriv] at this
+  have hkw : k w = 0 := by simp [k]
+  have hloc : ∀ᶠ z in 𝓝 w, a z = a w + k z ^ m ∧ z ∈ U := by
+    filter_upwards [hGeq, hheq, hU.mem_nhds hw] with z hz1 hz2 hzU
+    refine ⟨?_, hzU⟩
+    simp only [k]
+    rw [mul_pow, ← hz2, ← hz1]; ring
+  have himg : k '' {z | a z = a w + k z ^ m ∧ z ∈ U} ∈ 𝓝 (0 : ℂ) := by
+    rw [← hkw, ← hk.map_nhds_eq hh0]
+    exact image_mem_map hloc
+  obtain ⟨ε, hε, hball⟩ := Metric.mem_nhds_iff.1 himg
+  set ζ : ℂ := exp (2 * π * I / m)
+  have hζ := Complex.isPrimitiveRoot_exp m hm0
+  have hζ1 : ζ ≠ 1 := hζ.ne_one (by omega)
+  have hζn : ‖ζ‖ = 1 := hζ.norm'_eq_one hm0
+  set x₁ : ℂ := ((ε / 2 : ℝ) : ℂ)
+  have hx₁ : x₁ ∈ ball (0 : ℂ) ε := by
+    rw [mem_ball_zero_iff, Complex.norm_real, Real.norm_of_nonneg (by positivity)]
+    linarith
+  have hx₂ : x₁ * ζ ∈ ball (0 : ℂ) ε := by
+    rw [mem_ball_zero_iff, norm_mul, hζn, mul_one]
+    exact mem_ball_zero_iff.1 hx₁
+  obtain ⟨v₁, ⟨hv₁a, hv₁U⟩, hv₁k⟩ := hball hx₁
+  obtain ⟨v₂, ⟨hv₂a, hv₂U⟩, hv₂k⟩ := hball hx₂
+  have heq : a v₁ = a v₂ := by
+    rw [hv₁a, hv₂a, hv₁k, hv₂k, mul_pow, hζ.pow_eq_one, mul_one]
+  have hv : v₁ = v₂ := hinj hv₁U hv₂U heq
+  have hx₁0 : x₁ ≠ 0 := by
+    simp only [x₁, ne_eq, ofReal_eq_zero]; positivity
+  apply hζ1
+  have : x₁ = x₁ * ζ := by rw [← hv₂k, ← hv, hv₁k]
+  exact (mul_eq_left₀ hx₁0).1 this.symm
 
 /-- The divided difference of a univalent function has no zeros in the bidisc. -/
 theorem divDiff₂_ne_zero_of_injOn {a : ℂ → ℂ} (ha : AnalyticOnNhd ℂ a unitDisc)
     (hinj : InjOn a unitDisc) {z : ℂ × ℂ} (hz : z ∈ bidisc) : divDiff₂ a z ≠ 0 := by
-  sorry
+  obtain ⟨z₁, z₂⟩ := z
+  simp only [mem_ball_zero_iff, Prod.norm_def, max_lt_iff] at hz
+  have h₁ : z₁ ∈ unitDisc := mem_ball_zero_iff.2 hz.1
+  have h₂ : z₂ ∈ unitDisc := mem_ball_zero_iff.2 hz.2
+  by_cases he : z₁ = z₂
+  · subst he
+    rw [divDiff₂, dslope_same]
+    exact deriv_ne_zero_of_injOn isOpen_ball ha hinj h₁
+  · rw [divDiff₂, dslope_of_ne _ he, slope_def_module]
+    refine smul_ne_zero (inv_ne_zero (sub_ne_zero.2 he)) (sub_ne_zero.2 fun h => he ?_)
+    exact hinj h₁ h₂ h
 
 /-- Conversely, if the divided difference has no zeros, then `a` is univalent. -/
 theorem injOn_of_divDiff₂_ne_zero {a : ℂ → ℂ} (h : ∀ z ∈ bidisc, divDiff₂ a z ≠ 0) :
     InjOn a unitDisc := by
-  sorry
+  intro z₁ h₁ z₂ h₂ he
+  by_contra hne
+  refine h (z₁, z₂) ?_ ?_
+  · simp only [mem_ball_zero_iff] at h₁ h₂ ⊢
+    rw [Prod.norm_def]
+    exact max_lt h₁ h₂
+  · simp [divDiff₂, dslope_of_ne _ hne, slope_def_module, he]
 
 end RudinDiag
 
@@ -1834,7 +8730,7 @@ end -- noncomputable section
 
 end -- module section
 
-/-! ## Module `RudinDiag.MainBidisc` (SHA-256 `b5eb74ae614ba404…`) -/
+/-! ## Module `RudinDiag.MainBidisc` (SHA-256 `2e9abb5bb8b55596…`) -/
 
 section
 
@@ -1842,21 +8738,383 @@ section
 # Theorem 1.1: contractivity of `D : H^p(𝔻²) → A^p(𝔻)` for `p ≥ 2`, and its extremals
 
 Blueprint: `blueprint/modules/11-main-bidisc.md`.
+
+## Proof outline
+
+* The inequality: `step_le` (`k = 2`) for the dilations `f_r = f(r ·)`, the splitting of `m₂`,
+  and Fatou's lemma in `r` (`bergmanNormPow_le_liminf`).
+* Extremals have no zeros: `defect_lower_bound` for `f_r` and `tendsto_bergman_dilation` show
+  that the defect integrals `Θ_r` tend to `0`; Fatou's lemma in `r` (with `hq_dilation`) gives
+  `∬ (-G) Φ_f = 0`; the full support of `μ ⊗ μ` and the continuity of the integrand off the
+  diagonal on `{f ≠ 0}` give `h_q f = 0` on a nonempty open set, hence everywhere (identity
+  theorem), and `rigidity` concludes.
+* Equality cases: a logarithm `L` of the zero-free extremal, `F = exp(qL)` with `|F|² = |f|^p`,
+  and the equality cases of Rudin's Theorem 2.2 (`rudin_bidisc_eq_iff`).
 -/
 
 noncomputable section
 
 open MeasureTheory Complex Metric Set Filter Topology
-open scoped ENNReal
+open scoped ENNReal ComplexConjugate
 
 namespace RudinDiag
+
+/-! ### Elementary facts about the bidisc and dilations -/
+
+private lemma mk_mem_bidisc_MainBidisc {a b : ℂ} (ha : a ∈ unitDisc) (hb : b ∈ unitDisc) :
+    (a, b) ∈ bidisc := by
+  simp only [mem_ball_zero_iff, Prod.norm_mk, max_lt_iff] at ha hb ⊢
+  exact ⟨ha, hb⟩
+
+private lemma fst_mem_unitDisc_MainBidisc {z : ℂ × ℂ} (hz : z ∈ bidisc) : z.1 ∈ unitDisc := by
+  rw [mem_ball_zero_iff] at hz ⊢
+  exact (norm_fst_le z).trans_lt hz
+
+private lemma snd_mem_unitDisc_MainBidisc {z : ℂ × ℂ} (hz : z ∈ bidisc) : z.2 ∈ unitDisc := by
+  rw [mem_ball_zero_iff] at hz ⊢
+  exact (norm_snd_le z).trans_lt hz
+
+private lemma norm_real_smul_MainBidisc {r : ℝ} (hr : 0 < r) (z : ℂ × ℂ) : ‖r • z‖ = r * ‖z‖ := by
+  rw [norm_smul, Real.norm_eq_abs, abs_of_pos hr]
+
+/-- Dilations by `r ∈ (0,1)` map the ball of radius `r⁻¹` into the bidisc. -/
+private lemma smul_mem_bidisc_MainBidisc {r : ℝ} (hr : r ∈ Ioo (0 : ℝ) 1) {z : ℂ × ℂ}
+    (hz : ‖z‖ < r⁻¹) : r • z ∈ bidisc := by
+  rw [mem_ball_zero_iff, norm_real_smul_MainBidisc hr.1]
+  calc r * ‖z‖ < r * r⁻¹ := mul_lt_mul_of_pos_left hz hr.1
+    _ = 1 := mul_inv_cancel₀ hr.1.ne'
+
+private lemma smul_mem_bidisc_of_le_MainBidisc {r : ℝ} (hr : r ∈ Ioo (0 : ℝ) 1) {z : ℂ × ℂ}
+    (hz : ‖z‖ ≤ 1) : r • z ∈ bidisc :=
+  smul_mem_bidisc_MainBidisc hr (hz.trans_lt ((one_lt_inv₀ hr.1).2 hr.2))
+
+/-- The dilation `f_r = f(r ·)` is holomorphic on the ball of radius `r⁻¹ > 1`. -/
+private lemma analyticOnNhd_dilation_MainBidisc {f : ℂ × ℂ → ℂ} (hf : AnalyticOnNhd ℂ f bidisc) {r : ℝ}
+    (hr : r ∈ Ioo (0 : ℝ) 1) : AnalyticOnNhd ℂ (fun z => f (r • z)) (ball 0 r⁻¹) := by
+  intro z hz
+  have hlin : AnalyticAt ℂ (fun x : ℂ × ℂ => r • x) z := by
+    simp_rw [← Complex.coe_smul]
+    exact analyticAt_const.fun_smul analyticAt_id
+  exact (hf _ (smul_mem_bidisc_MainBidisc hr (mem_ball_zero_iff.1 hz))).comp hlin
+
+private lemma exists_dilation_MainBidisc {f : ℂ × ℂ → ℂ} (hf : AnalyticOnNhd ℂ f bidisc) {r : ℝ}
+    (hr : r ∈ Ioo (0 : ℝ) 1) : ∃ R > 1, AnalyticOnNhd ℂ (fun z => f (r • z)) (ball 0 R) :=
+  ⟨r⁻¹, (one_lt_inv₀ hr.1).2 hr.2, analyticOnNhd_dilation_MainBidisc hf hr⟩
+
+/-- The diagonal of the dilation is the dilation of the diagonal. -/
+private lemma dilation_diag_MainBidisc (f : ℂ × ℂ → ℂ) (r : ℝ) (w : ℂ) :
+    f (r • (w, w)) = diag₂ f (r * w) := by
+  simp only [Prod.smul_mk, Complex.real_smul, diag₂]
+
+private lemma aemeasurable_dilation_torus_MainBidisc {f : ℂ × ℂ → ℂ} (hf : AnalyticOnNhd ℂ f bidisc)
+    {r : ℝ} (hr : r ∈ Ioo (0 : ℝ) 1) (p : ℝ) :
+    AEMeasurable (fun z => ‖f (r • z)‖ₑ ^ p) torusMeasure₂ := by
+  refine aemeasurable_torusMeasure₂_of_continuousOn isOpen_ball (fun z h₁ h₂ => ?_)
+    ((ENNReal.continuous_rpow_const.comp continuous_enorm).comp_continuousOn
+      (analyticOnNhd_dilation_MainBidisc hf hr).continuousOn)
+  rw [mem_ball_zero_iff, Prod.norm_def, h₁, h₂, max_self]
+  exact (one_lt_inv₀ hr.1).2 hr.2
+
+/-! ### Measure-theoretic facts about `μ ⊗ μ` -/
+
+/-- `μ ⊗ μ` is concentrated on the bidisc. -/
+private lemma ae_diskMeasure_prod_mem_MainBidisc : ∀ᵐ z ∂(diskMeasure.prod diskMeasure), z ∈ bidisc := by
+  have h₁ := (Measure.quasiMeasurePreserving_fst (μ := diskMeasure)
+    (ν := diskMeasure)).ae ae_diskMeasure_mem
+  have h₂ := (Measure.quasiMeasurePreserving_snd (μ := diskMeasure)
+    (ν := diskMeasure)).ae ae_diskMeasure_mem
+  filter_upwards [h₁, h₂] with z hz₁ hz₂
+  exact mk_mem_bidisc_MainBidisc hz₁ hz₂
+
+private lemma aemeasurable_of_continuousOn_bidisc_MainBidisc {X : Type*} [TopologicalSpace X]
+    [MeasurableSpace X] [BorelSpace X] {φ : ℂ × ℂ → X} (hφ : ContinuousOn φ bidisc) :
+    AEMeasurable φ (diskMeasure.prod diskMeasure) := by
+  have h := hφ.aemeasurable (μ := diskMeasure.prod diskMeasure) measurableSet_ball
+  rwa [Measure.restrict_eq_self_of_ae_mem ae_diskMeasure_prod_mem_MainBidisc] at h
+
+private lemma measurable_greenFn_MainBidisc : Measurable fun z : ℂ × ℂ => greenFn z.1 z.2 := by
+  unfold greenFn
+  fun_prop
+
+/-! ### Norms of `0` and transfer of norms between `|F|^a` and `|f|^b` -/
+
+private lemma bergmanNormPow_zero_MainBidisc {k : ℕ} {p : ℝ} (hp : 0 < p) :
+    bergmanNormPow k p (fun _ => 0) = 0 := by
+  simp [bergmanNormPow, ENNReal.zero_rpow_of_pos hp]
+
+private lemma hardyNormPow₂_zero_MainBidisc {p : ℝ} (hp : 0 < p) : hardyNormPow₂ p (fun _ => 0) = 0 := by
+  simp [hardyNormPow₂, ENNReal.zero_rpow_of_pos hp]
+
+/-- If `|F|^a = |f|^b` on the bidisc, the Hardy norms agree. -/
+private lemma hardyNormPow₂_eq_of_enorm_rpow_eq_MainBidisc {a b : ℝ} {F f : ℂ × ℂ → ℂ}
+    (h : ∀ z ∈ bidisc, ‖F z‖ₑ ^ a = ‖f z‖ₑ ^ b) : hardyNormPow₂ a F = hardyNormPow₂ b f := by
+  unfold hardyNormPow₂
+  refine iSup_congr fun r => iSup_congr fun hr => lintegral_congr_ae ?_
+  filter_upwards [ae_torusMeasure₂_norm_eq_one] with z hz
+  refine h _ (smul_mem_bidisc_of_le_MainBidisc hr ?_)
+  rw [Prod.norm_def, hz.1, hz.2, max_self]
+
+/-- If `|F|^a = |f|^b` on the bidisc, the Bergman norms of the diagonals agree. -/
+private lemma bergmanNormPow_diag₂_eq_of_enorm_rpow_eq_MainBidisc {a b : ℝ} {F f : ℂ × ℂ → ℂ}
+    (h : ∀ z ∈ bidisc, ‖F z‖ₑ ^ a = ‖f z‖ₑ ^ b) :
+    bergmanNormPow 2 a (diag₂ F) = bergmanNormPow 2 b (diag₂ f) := by
+  unfold bergmanNormPow
+  refine lintegral_congr_ae ?_
+  filter_upwards [ae_weightedDiskMeasure_mem] with w hw
+  exact h (w, w) (mk_mem_bidisc_MainBidisc hw hw)
+
+private lemma enorm_exp_rpow_MainBidisc (w : ℂ) (s : ℝ) :
+    ‖exp w‖ₑ ^ s = ENNReal.ofReal (Real.exp (w.re * s)) := by
+  rw [← ofReal_norm, Complex.norm_exp, ENNReal.ofReal_rpow_of_pos (Real.exp_pos _),
+    ← Real.exp_mul]
+
+/-! ### Theorem 1.1: the inequality -/
 
 /-- **Theorem 1.1**, inequality `(eq:mainbound)`; valid for all `2 ≤ p` (the case `p = 2` is
 Rudin's Theorem 2.2). -/
 theorem diag_bergman_le_hardy {p : ℝ} (hp : 2 ≤ p) {f : ℂ × ℂ → ℂ}
     (hf : AnalyticOnNhd ℂ f bidisc) :
     bergmanNormPow 2 p (diag₂ f) ≤ hardyNormPow₂ p f := by
-  sorry
+  refine (bergmanNormPow_le_liminf (analyticOnNhd_diag₂ hf).continuousOn
+    (by linarith)).trans (liminf_le_of_frequently_le' (Eventually.frequently ?_))
+  filter_upwards [Ioo_mem_nhdsLT zero_lt_one] with r hr
+  calc ∫⁻ w, ‖diag₂ f (r * w)‖ₑ ^ p ∂weightedDiskMeasure 2
+      = ∫⁻ w, ‖(fun z => f (r • z)) (w, w)‖ₑ ^ p ∂weightedDiskMeasure 2 := by
+        simp only [dilation_diag_MainBidisc]
+    _ ≤ ∫⁻ ζ, ∫⁻ w, ‖(fun z => f (r • z)) (w, ζ)‖ₑ ^ p ∂chainMeasure (2 - 1)
+          ∂circleMeasure := step_le le_rfl hp (exists_dilation_MainBidisc hf hr)
+    _ = ∫⁻ z, ‖f (r • z)‖ₑ ^ p ∂torusMeasure₂ := by
+        rw [show (2 : ℕ) - 1 = 1 from rfl, chainMeasure_one,
+          lintegral_torusMeasure₂ (aemeasurable_dilation_torus_MainBidisc hf hr p)]
+    _ ≤ hardyNormPow₂ p f := lintegral_le_hardyNormPow₂ f hr
+
+/-! ### Extremals: the defect tends to zero -/
+
+/-- The integrand of the defect term of `defect_lower_bound`. -/
+private def defectIntegrand_MainBidisc (p : ℝ) (g : ℂ × ℂ → ℂ) (z : ℂ × ℂ) : ℝ≥0∞ :=
+  ENNReal.ofReal (2 * (p / 2) ^ 2 * (-greenFn z.1 z.2) * defectDensity (p / 2) g z)
+
+private lemma aemeasurable_defectIntegrand_MainBidisc (p : ℝ) {g : ℂ × ℂ → ℂ}
+    (hg : ContinuousOn g bidisc) (hhg : ContinuousOn (hq (p / 2) g) bidisc) :
+    AEMeasurable (defectIntegrand_MainBidisc p g) (diskMeasure.prod diskMeasure) := by
+  set Ψ : ℂ × ℂ → ℝ := fun w =>
+    if w.1 = 0 then 0 else ‖w.1‖ ^ (2 * (p / 2) - 4) * ‖w.2‖ ^ 2
+  have hΨ : Measurable Ψ :=
+    Measurable.ite (measurableSet_eq_fun measurable_fst measurable_const) measurable_const
+      (by fun_prop)
+  have hgh : AEMeasurable (fun z => (g z, hq (p / 2) g z)) (diskMeasure.prod diskMeasure) :=
+    aemeasurable_of_continuousOn_bidisc_MainBidisc (hg.prodMk hhg)
+  have : defectIntegrand_MainBidisc p g = fun z =>
+      ENNReal.ofReal (2 * (p / 2) ^ 2 * (-greenFn z.1 z.2) * Ψ (g z, hq (p / 2) g z)) := rfl
+  rw [this]
+  exact ENNReal.measurable_ofReal.comp_aemeasurable
+    ((measurable_const.mul measurable_greenFn_MainBidisc.neg).aemeasurable.mul (hΨ.comp_aemeasurable hgh))
+
+/-- The defect integrals `Θ_r` of the dilations of an extremal tend to `0` as `r → 1⁻`. -/
+private lemma tendsto_defect_zero_MainBidisc {p : ℝ} (hp : 2 ≤ p) {f : ℂ × ℂ → ℂ}
+    (hf : AnalyticOnNhd ℂ f bidisc) (hHp : hardyNormPow₂ p f < ⊤)
+    (heq : bergmanNormPow 2 p (diag₂ f) = hardyNormPow₂ p f) :
+    Tendsto (fun r : ℝ => ∫⁻ z, defectIntegrand_MainBidisc p (fun x => f (r • x)) z
+      ∂(diskMeasure.prod diskMeasure)) (𝓝[<] 1) (𝓝 0) := by
+  set H := hardyNormPow₂ p f
+  set B : ℝ → ℝ≥0∞ := fun r => ∫⁻ w, ‖diag₂ f (r * w)‖ₑ ^ p ∂weightedDiskMeasure 2
+  have hB : Tendsto B (𝓝[<] 1) (𝓝 H) := heq ▸
+    tendsto_bergman_dilation le_rfl (analyticOnNhd_diag₂ hf).continuousOn (by linarith)
+  have hsub : Tendsto (fun r => H - B r) (𝓝[<] 1) (𝓝 0) := by
+    simpa using ENNReal.Tendsto.sub tendsto_const_nhds hB (Or.inl hHp.ne)
+  refine tendsto_of_tendsto_of_tendsto_of_le_of_le' tendsto_const_nhds hsub
+    (Eventually.of_forall fun _ => zero_le) ?_
+  filter_upwards [Ioo_mem_nhdsLT zero_lt_one] with r hr
+  have key := (defect_lower_bound hp (exists_dilation_MainBidisc hf hr)).trans
+    (lintegral_le_hardyNormPow₂ f hr)
+  have hBr : ∫⁻ w, ‖(fun x => f (r • x)) (w, w)‖ₑ ^ p ∂diskMeasure = B r := by
+    simp only [B, dilation_diag_MainBidisc, weightedDiskMeasure_two]
+  rw [hBr] at key
+  exact ENNReal.le_sub_of_add_le_left (ne_top_of_le_ne_top hHp.ne (le_self_add.trans key)) key
+
+/-- Pointwise convergence of the defect integrands at a point where `f ≠ 0`. -/
+private lemma tendsto_defectIntegrand_MainBidisc {p : ℝ} {f : ℂ × ℂ → ℂ} (hf : AnalyticOnNhd ℂ f bidisc)
+    {z : ℂ × ℂ} (hz : z ∈ bidisc) (h0 : f z ≠ 0) :
+    Tendsto (fun r : ℝ => defectIntegrand_MainBidisc p (fun x => f (r • x)) z) (𝓝[<] 1)
+      (𝓝 (defectIntegrand_MainBidisc p f z)) := by
+  set q := p / 2
+  set ψ : ℝ → ℝ := fun r => ‖f (r • z)‖ ^ (2 * q - 4) * ‖(r : ℂ) * hq q f (r • z)‖ ^ 2
+  have hsm : ContinuousAt (fun r : ℝ => r • z) 1 :=
+    (continuous_id.smul continuous_const).continuousAt
+  have hf1 : ContinuousAt (fun r : ℝ => f (r • z)) 1 := by
+    refine ContinuousAt.comp (g := f) ?_ hsm
+    rw [one_smul]
+    exact (hf z hz).continuousAt
+  have hh1 : ContinuousAt (fun r : ℝ => hq q f (r • z)) 1 := by
+    refine ContinuousAt.comp (g := hq q f) ?_ hsm
+    rw [one_smul]
+    exact (analyticOnNhd_hq isOpen_ball hf z hz).continuousAt
+  have hψ : ContinuousAt ψ 1 :=
+    (hf1.norm.rpow_const (Or.inl (by simpa using h0))).mul
+      ((continuous_ofReal.continuousAt.mul hh1).norm.pow 2)
+  have hψ1 : ψ 1 = defectDensity q f z := by
+    simp [ψ, defectDensity, h0]
+  have hlim : Tendsto (fun r => ENNReal.ofReal (2 * q ^ 2 * (-greenFn z.1 z.2) * ψ r))
+      (𝓝[<] 1) (𝓝 (defectIntegrand_MainBidisc p f z)) := by
+    have hc : ContinuousAt (fun r => ENNReal.ofReal (2 * q ^ 2 * (-greenFn z.1 z.2) * ψ r)) 1 :=
+      ENNReal.continuous_ofReal.continuousAt.comp (continuousAt_const.mul hψ)
+    have := hc.tendsto.mono_left (nhdsWithin_le_nhds (s := Iio 1))
+    rwa [hψ1] at this
+  refine hlim.congr' ?_
+  have hne : ∀ᶠ r in 𝓝[<] (1 : ℝ), f (r • z) ≠ 0 :=
+    (hf1.eventually_ne (by simpa using h0)).filter_mono nhdsWithin_le_nhds
+  filter_upwards [hne, Ioo_mem_nhdsLT zero_lt_one] with r hr0 hr
+  have hrz : r • z ∈ bidisc := smul_mem_bidisc_of_le_MainBidisc hr (mem_ball_zero_iff.1 hz).le
+  simp only [defectIntegrand_MainBidisc, defectDensity, if_neg hr0, hq_dilation (hf _ hrz), ψ, q]
+
+/-- For an extremal, the defect integral of `f` itself vanishes (Fatou's lemma in `r`). -/
+private lemma lintegral_defectIntegrand_eq_zero_MainBidisc {p : ℝ} (hp : 2 ≤ p) {f : ℂ × ℂ → ℂ}
+    (hf : AnalyticOnNhd ℂ f bidisc) (hHp : hardyNormPow₂ p f < ⊤)
+    (heq : bergmanNormPow 2 p (diag₂ f) = hardyNormPow₂ p f) :
+    ∫⁻ z, defectIntegrand_MainBidisc p f z ∂(diskMeasure.prod diskMeasure) = 0 := by
+  set ν := diskMeasure.prod diskMeasure
+  set F : ℝ → ℂ × ℂ → ℝ≥0∞ := fun r =>
+    if r ∈ Ioo (0 : ℝ) 1 then defectIntegrand_MainBidisc p (fun x => f (r • x)) else 0
+  have hFr : ∀ᶠ r in 𝓝[<] (1 : ℝ), F r = defectIntegrand_MainBidisc p (fun x => f (r • x)) := by
+    filter_upwards [Ioo_mem_nhdsLT zero_lt_one] with r hr
+    simp only [F, if_pos hr]
+  have hmeas : ∀ r, AEMeasurable (F r) ν := by
+    intro r
+    by_cases hr : r ∈ Ioo (0 : ℝ) 1
+    · simp only [F, if_pos hr]
+      have hg := (analyticOnNhd_dilation_MainBidisc hf hr).mono
+        (ball_subset_ball ((one_lt_inv₀ hr.1).2 hr.2).le)
+      exact aemeasurable_defectIntegrand_MainBidisc p hg.continuousOn
+        (analyticOnNhd_hq isOpen_ball hg).continuousOn
+    · simp only [F, if_neg hr]
+      exact aemeasurable_const
+  have hpt : ∀ᵐ z ∂ν, defectIntegrand_MainBidisc p f z ≤ liminf (fun r => F r z) (𝓝[<] 1) := by
+    filter_upwards [ae_diskMeasure_prod_mem_MainBidisc] with z hz
+    by_cases h0 : f z = 0
+    · simp [defectIntegrand_MainBidisc, defectDensity, h0]
+    · refine ((tendsto_defectIntegrand_MainBidisc hf hz h0).congr' ?_).liminf_eq.ge
+      filter_upwards [hFr] with r hr
+      rw [hr]
+  have hint : liminf (fun r => ∫⁻ z, F r z ∂ν) (𝓝[<] 1) = 0 := by
+    refine ((tendsto_defect_zero_MainBidisc hp hf hHp heq).congr' ?_).liminf_eq
+    filter_upwards [hFr] with r hr
+    rw [hr]
+  refine le_antisymm ?_ zero_le
+  calc ∫⁻ z, defectIntegrand_MainBidisc p f z ∂ν ≤ ∫⁻ z, liminf (fun r => F r z) (𝓝[<] 1) ∂ν :=
+        lintegral_mono_ae hpt
+    _ ≤ liminf (fun r => ∫⁻ z, F r z ∂ν) (𝓝[<] 1) := lintegral_liminf_le' hmeas
+    _ = 0 := hint
+
+/-! ### Extremals: `h_q f ≡ 0` -/
+
+private lemma one_sub_mul_conj_ne_zero_MainBidisc {a b : ℂ} (ha : a ∈ unitDisc) (hb : b ∈ unitDisc) :
+    1 - a * conj b ≠ 0 := by
+  rw [mem_ball_zero_iff] at ha hb
+  intro h
+  have h1 : ‖a * conj b‖ = 1 := by rw [← sub_eq_zero.1 h, norm_one]
+  rw [norm_mul, Complex.norm_conj] at h1
+  nlinarith [norm_nonneg a, norm_nonneg b]
+
+/-- The Green function is continuous off the diagonal of the bidisc. -/
+private lemma continuousAt_greenFn_MainBidisc {z : ℂ × ℂ} (hz : z ∈ bidisc) (hne : z.1 ≠ z.2) :
+    ContinuousAt (fun x : ℂ × ℂ => greenFn x.1 x.2) z := by
+  have hden := one_sub_mul_conj_ne_zero_MainBidisc (fst_mem_unitDisc_MainBidisc hz) (snd_mem_unitDisc_MainBidisc hz)
+  unfold greenFn
+  refine ContinuousAt.log ?_ ?_
+  · exact ((continuous_fst.sub continuous_snd).continuousAt.div
+      (continuous_const.sub (continuous_fst.mul
+        (continuous_conj.comp continuous_snd))).continuousAt hden).norm
+  · exact norm_ne_zero_iff.2 (div_ne_zero (sub_ne_zero.2 hne) hden)
+
+/-- If the defect integral of `f` vanishes, `h_q f = 0` at every point of the bidisc off the
+diagonal where `f ≠ 0` (full support of `μ ⊗ μ`). -/
+private lemma hq_eq_zero_of_defect_MainBidisc {p : ℝ} (hp : 2 < p) {f : ℂ × ℂ → ℂ}
+    (hf : AnalyticOnNhd ℂ f bidisc)
+    (hI : ∫⁻ z, defectIntegrand_MainBidisc p f z ∂(diskMeasure.prod diskMeasure) = 0) {z₀ : ℂ × ℂ}
+    (hz₀ : z₀ ∈ bidisc) (hf0 : f z₀ ≠ 0) (hΔ : z₀.1 ≠ z₀.2) : hq (p / 2) f z₀ = 0 := by
+  by_contra hh
+  set q := p / 2
+  set φ : ℂ × ℂ → ℝ := fun z =>
+    2 * q ^ 2 * (-greenFn z.1 z.2) * (‖f z‖ ^ (2 * q - 4) * ‖hq q f z‖ ^ 2)
+  have hφ : ContinuousAt φ z₀ :=
+    (continuousAt_const.mul (continuousAt_greenFn_MainBidisc hz₀ hΔ).neg).mul
+      (((hf z₀ hz₀).continuousAt.norm.rpow_const (Or.inl (norm_ne_zero_iff.2 hf0))).mul
+        ((analyticOnNhd_hq isOpen_ball hf z₀ hz₀).continuousAt.norm.pow 2))
+  have hφ0 : 0 < φ z₀ := by
+    have hG := greenFn_neg (fst_mem_unitDisc_MainBidisc hz₀) (snd_mem_unitDisc_MainBidisc hz₀) hΔ
+    have hq0 : 0 < q := by simp only [q]; linarith
+    exact mul_pos (mul_pos (by positivity) (neg_pos.2 hG))
+      (mul_pos (Real.rpow_pos_of_pos (norm_pos_iff.2 hf0) _) (pow_pos (norm_pos_iff.2 hh) 2))
+  have hev : ∀ᶠ z in 𝓝 z₀, z ∈ bidisc ∧ f z ≠ 0 ∧ φ z₀ / 2 < φ z := by
+    filter_upwards [isOpen_ball.mem_nhds hz₀, (hf z₀ hz₀).continuousAt.eventually_ne hf0,
+      hφ.eventually (lt_mem_nhds (half_lt_self hφ0))] with z h₁ h₂ h₃
+    exact ⟨h₁, h₂, h₃⟩
+  obtain ⟨U, hUp, hUo, hz₀U⟩ := _root_.eventually_nhds_iff.1 hev
+  have hpos : 0 < (diskMeasure.prod diskMeasure) U :=
+    diskMeasure_prod_pos_of_isOpen hUo (fun z hz => (hUp z hz).1) ⟨z₀, hz₀U⟩
+  have hle : U.indicator (fun _ => ENNReal.ofReal (φ z₀ / 2)) ≤ defectIntegrand_MainBidisc p f := by
+    intro z
+    by_cases hzU : z ∈ U
+    · obtain ⟨-, hfz, hφz⟩ := hUp z hzU
+      rw [indicator_of_mem hzU]
+      simp only [defectIntegrand_MainBidisc, defectDensity, if_neg hfz]
+      exact ENNReal.ofReal_le_ofReal hφz.le
+    · rw [indicator_of_notMem hzU]
+      exact zero_le
+  have := lintegral_mono (μ := diskMeasure.prod diskMeasure) hle
+  rw [lintegral_indicator_const hUo.measurableSet, hI, nonpos_iff_eq_zero, mul_eq_zero] at this
+  rcases this with h | h
+  · exact (ENNReal.ofReal_pos.2 (half_pos hφ0)).ne' h
+  · exact hpos.ne' h
+
+/-- A function that is not identically zero on the bidisc is nonzero at some point off the
+diagonal. -/
+private lemma exists_ne_zero_offDiag_MainBidisc {f : ℂ × ℂ → ℂ} (hf : AnalyticOnNhd ℂ f bidisc)
+    (hne : ¬ EqOn f 0 bidisc) : ∃ z ∈ bidisc, f z ≠ 0 ∧ z.1 ≠ z.2 := by
+  simp only [EqOn, Pi.zero_apply, not_forall] at hne
+  obtain ⟨z, hz, hfz⟩ := hne
+  have hW : ∀ᶠ x in 𝓝 z, x ∈ bidisc ∧ f x ≠ 0 :=
+    Filter.Eventually.and (f := 𝓝 z) (isOpen_ball.mem_nhds hz)
+      ((hf z hz).continuousAt.eventually_ne hfz)
+  have hcont : Tendsto (fun t : ℂ => z + (t, 0)) (𝓝 0) (𝓝 z) :=
+    (by fun_prop : Continuous fun t : ℂ => z + (t, 0)).tendsto' 0 z (by simp)
+  obtain ⟨t, ⟨ht₁, ht₂⟩, ht₃⟩ :=
+    (((hcont.eventually hW).filter_mono nhdsWithin_le_nhds).and
+      (self_mem_nhdsWithin : {t : ℂ | t ≠ 0} ∈ 𝓝[≠] (0 : ℂ))).exists
+  by_cases hΔ : z.1 = z.2
+  · refine ⟨z + (t, 0), ht₁, ht₂, ?_⟩
+    simp only [Prod.fst_add, Prod.snd_add, add_zero, hΔ]
+    exact fun h => ht₃ (by simpa using h)
+  · exact ⟨z, hz, hfz, hΔ⟩
+
+/-- For an extremal with `p > 2`, the analytic function `h_q f` vanishes on the bidisc. -/
+private lemma hq_eq_zero_of_extremal_MainBidisc {p : ℝ} (hp : 2 < p) {f : ℂ × ℂ → ℂ}
+    (hf : AnalyticOnNhd ℂ f bidisc) (hHp : hardyNormPow₂ p f < ⊤)
+    (heq : bergmanNormPow 2 p (diag₂ f) = hardyNormPow₂ p f) (hne : ¬ EqOn f 0 bidisc) :
+    ∀ z ∈ bidisc, hq (p / 2) f z = 0 := by
+  have hI := lintegral_defectIntegrand_eq_zero_MainBidisc hp.le hf hHp heq
+  obtain ⟨z₀, hz₀, hfz₀, hΔ⟩ := exists_ne_zero_offDiag_MainBidisc hf hne
+  have hev : hq (p / 2) f =ᶠ[𝓝 z₀] 0 := by
+    filter_upwards [isOpen_ball.mem_nhds hz₀, (hf z₀ hz₀).continuousAt.eventually_ne hfz₀,
+      (isOpen_ne_fun continuous_fst continuous_snd).mem_nhds hΔ] with z h₁ h₂ h₃
+    exact hq_eq_zero_of_defect_MainBidisc hp hf hI h₁ h₂ h₃
+  intro z hz
+  exact (analyticOnNhd_hq isOpen_ball hf).eqOn_zero_of_preconnected_of_eventuallyEq_zero
+    (convex_ball 0 1).isPreconnected hz₀ hev hz
+
+/-! ### Theorem 1.1: extremals -/
+
+/-- Extremals for `p > 2` have no zeros in the bidisc. -/
+theorem ne_zero_of_diag_bergman_eq_hardy {p : ℝ} (hp : 2 < p) {f : ℂ × ℂ → ℂ}
+    (hf : AnalyticOnNhd ℂ f bidisc) (hHp : hardyNormPow₂ p f < ⊤)
+    (heq : bergmanNormPow 2 p (diag₂ f) = hardyNormPow₂ p f) (hne : ¬ EqOn f 0 bidisc) :
+    ∀ z ∈ bidisc, f z ≠ 0 := by
+  rcases rigidity (by linarith) hf (hq_eq_zero_of_extremal_MainBidisc hp hf hHp heq hne) with hD | hnz
+  · refine absurd ?_ hne
+    refine eqOn_zero_of_hardyNormPow₂_eq_zero hf (by linarith) ?_
+    rw [← heq, bergmanNormPow_congr (g₁ := diag₂ f) (g₂ := fun _ => 0) fun w hw => hD w hw,
+      bergmanNormPow_zero_MainBidisc (by linarith)]
+  · exact hnz
 
 /-- **Theorem 1.1**, equality cases (`2 < p`): for `f ∈ H^p(𝔻²)`, equality holds iff `f ≡ 0`
 or `f` is an analytic branch of `(a[z₁,z₂])^{2/p}` with `a` univalent on `𝔻` and `a(𝔻)` of
@@ -1870,21 +9128,55 @@ theorem diag_bergman_eq_hardy_iff {p : ℝ} (hp : 2 < p) {f : ℂ × ℂ → ℂ
           ∃ ℓ : ℂ × ℂ → ℂ, AnalyticOnNhd ℂ ℓ bidisc ∧
             (∀ z ∈ bidisc, exp (ℓ z) = divDiff₂ a z) ∧
             ∀ z ∈ bidisc, f z = exp (((2 / p : ℝ) : ℂ) * ℓ z) := by
-  sorry
+  have hp0 : 0 < p := by linarith
+  constructor
+  · intro heq
+    by_cases h0 : EqOn f 0 bidisc
+    · exact Or.inl h0
+    right
+    obtain ⟨L, hL, hexp⟩ := exists_analytic_log isOpen_ball (convex_ball 0 1) hf
+      (ne_zero_of_diag_bergman_eq_hardy hp hf hHp heq h0)
+    set c : ℂ := ((p / 2 : ℝ) : ℂ)
+    set F : ℂ × ℂ → ℂ := fun z => exp (c * L z)
+    have hF : AnalyticOnNhd ℂ F bidisc := fun z hz => (analyticAt_const.mul (hL z hz)).cexp
+    have hnorm : ∀ z ∈ bidisc, ‖F z‖ₑ ^ (2 : ℝ) = ‖f z‖ₑ ^ p := by
+      intro z hz
+      rw [← hexp z hz, enorm_exp_rpow_MainBidisc, enorm_exp_rpow_MainBidisc, re_ofReal_mul]
+      ring_nf
+    have hH := hardyNormPow₂_eq_of_enorm_rpow_eq_MainBidisc hnorm
+    have hB := bergmanNormPow_diag₂_eq_of_enorm_rpow_eq_MainBidisc hnorm
+    obtain ⟨a, ha, ha', hFa⟩ := (rudin_bidisc_eq_iff hF (hH ▸ hHp)).1 (by rw [hB, hH, heq])
+    have hinj : InjOn a unitDisc :=
+      injOn_of_divDiff₂_ne_zero fun z hz => (hFa hz).symm ▸ exp_ne_zero _
+    refine ⟨a, ha, hinj, ?_, fun z => c * L z, fun z hz => analyticAt_const.mul (hL z hz),
+      fun z hz => hFa hz, fun z hz => ?_⟩
+    · rw [volume_image_eq ha hinj]
+      exact ENNReal.mul_lt_top ENNReal.ofReal_lt_top ha'
+    · rw [← hexp z hz, ← mul_assoc, ← ofReal_mul, show 2 / p * (p / 2) = 1 by field_simp,
+        ofReal_one, one_mul]
+  · rintro (h0 | ⟨a, ha, -, -, ℓ, -, hexp, hfℓ⟩)
+    · rw [bergmanNormPow_congr (g₁ := diag₂ f) (g₂ := fun _ => 0)
+        fun w hw => h0 (mk_mem_bidisc_MainBidisc hw hw),
+        hardyNormPow₂_congr (g := fun _ => 0) h0, bergmanNormPow_zero_MainBidisc hp0, hardyNormPow₂_zero_MainBidisc hp0]
+    · have hnorm : ∀ z ∈ bidisc, ‖divDiff₂ a z‖ₑ ^ (2 : ℝ) = ‖f z‖ₑ ^ p := by
+        intro z hz
+        rw [← hexp z hz, hfℓ z hz, enorm_exp_rpow_MainBidisc, enorm_exp_rpow_MainBidisc, re_ofReal_mul]
+        congr 2
+        field_simp
+      have hH := hardyNormPow₂_eq_of_enorm_rpow_eq_MainBidisc hnorm
+      have hB := bergmanNormPow_diag₂_eq_of_enorm_rpow_eq_MainBidisc hnorm
+      have hH2 : hardyNormPow₂ 2 (divDiff₂ a) < ⊤ := hH ▸ hHp
+      have hda : bergmanNormPow 2 2 (deriv a) < ⊤ := hardyNormPow₂_divDiff₂ ha ▸ hH2
+      rw [← hH, ← hB]
+      exact (rudin_bidisc_eq_iff (analyticOnNhd_divDiff₂ ha) hH2).2 ⟨a, ha, hda, fun _ _ => rfl⟩
 
 /-- The branch condition in Theorem 1.1 is automatic: for univalent `a`, `a[z₁,z₂]` has an
 analytic logarithm on the bidisc. -/
 theorem exists_log_divDiff₂ {a : ℂ → ℂ} (ha : AnalyticOnNhd ℂ a unitDisc)
     (hinj : InjOn a unitDisc) :
-    ∃ ℓ : ℂ × ℂ → ℂ, AnalyticOnNhd ℂ ℓ bidisc ∧ ∀ z ∈ bidisc, exp (ℓ z) = divDiff₂ a z := by
-  sorry
-
-/-- Extremals for `p > 2` have no zeros in the bidisc. -/
-theorem ne_zero_of_diag_bergman_eq_hardy {p : ℝ} (hp : 2 < p) {f : ℂ × ℂ → ℂ}
-    (hf : AnalyticOnNhd ℂ f bidisc) (hHp : hardyNormPow₂ p f < ⊤)
-    (heq : bergmanNormPow 2 p (diag₂ f) = hardyNormPow₂ p f) (hne : ¬ EqOn f 0 bidisc) :
-    ∀ z ∈ bidisc, f z ≠ 0 := by
-  sorry
+    ∃ ℓ : ℂ × ℂ → ℂ, AnalyticOnNhd ℂ ℓ bidisc ∧ ∀ z ∈ bidisc, exp (ℓ z) = divDiff₂ a z :=
+  exists_analytic_log isOpen_ball (convex_ball 0 1) (analyticOnNhd_divDiff₂ ha)
+    fun _ hz => divDiff₂_ne_zero_of_injOn ha hinj hz
 
 end RudinDiag
 
@@ -1892,7 +9184,343 @@ end -- noncomputable section
 
 end -- module section
 
-/-! ## Module `RudinDiag.Polydisc` (SHA-256 `a1e37dba4dee19d9…`) -/
+/-! ## Module `RudinDiag.WP8.Slices` (SHA-256 `af66c2ce0130c2cc…`) -/
+
+section
+
+/-!
+# Helpers for Theorem 3.2: inserting two coordinates
+
+For `x = (x₁, x₂) ∈ ℂ²` and `ξ ∈ ℂⁿ` we write `ins x ξ = (x₁, x₂, ξ) ∈ ℂ^{n+2}`.  This file
+collects the elementary facts about this map used in the proof of Theorem 3.2:
+norms, scalar multiplication, analyticity of compositions, and the splitting of a product
+measure `μ^{n+2} = (μ × μ) × μⁿ` along `ins`.  It also contains two general measurability
+helpers (a measurable extension of a function continuous on an open set, and a.e.
+measurability of such a function for a measure concentrated on the open set).
+
+All declarations are in the namespace `RudinDiag.WP8` (work package 8, Theorem 3.2).
+-/
+
+noncomputable section
+
+open MeasureTheory Set Filter Topology Metric
+open scoped ENNReal
+
+namespace RudinDiag.WP8
+
+/-! ## Norms of `Fin.cons` -/
+
+theorem norm_finCons {E : Type*} [SeminormedAddCommGroup E] {n : ℕ} (a : E) (ζ : Fin n → E) :
+    ‖(Fin.cons a ζ : Fin (n + 1) → E)‖ = max ‖a‖ ‖ζ‖ := by
+  apply le_antisymm
+  · refine (pi_norm_le_iff_of_nonneg (by positivity)).2 fun i => ?_
+    refine Fin.cases ?_ (fun j => ?_) i
+    · simp
+    · simpa using (norm_le_pi_norm ζ j).trans (le_max_right _ _)
+  · refine max_le (by simpa using norm_le_pi_norm (Fin.cons a ζ : Fin (n + 1) → E) 0) ?_
+    refine (pi_norm_le_iff_of_nonneg (norm_nonneg _)).2 fun j => ?_
+    simpa using norm_le_pi_norm (Fin.cons a ζ : Fin (n + 1) → E) j.succ
+
+/-! ## The insertion map -/
+
+/-- `ins x ξ = (x₁, x₂, ξ₁, …, ξₙ)`. -/
+def ins {n : ℕ} (x : ℂ × ℂ) (ξ : Fin n → ℂ) : Fin (n + 2) → ℂ :=
+  Fin.cons x.1 (Fin.cons x.2 ξ)
+
+variable {n : ℕ}
+
+@[simp] theorem ins_zero (x : ℂ × ℂ) (ξ : Fin n → ℂ) : ins x ξ 0 = x.1 := rfl
+
+@[simp] theorem ins_one (x : ℂ × ℂ) (ξ : Fin n → ℂ) : ins x ξ 1 = x.2 := rfl
+
+@[simp] theorem tail_tail_ins (x : ℂ × ℂ) (ξ : Fin n → ℂ) :
+    Fin.tail (Fin.tail (ins x ξ)) = ξ := rfl
+
+theorem ins_eta (z : Fin (n + 2) → ℂ) : ins (z 0, z 1) (Fin.tail (Fin.tail z)) = z := by
+  simp only [ins]
+  conv_rhs => rw [← Fin.cons_self_tail z, ← Fin.cons_self_tail (Fin.tail z)]
+  rfl
+
+theorem ins_const (w : ℂ) : ins (w, w) (fun _ : Fin n => w) = fun _ => w := by
+  funext i
+  refine Fin.cases rfl (fun j => Fin.cases rfl (fun _ => rfl) j) i
+
+theorem smul_ins {𝕜 : Type*} [SMul 𝕜 ℂ] (c : 𝕜) (x : ℂ × ℂ) (ξ : Fin n → ℂ) :
+    c • ins x ξ = ins (c • x) (c • ξ) := by
+  funext i
+  refine Fin.cases rfl (fun j => Fin.cases rfl (fun _ => rfl) j) i
+
+theorem norm_ins (x : ℂ × ℂ) (ξ : Fin n → ℂ) : ‖ins x ξ‖ = max ‖x‖ ‖ξ‖ := by
+  rw [ins, norm_finCons, norm_finCons, Prod.norm_def, max_assoc]
+
+theorem ins_mem_ball {x : ℂ × ℂ} {ξ : Fin n → ℂ} {R : ℝ} (hx : x ∈ ball (0 : ℂ × ℂ) R)
+    (hξ : ‖ξ‖ < R) : ins x ξ ∈ ball (0 : Fin (n + 2) → ℂ) R := by
+  rw [mem_ball_zero_iff] at hx ⊢
+  rw [norm_ins]
+  exact max_lt hx hξ
+
+theorem mem_ball_of_ins_mem_ball {x : ℂ × ℂ} {ξ : Fin n → ℂ} {R : ℝ}
+    (h : ins x ξ ∈ ball (0 : Fin (n + 2) → ℂ) R) :
+    x ∈ ball (0 : ℂ × ℂ) R ∧ ξ ∈ ball (0 : Fin n → ℂ) R := by
+  rw [mem_ball_zero_iff, norm_ins] at h
+  simp only [mem_ball_zero_iff]
+  exact ⟨(le_max_left _ _).trans_lt h, (le_max_right _ _).trans_lt h⟩
+
+theorem continuous_ins : Continuous fun y : (ℂ × ℂ) × (Fin n → ℂ) => ins y.1 y.2 := by
+  refine continuous_pi fun i => ?_
+  refine Fin.cases ?_ (fun j => Fin.cases ?_ (fun k => ?_) j) i
+  · exact continuous_fst.comp continuous_fst
+  · exact continuous_snd.comp continuous_fst
+  · exact (continuous_apply k).comp continuous_snd
+
+/-- The linear part `x ↦ ins x 0` of `x ↦ ins x ξ`. -/
+def insL (n : ℕ) : ℂ × ℂ →L[ℂ] (Fin (n + 2) → ℂ) :=
+  ContinuousLinearMap.pi (Fin.cons (ContinuousLinearMap.fst ℂ ℂ ℂ)
+    (Fin.cons (ContinuousLinearMap.snd ℂ ℂ ℂ) 0))
+
+theorem insL_apply (x : ℂ × ℂ) : insL n x = ins x 0 := by
+  funext i
+  refine Fin.cases rfl (fun j => Fin.cases rfl (fun _ => rfl) j) i
+
+theorem ins_eq_insL_add (x : ℂ × ℂ) (ξ : Fin n → ℂ) : ins x ξ = insL n x + ins 0 ξ := by
+  rw [insL_apply]
+  funext i
+  refine Fin.cases ?_ (fun j => Fin.cases ?_ (fun _ => ?_) j) i <;> simp [ins]
+
+theorem hasFDerivAt_ins (ξ : Fin n → ℂ) (x : ℂ × ℂ) :
+    HasFDerivAt (fun x' => ins x' ξ) (insL n) x := by
+  have e : (fun x' => ins x' ξ) = fun x' => insL n x' + ins 0 ξ :=
+    funext fun x' => ins_eq_insL_add x' ξ
+  rw [e]
+  exact (insL n).hasFDerivAt.add_const (ins 0 ξ)
+
+/-! ## Analyticity -/
+
+section Analytic
+
+variable {E : Type*} [NormedAddCommGroup E] [NormedSpace ℂ E]
+
+theorem analyticAt_finCons {m : ℕ} {a : E → ℂ} {b : E → Fin m → ℂ} {e : E}
+    (ha : AnalyticAt ℂ a e) (hb : AnalyticAt ℂ b e) :
+    AnalyticAt ℂ (fun y => (Fin.cons (a y) (b y) : Fin (m + 1) → ℂ)) e := by
+  have hb' : ∀ j, AnalyticAt ℂ (fun y => b y j) e := fun j => analyticAt_pi_iff.1 hb j
+  refine AnalyticAt.pi fun i => ?_
+  refine Fin.cases ?_ (fun j => ?_) i
+  · simpa using ha
+  · simpa using hb' j
+
+theorem analyticAt_ins {a : E → ℂ × ℂ} {b : E → Fin n → ℂ} {e : E} (ha : AnalyticAt ℂ a e)
+    (hb : AnalyticAt ℂ b e) : AnalyticAt ℂ (fun y => ins (a y) (b y)) e :=
+  analyticAt_finCons (analyticAt_fst.comp ha) (analyticAt_finCons (analyticAt_snd.comp ha) hb)
+
+/-- Analyticity of a composition with a map that is analytic everywhere. -/
+theorem analyticOnNhd_comp_of_mapsTo {F : Type*} [NormedAddCommGroup F] [NormedSpace ℂ F]
+    {f : F → ℂ} {U : Set F} (hf : AnalyticOnNhd ℂ f U) {φ : E → F} (hφ : ∀ e, AnalyticAt ℂ φ e)
+    {V : Set E} (hV : MapsTo φ V U) : AnalyticOnNhd ℂ (fun e => f (φ e)) V :=
+  fun e he => (hf (φ e) (hV he)).comp (hφ e)
+
+/-- Dilations: `e ↦ f(r • φ(e))` is analytic where `‖φ e‖ < 1/r`. -/
+theorem analyticOnNhd_comp_smul {m : ℕ} {f : (Fin m → ℂ) → ℂ}
+    (hf : AnalyticOnNhd ℂ f (polydisc m)) {r : ℝ} (hr : 0 < r) {φ : E → Fin m → ℂ}
+    (hφ : ∀ e, AnalyticAt ℂ φ e) {V : Set E} (hV : ∀ e ∈ V, ‖φ e‖ < 1 / r) :
+    AnalyticOnNhd ℂ (fun e => f (r • φ e)) V := by
+  refine analyticOnNhd_comp_of_mapsTo hf (fun e => ?_) fun e he => ?_
+  · have h := hφ e
+    fun_prop
+  · rw [mem_ball_zero_iff, norm_smul, Real.norm_eq_abs, abs_of_pos hr]
+    calc r * ‖φ e‖ < r * (1 / r) := mul_lt_mul_of_pos_left (hV e he) hr
+      _ = 1 := mul_one_div_cancel hr.ne'
+
+end Analytic
+
+/-! ## Splitting product measures along `ins` -/
+
+/-- The measurable equivalence `(ξ, x) ↦ ins x ξ`. -/
+def insEquiv (n : ℕ) : (Fin n → ℂ) × (ℂ × ℂ) ≃ᵐ (Fin (n + 2) → ℂ) :=
+  (((MeasurableEquiv.prodComm.trans MeasurableEquiv.prodAssoc).trans
+    (MeasurableEquiv.prodCongr (MeasurableEquiv.refl ℂ)
+      (MeasurableEquiv.piFinSuccAbove (fun _ => ℂ) 0).symm)).trans
+    (MeasurableEquiv.piFinSuccAbove (fun _ => ℂ) 0).symm)
+
+theorem insEquiv_apply (y : (Fin n → ℂ) × (ℂ × ℂ)) : insEquiv n y = ins y.2 y.1 := by
+  simp only [insEquiv, MeasurableEquiv.prodComm, MeasurableEquiv.prodAssoc,
+    MeasurableEquiv.prodCongr, MeasurableEquiv.refl_toEquiv, MeasurableEquiv.trans_apply,
+    MeasurableEquiv.coe_mk, Equiv.prodComm_apply, Equiv.prodAssoc_apply, Prod.fst_swap,
+    Prod.snd_swap, Equiv.prodCongr_apply, Equiv.coe_refl, MeasurableEquiv.coe_toEquiv,
+    MeasurableEquiv.piFinSuccAbove_symm_apply, Fin.insertNthEquiv_zero, Prod.map_apply, id_eq,
+    ins]
+  rfl
+
+theorem measurePreserving_insEquiv (μ : Measure ℂ) [SigmaFinite μ] :
+    MeasurePreserving (insEquiv n) ((Measure.pi fun _ : Fin n => μ).prod (μ.prod μ))
+      (Measure.pi fun _ : Fin (n + 2) => μ) := by
+  have e₁ := measurePreserving_piFinSuccAbove (fun _ : Fin (n + 1) => μ) 0
+  have e₂ := measurePreserving_piFinSuccAbove (fun _ : Fin (n + 2) => μ) 0
+  have h₁ : MeasurePreserving (MeasurableEquiv.prodComm (α := Fin n → ℂ) (β := ℂ × ℂ))
+      ((Measure.pi fun _ : Fin n => μ).prod (μ.prod μ))
+      ((μ.prod μ).prod (Measure.pi fun _ : Fin n => μ)) := Measure.measurePreserving_swap
+  have h₂ := measurePreserving_prodAssoc μ μ (Measure.pi fun _ : Fin n => μ)
+  have h₃ := (MeasurePreserving.id μ).prod e₁.symm
+  exact ((h₁.trans h₂).trans h₃).trans e₂.symm
+
+/-- Tonelli along `ins`: `∫_{μ^{n+2}} F = ∫_{μⁿ} ∫_{μ×μ} F(ins x ξ)`. -/
+theorem lintegral_pi_ins (μ : Measure ℂ) [SigmaFinite μ] {F : (Fin (n + 2) → ℂ) → ℝ≥0∞}
+    (hF : AEMeasurable F (Measure.pi fun _ : Fin (n + 2) => μ)) :
+    ∫⁻ z, F z ∂(Measure.pi fun _ : Fin (n + 2) => μ) =
+      ∫⁻ ξ, ∫⁻ x, F (ins x ξ) ∂(μ.prod μ) ∂(Measure.pi fun _ : Fin n => μ) := by
+  have hmp := measurePreserving_insEquiv (n := n) μ
+  rw [hmp.lintegral_map_equiv F (insEquiv n), lintegral_prod (fun y => F (insEquiv n y))
+    (hF.comp_quasiMeasurePreserving hmp.quasiMeasurePreserving)]
+  simp only [insEquiv_apply]
+
+/-! ## Measurability helpers -/
+
+section Measurability
+
+variable {X Y : Type*} [TopologicalSpace X] [MeasurableSpace X] [OpensMeasurableSpace X]
+  [TopologicalSpace Y] [MeasurableSpace Y] [BorelSpace Y]
+
+/-- A function continuous on an open set `U` is a.e.-measurable for a measure concentrated
+on `U`. -/
+theorem aemeasurable_of_continuousOn_of_ae {μ : Measure X} {F : X → Y} {U : Set X}
+    (hU : IsOpen U) (hF : ContinuousOn F U) (hμ : ∀ᵐ x ∂μ, x ∈ U) : AEMeasurable F μ := by
+  have h := hF.aemeasurable (μ := μ) hU.measurableSet
+  rwa [Measure.restrict_eq_self_of_ae_mem hμ] at h
+
+/-- The extension by zero of a function continuous on an open set is measurable. -/
+theorem measurable_indicator_of_continuousOn [Zero Y] {F : X → Y} {U : Set X} (hU : IsOpen U)
+    (hF : ContinuousOn F U) : Measurable (U.indicator F) := by
+  classical
+  rw [← Set.piecewise_eq_indicator]
+  exact hF.measurable_piecewise continuousOn_const hU.measurableSet
+
+end Measurability
+
+end RudinDiag.WP8
+
+end -- noncomputable section
+
+end -- module section
+
+/-! ## Module `RudinDiag.WP8.Box` (SHA-256 `d49eae90b347f196…`) -/
+
+section
+
+/-!
+# Helpers for Theorem 3.2: the compact `K` of Step B
+
+Step B of the equality case works on `K = D̄(1/4, 1/8) × D̄(-1/4, 1/8)`.  On `K` both
+coordinates have modulus at most `3/8`, `|z₁ - z₂| ≥ 1/4`, the Green function satisfies
+`-G(z₁, z₂) ≥ log(10/9) > 0`, and the Poisson kernel is bounded by `3`.  The open box
+`U = D(1/4, 1/8) × D(-1/4, 1/8) ⊆ K` is a nonempty open subset of the bidisc.
+
+All declarations are in the namespace `RudinDiag.WP8` (work package 8, Theorem 3.2).
+-/
+
+noncomputable section
+
+open MeasureTheory Set Filter Topology Metric
+open scoped ComplexConjugate
+
+namespace RudinDiag.WP8
+
+/-- The compact `K = D̄(1/4, 1/8) × D̄(-1/4, 1/8)`. -/
+def boxK : Set (ℂ × ℂ) := closedBall (1 / 4 : ℂ) (1 / 8) ×ˢ closedBall (-1 / 4 : ℂ) (1 / 8)
+
+/-- The open box `U = D(1/4, 1/8) × D(-1/4, 1/8) ⊆ K`. -/
+def boxU : Set (ℂ × ℂ) := ball (1 / 4 : ℂ) (1 / 8) ×ˢ ball (-1 / 4 : ℂ) (1 / 8)
+
+theorem measurableSet_boxK : MeasurableSet boxK :=
+  (isClosed_closedBall.prod isClosed_closedBall).measurableSet
+
+theorem isOpen_boxU : IsOpen boxU := isOpen_ball.prod isOpen_ball
+
+theorem boxU_subset_boxK : boxU ⊆ boxK := prod_mono ball_subset_closedBall ball_subset_closedBall
+
+theorem center_mem_boxU : ((1 / 4 : ℂ), (-1 / 4 : ℂ)) ∈ boxU :=
+  ⟨mem_ball_self (by norm_num), mem_ball_self (by norm_num)⟩
+
+theorem norm_le_of_mem_closedBall' {c w : ℂ} {δ : ℝ} (hw : w ∈ closedBall c δ) :
+    ‖w‖ ≤ ‖c‖ + δ := by
+  rw [mem_closedBall, dist_eq_norm] at hw
+  calc ‖w‖ = ‖c + (w - c)‖ := by rw [add_sub_cancel]
+    _ ≤ ‖c‖ + ‖w - c‖ := norm_add_le _ _
+    _ ≤ ‖c‖ + δ := by linarith
+
+theorem norm_fst_le_of_mem_boxK {z : ℂ × ℂ} (hz : z ∈ boxK) : ‖z.1‖ ≤ 3 / 8 := by
+  have h := norm_le_of_mem_closedBall' hz.1
+  have hc : ‖(1 / 4 : ℂ)‖ = 1 / 4 := by norm_num
+  linarith
+
+theorem norm_snd_le_of_mem_boxK {z : ℂ × ℂ} (hz : z ∈ boxK) : ‖z.2‖ ≤ 3 / 8 := by
+  have h := norm_le_of_mem_closedBall' hz.2
+  have hc : ‖(-1 / 4 : ℂ)‖ = 1 / 4 := by norm_num
+  linarith
+
+theorem norm_le_of_mem_boxK {z : ℂ × ℂ} (hz : z ∈ boxK) : ‖z‖ ≤ 3 / 8 := by
+  rw [Prod.norm_def]
+  exact max_le (norm_fst_le_of_mem_boxK hz) (norm_snd_le_of_mem_boxK hz)
+
+theorem boxK_subset_bidisc : boxK ⊆ bidisc := fun _ hz => by
+  rw [mem_ball_zero_iff]
+  linarith [norm_le_of_mem_boxK hz]
+
+theorem boxU_subset_bidisc : boxU ⊆ bidisc := boxU_subset_boxK.trans boxK_subset_bidisc
+
+theorem quarter_le_norm_sub_of_mem_boxK {z : ℂ × ℂ} (hz : z ∈ boxK) :
+    1 / 4 ≤ ‖z.1 - z.2‖ := by
+  have h₁ := hz.1
+  have h₂ := hz.2
+  rw [mem_closedBall, dist_eq_norm] at h₁ h₂
+  have e : (1 / 2 : ℂ) = (z.1 - z.2) - (z.1 - 1 / 4) + (z.2 - (-1 / 4)) := by ring
+  have h : ‖(1 / 2 : ℂ)‖ ≤ ‖z.1 - z.2‖ + ‖z.1 - 1 / 4‖ + ‖z.2 - (-1 / 4)‖ := by
+    rw [e]
+    exact (norm_add_le _ _).trans (add_le_add_left (norm_sub_le _ _) _)
+  have hc : ‖(1 / 2 : ℂ)‖ = 1 / 2 := by norm_num
+  linarith
+
+/-- On `K`, `-G(z₁, z₂) ≥ log (10/9)`. -/
+theorem log_le_neg_greenFn {z : ℂ × ℂ} (hz : z ∈ boxK) : Real.log (10 / 9) ≤ -greenFn z.1 z.2 := by
+  have h₁ := norm_fst_le_of_mem_boxK hz
+  have h₂ := norm_snd_le_of_mem_boxK hz
+  have hd := quarter_le_norm_sub_of_mem_boxK hz
+  have hnum : ‖z.1 - z.2‖ ≤ 3 / 4 := by
+    linarith [norm_sub_le z.1 z.2]
+  have hden : 55 / 64 ≤ ‖1 - z.1 * conj z.2‖ := by
+    have h := norm_sub_norm_le (1 : ℂ) (z.1 * conj z.2)
+    rw [norm_mul, Complex.norm_conj, norm_one] at h
+    nlinarith [norm_nonneg z.1, norm_nonneg z.2]
+  have hpos : 0 < ‖(z.1 - z.2) / (1 - z.1 * conj z.2)‖ := by
+    rw [norm_div]
+    exact div_pos (by linarith) (by linarith)
+  have hle : ‖(z.1 - z.2) / (1 - z.1 * conj z.2)‖ ≤ 9 / 10 := by
+    rw [norm_div, div_le_iff₀ (by linarith)]
+    linarith
+  have h := Real.log_le_log hpos hle
+  have e : Real.log (9 / 10) = -Real.log (10 / 9) := by
+    rw [← Real.log_inv]
+    norm_num
+  unfold greenFn
+  linarith
+
+theorem log_ten_ninths_pos : 0 < Real.log (10 / 9) := Real.log_pos (by norm_num)
+
+/-- `P(w, ζ) ≤ 3` for `|w| ≤ 3/8` and `|ζ| = 1`. -/
+theorem poisson_le_three {w ζ : ℂ} (hw : ‖w‖ ≤ 3 / 8) (hζ : ‖ζ‖ = 1) : poisson w ζ ≤ 3 := by
+  have h1 : 5 / 8 ≤ ‖ζ - w‖ := by
+    have := norm_sub_norm_le ζ w
+    linarith
+  unfold poisson
+  rw [div_le_iff₀ (by nlinarith)]
+  nlinarith [norm_nonneg w]
+
+end RudinDiag.WP8
+
+end -- noncomputable section
+
+end -- module section
+
+/-! ## Module `RudinDiag.Polydisc` (SHA-256 `4c11f7552e8c5645…`) -/
 
 section
 
@@ -1902,6 +9530,24 @@ section
 The variables are restricted to the diagonal one at a time.  With `ν₁ = m` and `ν_k = μ_k`
 we use the chain integrals `J_k^{(n)}(g) = ∫_{𝕋^n} ∫ |g(w,ζ)|^p dν_k(w) dm_n(ζ)` and the
 merging step `J_{k+1}^{(n)}(g(w, w, ζ)) ≤ J_k^{(n+1)}(g)`.
+
+Structure of the proofs:
+
+* the chain (`chainIntegral_merge_le`, `chainIntegral_full_le`) and the inequality
+  `polydisc_bergman_le_hardy` (Fatou in `r`);
+* `hPair` through complex derivatives of `f` (`WP8.hPair_eq_fderiv`), hence analytic;
+* the null-set lemma `ae_hq_eq_zero_of_eq_zero`;
+* Step A: the integrated defect `ε(r)` of the first restriction step tends to `0`
+  (`WP8.tendsto_defectInt`);
+* Step B: Cauchy–Schwarz on `𝕋ⁿ × K` for `H = h f^N` (`WP8.tendsto_lintegral_hPow`), monotone
+  torus means and Fatou (`WP8.lintegral_hPow_eq_zero`), positivity of the measure on open boxes,
+  `‖H(z,·)‖_{H¹} = 0`, and the identity theorem (`WP8.hPow_eqOn_zero`);
+* Steps C–D: permutations, rigidity in the slices and propagation of zeros to the diagonal;
+* the equality cases via a holomorphic logarithm and Theorem 3.1.
+
+Auxiliary declarations live in the namespace `RudinDiag.WP8` (also used by the helper files
+`RudinDiag/WP8/Slices.lean` and `RudinDiag/WP8/Box.lean`) and are always referred to with the
+`WP8.` prefix, so that they cannot clash with lemmas of other modules.
 
 Blueprint: `blueprint/modules/12-polydisc.md`.
 -/
@@ -1917,59 +9563,1060 @@ namespace RudinDiag
 def chainIntegral (k n : ℕ) (p : ℝ) (g : ℂ × (Fin n → ℂ) → ℂ) : ℝ≥0∞ :=
   ∫⁻ ζ, ∫⁻ w, ‖g (w, ζ)‖ₑ ^ p ∂chainMeasure k ∂torusMeasure n
 
+/-! ## Measure-theoretic helpers -/
+
+/-- `ν_k` is concentrated on the closed unit disc. -/
+theorem WP8.ae_chainMeasure_norm_le (k : ℕ) : ∀ᵐ w ∂chainMeasure k, ‖w‖ ≤ 1 := by
+  unfold chainMeasure
+  split_ifs
+  · exact ae_circleMeasure_norm_eq_one.mono fun w hw => hw.le
+  · exact ae_weightedDiskMeasure_mem.mono fun w hw => (mem_ball_zero_iff.1 hw).le
+
+/-- `m_n` is concentrated on the closed unit polydisc. -/
+theorem WP8.ae_torusMeasure_norm_le (n : ℕ) : ∀ᵐ ζ ∂torusMeasure n, ‖ζ‖ ≤ 1 :=
+  (ae_torusMeasure_norm_eq_one n).mono fun _ hζ =>
+    (pi_norm_le_iff_of_nonneg zero_le_one).2 fun j => (hζ j).le
+
+/-- Two a.e. properties of the factors give an a.e. property of a product measure. -/
+theorem WP8.ae_prod_of_ae {α β : Type*} [MeasurableSpace α] [MeasurableSpace β] {μ : Measure α}
+    {ν : Measure β} [SFinite ν] {P : α → Prop} {Q : β → Prop} (hP : ∀ᵐ a ∂μ, P a)
+    (hQ : ∀ᵐ b ∂ν, Q b) : ∀ᵐ x ∂μ.prod ν, P x.1 ∧ Q x.2 := by
+  filter_upwards [Measure.quasiMeasurePreserving_fst.ae hP,
+    Measure.quasiMeasurePreserving_snd.ae hQ] with x h₁ h₂ using ⟨h₁, h₂⟩
+
+theorem WP8.continuousOn_enorm_rpow {X : Type*} [TopologicalSpace X] {F : X → ℂ} {U : Set X}
+    (hF : ContinuousOn F U) (p : ℝ) : ContinuousOn (fun x => ‖F x‖ₑ ^ p) U :=
+  (ENNReal.continuous_rpow_const.comp continuous_enorm).comp_continuousOn hF
+
+/-! ## The restriction chain -/
+
+/-- The slice `(z₁, z₂) ↦ g(z₁, (z₂, ζ))` of a function holomorphic on a ball. -/
+theorem WP8.analyticOnNhd_merge_slice {n : ℕ} {R : ℝ} {g : ℂ × (Fin (n + 1) → ℂ) → ℂ}
+    (hg : AnalyticOnNhd ℂ g (ball 0 R)) {ζ : Fin n → ℂ} (hζ : ‖ζ‖ < R) :
+    AnalyticOnNhd ℂ (fun z : ℂ × ℂ => g (z.1, Fin.cons z.2 ζ)) (ball 0 R) := by
+  refine WP8.analyticOnNhd_comp_of_mapsTo hg (fun e => analyticAt_fst.prod
+    (WP8.analyticAt_finCons analyticAt_snd analyticAt_const)) fun z hz => ?_
+  rw [mem_ball_zero_iff, Prod.norm_def] at hz ⊢
+  rw [WP8.norm_finCons]
+  exact max_lt (le_max_left _ _ |>.trans_lt hz) (max_lt (le_max_right _ _ |>.trans_lt hz) hζ)
+
 /-- One merging step of the chain `(eq:chain)`. -/
 theorem chainIntegral_merge_le {k n : ℕ} (hk : 1 ≤ k) {p : ℝ} (hp : 2 ≤ p)
     {g : ℂ × (Fin (n + 1) → ℂ) → ℂ} (hg : ∃ R > 1, AnalyticOnNhd ℂ g (ball 0 R)) :
     chainIntegral (k + 1) n p (fun x => g (x.1, Fin.cons x.1 x.2)) ≤
       chainIntegral k (n + 1) p g := by
-  sorry
+  obtain ⟨R, hR, hgR⟩ := hg
+  have hU : IsOpen {y : (Fin (n + 1) → ℂ) × ℂ | (y.2, y.1) ∈ ball (0 : ℂ × _) R} :=
+    isOpen_ball.preimage continuous_swap
+  have hcont : ContinuousOn (fun y : (Fin (n + 1) → ℂ) × ℂ => ‖g (y.2, y.1)‖ₑ ^ p)
+      {y | (y.2, y.1) ∈ ball (0 : ℂ × _) R} :=
+    WP8.continuousOn_enorm_rpow (hgR.continuousOn.comp continuous_swap.continuousOn
+      fun _ hy => hy) p
+  have hsupp : ∀ᵐ y ∂(torusMeasure (n + 1)).prod (chainMeasure k),
+      y ∈ {y : (Fin (n + 1) → ℂ) × ℂ | (y.2, y.1) ∈ ball (0 : ℂ × _) R} := by
+    filter_upwards [WP8.ae_prod_of_ae (WP8.ae_torusMeasure_norm_le (n + 1))
+      (WP8.ae_chainMeasure_norm_le k)] with y hy
+    simp only [mem_ball_zero_iff, Prod.norm_def]
+    exact max_lt (hy.2.trans_lt hR) (hy.1.trans_lt hR)
+  have hae : AEMeasurable (fun ζ => ∫⁻ w, ‖g (w, ζ)‖ₑ ^ p ∂chainMeasure k)
+      (torusMeasure (n + 1)) :=
+    (WP8.aemeasurable_of_continuousOn_of_ae hU hcont hsupp).lintegral_prod_right'
+  rw [chainIntegral, chainIntegral, lintegral_torusMeasure_succ hae]
+  refine lintegral_mono_ae ?_
+  filter_upwards [WP8.ae_torusMeasure_norm_le n] with ζ hζ
+  have h := step_le (k := k + 1) (by omega) hp
+    ⟨R, hR, WP8.analyticOnNhd_merge_slice hgR (hζ.trans_lt hR)⟩
+  rw [chainMeasure_of_two_le (by omega : 2 ≤ k + 1)]
+  simpa using h
+
+theorem WP8.finCons_const {n : ℕ} (w : ℂ) : (Fin.cons w (fun _ : Fin n => w) : Fin (n + 1) → ℂ) =
+    fun _ => w := by
+  funext i
+  exact Fin.cases rfl (fun _ => rfl) i
 
 /-- The full restriction chain `(eq:chain)` from level `k`. -/
 theorem chainIntegral_full_le {k : ℕ} (hk : 1 ≤ k) {p : ℝ} (hp : 2 ≤ p) (n : ℕ)
     {g : ℂ × (Fin n → ℂ) → ℂ} (hg : ∃ R > 1, AnalyticOnNhd ℂ g (ball 0 R)) :
     ∫⁻ w, ‖g (w, fun _ => w)‖ₑ ^ p ∂chainMeasure (k + n) ≤ chainIntegral k n p g := by
-  sorry
+  induction n generalizing k with
+  | zero =>
+    rw [chainIntegral, torusMeasure, Measure.pi_of_empty, lintegral_dirac, Nat.add_zero]
+    have e : ∀ w : ℂ, (fun _ : Fin 0 => w) = isEmptyElim := fun _ => Subsingleton.elim _ _
+    simp only [e, le_refl]
+  | succ n ih =>
+    obtain ⟨R, hR, hgR⟩ := hg
+    have hg' : AnalyticOnNhd ℂ (fun x : ℂ × (Fin n → ℂ) => g (x.1, Fin.cons x.1 x.2))
+        (ball 0 R) := by
+      refine WP8.analyticOnNhd_comp_of_mapsTo hgR (fun e => analyticAt_fst.prod
+        (WP8.analyticAt_finCons analyticAt_fst analyticAt_snd)) fun x hx => ?_
+      rw [mem_ball_zero_iff, Prod.norm_def] at hx ⊢
+      rw [WP8.norm_finCons]
+      exact max_lt (le_max_left _ _ |>.trans_lt hx) (max_lt (le_max_left _ _ |>.trans_lt hx)
+        (le_max_right _ _ |>.trans_lt hx))
+    have h₁ := ih (k := k + 1) (by omega) ⟨R, hR, hg'⟩
+    simp only [WP8.finCons_const] at h₁
+    rw [show k + (n + 1) = k + 1 + n by omega]
+    exact h₁.trans (chainIntegral_merge_le hk hp ⟨R, hR, hgR⟩)
 
 /-- Permutation invariance of the Hardy norm (the diagonal is invariant by `rfl`). -/
 theorem hardyNormPow_comp_perm {d : ℕ} (p : ℝ) (σ : Equiv.Perm (Fin d)) (f : (Fin d → ℂ) → ℂ) :
     hardyNormPow d p (fun z => f (z ∘ σ)) = hardyNormPow d p f := by
-  sorry
+  have hemb : MeasurableEmbedding (fun z : Fin d → ℂ => z ∘ σ) := by
+    have e : (fun z : Fin d → ℂ => z ∘ σ) =
+        MeasurableEquiv.arrowCongr' σ.symm (MeasurableEquiv.refl ℂ) := by
+      ext z i
+      simp [MeasurableEquiv.arrowCongr', Equiv.arrowCongr']
+    rw [e]
+    exact MeasurableEquiv.measurableEmbedding _
+  unfold hardyNormPow
+  refine iSup_congr fun r => iSup_congr fun _ => ?_
+  exact (measurePreserving_torusMeasure_perm d σ).lintegral_comp_emb hemb
+    (fun z => ‖f (r • z)‖ₑ ^ p)
+
+/-- For `0 < r < 1`, `z ↦ |f(r z)|^p` is a.e.-measurable on the torus. -/
+theorem WP8.aemeasurable_dilate {d : ℕ} {f : (Fin d → ℂ) → ℂ} (hf : AnalyticOnNhd ℂ f (polydisc d))
+    {r : ℝ} (hr : r ∈ Ioo (0 : ℝ) 1) (p : ℝ) :
+    AEMeasurable (fun z => ‖f (r • z)‖ₑ ^ p) (torusMeasure d) := by
+  have h1r : 1 < 1 / r := by
+    rw [lt_div_iff₀ hr.1]
+    linarith [hr.2]
+  have hU : ∀ z : Fin d → ℂ, (∀ j, ‖z j‖ = 1) → z ∈ ball (0 : Fin d → ℂ) (1 / r) :=
+    fun z hz => by
+      rw [mem_ball_zero_iff]
+      exact ((pi_norm_le_iff_of_nonneg zero_le_one).2 fun j => (hz j).le).trans_lt h1r
+  have hcont : ContinuousOn (fun z : Fin d → ℂ => ‖f (r • z)‖ₑ ^ p) (ball 0 (1 / r)) :=
+    WP8.continuousOn_enorm_rpow (WP8.analyticOnNhd_comp_smul hf hr.1 (fun _ => analyticAt_id)
+      fun _ hz => mem_ball_zero_iff.1 hz).continuousOn p
+  exact aemeasurable_torusMeasure_of_continuousOn isOpen_ball hU hcont
+
+/-- **Theorem 3.2**, inequality `(eq:maindbound)`; valid for all `2 ≤ p`. -/
+theorem polydisc_bergman_le_hardy {d : ℕ} (hd : 2 ≤ d) {p : ℝ} (hp : 2 ≤ p)
+    {f : (Fin d → ℂ) → ℂ} (hf : AnalyticOnNhd ℂ f (polydisc d)) :
+    bergmanNormPow d p (diag f) ≤ hardyNormPow d p f := by
+  obtain ⟨n, rfl⟩ : ∃ n, d = n + 1 := ⟨d - 1, by omega⟩
+  have key : ∀ r ∈ Ioo (0 : ℝ) 1,
+      ∫⁻ w, ‖diag f (r * w)‖ₑ ^ p ∂weightedDiskMeasure (n + 1) ≤ hardyNormPow (n + 1) p f := by
+    intro r hr
+    have hg₁ : AnalyticOnNhd ℂ (fun x : ℂ × (Fin n → ℂ) => f (r • Fin.cons x.1 x.2))
+        (ball 0 (1 / r)) := by
+      refine WP8.analyticOnNhd_comp_of_mapsTo hf (fun e => ?_) fun x hx => ?_
+      · have h : AnalyticAt ℂ (fun x : ℂ × (Fin n → ℂ) => (Fin.cons x.1 x.2 : Fin (n + 1) → ℂ))
+            e := WP8.analyticAt_finCons analyticAt_fst analyticAt_snd
+        fun_prop
+      · rw [mem_ball_zero_iff, Prod.norm_def] at hx
+        rw [mem_ball_zero_iff, norm_smul, WP8.norm_finCons, Real.norm_eq_abs, abs_of_pos hr.1]
+        calc r * max ‖x.1‖ ‖x.2‖ < r * (1 / r) := mul_lt_mul_of_pos_left hx hr.1
+          _ = 1 := mul_one_div_cancel hr.1.ne'
+    have h1r : 1 < 1 / r := by
+      rw [lt_div_iff₀ hr.1]
+      linarith [hr.2]
+    have h₁ := chainIntegral_full_le le_rfl hp n ⟨1 / r, h1r, hg₁⟩
+    rw [chainMeasure_of_two_le (by omega : 2 ≤ 1 + n), add_comm 1 n] at h₁
+    have e₁ : ∀ w : ℂ, f (r • (Fin.cons w (fun _ : Fin n => w) : Fin (n + 1) → ℂ)) =
+        diag f (r * w) := by
+      intro w
+      rw [WP8.finCons_const]
+      rfl
+    simp only [e₁] at h₁
+    refine h₁.trans ?_
+    rw [chainIntegral, chainMeasure_one,
+      ← lintegral_torusMeasure_succ (WP8.aemeasurable_dilate hf hr p)]
+    exact lintegral_le_hardyNormPow f hr
+  calc bergmanNormPow (n + 1) p (diag f)
+      ≤ liminf (fun r : ℝ => ∫⁻ w, ‖diag f (r * w)‖ₑ ^ p ∂weightedDiskMeasure (n + 1))
+          (𝓝[<] 1) :=
+        bergmanNormPow_le_liminf (analyticOnNhd_diag hf).continuousOn (by linarith)
+    _ ≤ hardyNormPow (n + 1) p f := by
+        refine liminf_le_of_frequently_le' (Eventually.frequently ?_)
+        filter_upwards [Ioo_mem_nhdsLT (show (0 : ℝ) < 1 by norm_num)] with r hr using key r hr
 
 /-- The function `h` of the proof of Theorem 3.2, built from the variables `z₀, z₁`. -/
 def hPair (q : ℝ) {n : ℕ} (f : (Fin (n + 2) → ℂ) → ℂ) (z : Fin (n + 2) → ℂ) : ℂ :=
   hq q (fun x : ℂ × ℂ => f (Fin.cons x.1 (Fin.cons x.2 (Fin.tail (Fin.tail z))))) (z 0, z 1)
 
+theorem WP8.hPair_ins (q : ℝ) {n : ℕ} (f : (Fin (n + 2) → ℂ) → ℂ) (x : ℂ × ℂ) (ξ : Fin n → ℂ) :
+    hPair q f (WP8.ins x ξ) = hq q (fun x' => f (WP8.ins x' ξ)) x := rfl
+
+/-- `hPair` through the complex derivatives of `f` in the directions `e₀ = ins (1,0) 0` and
+`e₁ = ins (0,1) 0`. -/
+theorem WP8.hPair_eq_fderiv (q : ℝ) {n : ℕ} {f : (Fin (n + 2) → ℂ) → ℂ}
+    (hf : AnalyticOnNhd ℂ f (polydisc (n + 2))) {z : Fin (n + 2) → ℂ}
+    (hz : z ∈ polydisc (n + 2)) :
+    hPair q f z = f z * ((z 0 - z 1) *
+        fderiv ℂ (fun y => fderiv ℂ f y (WP8.ins (0, 1) 0)) z (WP8.ins (1, 0) 0)
+        - fderiv ℂ f z (WP8.ins (1, 0) 0) + fderiv ℂ f z (WP8.ins (0, 1) 0)) +
+      ((q : ℂ) - 1) * (z 0 - z 1) * fderiv ℂ f z (WP8.ins (1, 0) 0) *
+        fderiv ℂ f z (WP8.ins (0, 1) 0) := by
+  set ξ := Fin.tail (Fin.tail z)
+  have hz' : WP8.ins (z 0, z 1) ξ = z := WP8.ins_eta z
+  have hV : IsOpen {x : ℂ × ℂ | WP8.ins x ξ ∈ polydisc (n + 2)} :=
+    isOpen_ball.preimage (WP8.continuous_ins.comp (continuous_id.prodMk continuous_const))
+  have hzV : (z 0, z 1) ∈ {x : ℂ × ℂ | WP8.ins x ξ ∈ polydisc (n + 2)} := by
+    simp only [mem_ofPred_eq, hz', hz]
+  have hS : ∀ x ∈ {x : ℂ × ℂ | WP8.ins x ξ ∈ polydisc (n + 2)},
+      HasFDerivAt (fun x => f (WP8.ins x ξ)) ((fderiv ℂ f (WP8.ins x ξ)).comp (WP8.insL n)) x :=
+    fun x hx => (hf _ hx).differentiableAt.hasFDerivAt.comp x (WP8.hasFDerivAt_ins ξ x)
+  have hφ : AnalyticAt ℂ (fun x : ℂ × ℂ => WP8.ins x ξ) (z 0, z 1) :=
+    WP8.analyticAt_ins analyticAt_id analyticAt_const
+  have hSan : AnalyticAt ℂ (fun x => f (WP8.ins x ξ)) (z 0, z 1) := (hf _ hzV).comp_of_eq hφ rfl
+  have hD2 : AnalyticOnNhd ℂ (fun y => fderiv ℂ f y (WP8.ins (0, 1) 0)) (polydisc (n + 2)) :=
+    fun y hy => ((ContinuousLinearMap.apply ℂ ℂ (WP8.ins (0, 1) 0)).analyticAt _).comp
+      (hf.fderiv y hy)
+  have h2 : (fun x => fderiv ℂ (fun x => f (WP8.ins x ξ)) x (0, 1)) =ᶠ[𝓝 (z 0, z 1)]
+      fun x => fderiv ℂ f (WP8.ins x ξ) (WP8.ins (0, 1) 0) := by
+    filter_upwards [hV.mem_nhds hzV] with x hx
+    rw [(hS x hx).fderiv, ContinuousLinearMap.comp_apply, WP8.insL_apply]
+  have h3 : HasFDerivAt (fun x => fderiv ℂ f (WP8.ins x ξ) (WP8.ins (0, 1) 0))
+      ((fderiv ℂ (fun y => fderiv ℂ f y (WP8.ins (0, 1) 0)) (WP8.ins (z 0, z 1) ξ)).comp
+        (WP8.insL n))
+      (z 0, z 1) := by
+    have h := (hD2 _ hzV).differentiableAt.hasFDerivAt
+    exact h.comp (z 0, z 1) (WP8.hasFDerivAt_ins ξ (z 0, z 1))
+  have e : hPair q f z = hq q (fun x => f (WP8.ins x ξ)) (z 0, z 1) := rfl
+  rw [e, hq_eq_fderiv hSan, h2.fderiv_eq, h3.fderiv, (hS _ hzV).fderiv]
+  simp only [ContinuousLinearMap.comp_apply, WP8.insL_apply, hz']
+
 theorem analyticOnNhd_hPair (q : ℝ) {n : ℕ} {f : (Fin (n + 2) → ℂ) → ℂ}
     (hf : AnalyticOnNhd ℂ f (polydisc (n + 2))) :
     AnalyticOnNhd ℂ (hPair q f) (polydisc (n + 2)) := by
-  sorry
+  have hD : ∀ v, AnalyticOnNhd ℂ (fun y => fderiv ℂ f y v) (polydisc (n + 2)) :=
+    fun v y hy => ((ContinuousLinearMap.apply ℂ ℂ v).analyticAt _).comp (hf.fderiv y hy)
+  have hDD : AnalyticOnNhd ℂ
+      (fun y => fderiv ℂ (fun y' => fderiv ℂ f y' (WP8.ins (0, 1) 0)) y (WP8.ins (1, 0) 0))
+      (polydisc (n + 2)) := fun y hy =>
+    ((ContinuousLinearMap.apply ℂ ℂ (WP8.ins (1, 0) 0)).analyticAt _).comp
+      ((hD (WP8.ins (0, 1) 0)).fderiv y hy)
+  intro z hz
+  have h₀ := hf z hz
+  have h₁ := hD (WP8.ins (1, 0) 0) z hz
+  have h₂ := hD (WP8.ins (0, 1) 0) z hz
+  have h₃ := hDD z hz
+  have hform : AnalyticAt ℂ (fun y : Fin (n + 2) → ℂ => f y * ((y 0 - y 1) *
+        fderiv ℂ (fun y' => fderiv ℂ f y' (WP8.ins (0, 1) 0)) y (WP8.ins (1, 0) 0)
+        - fderiv ℂ f y (WP8.ins (1, 0) 0) + fderiv ℂ f y (WP8.ins (0, 1) 0)) +
+      ((q : ℂ) - 1) * (y 0 - y 1) * fderiv ℂ f y (WP8.ins (1, 0) 0) *
+        fderiv ℂ f y (WP8.ins (0, 1) 0)) z := by
+    have hc : AnalyticAt ℂ (fun y : Fin (n + 2) → ℂ => y 0 - y 1) z :=
+      ((ContinuousLinearMap.proj (R := ℂ) (φ := fun _ : Fin (n + 2) => ℂ) 0).analyticAt z).sub
+        ((ContinuousLinearMap.proj (R := ℂ) (φ := fun _ : Fin (n + 2) => ℂ) 1).analyticAt z)
+    exact (h₀.mul (((hc.mul h₃).sub h₁).add h₂)).add
+      (((analyticAt_const.mul hc).mul h₁).mul h₂)
+  refine hform.congr ?_
+  filter_upwards [isOpen_ball.mem_nhds hz] with y hy
+  exact (WP8.hPair_eq_fderiv q hf hy).symm
 
 /-- Zeros of `F` at which `h_q F ≠ 0` form a `μ ⊗ μ`-null set.  (On a slice where
 `F(z₁,·) ≡ 0` also `∂₂F(z₁,·) ≡ 0`, so `h_q F = 0`; otherwise the zeros of the slice are
 `μ`-null.)  Needed in Step B of Theorem 3.2 when `⌊p - 2⌋ = 0`, i.e. `2 < p < 3`. -/
 theorem ae_hq_eq_zero_of_eq_zero (q : ℝ) {F : ℂ × ℂ → ℂ} (hF : AnalyticOnNhd ℂ F bidisc) :
     ∀ᵐ z ∂(diskMeasure.prod diskMeasure), F z = 0 → hq q F z = 0 := by
-  sorry
+  have hF' : Measurable (bidisc.indicator F) :=
+    WP8.measurable_indicator_of_continuousOn isOpen_ball hF.continuousOn
+  have hH' : Measurable (bidisc.indicator (hq q F)) :=
+    WP8.measurable_indicator_of_continuousOn isOpen_ball
+      (analyticOnNhd_hq isOpen_ball hF).continuousOn
+  have hset : {z : ℂ × ℂ | z ∈ bidisc → bidisc.indicator F z = 0 →
+      bidisc.indicator (hq q F) z = 0} =
+      bidiscᶜ ∪ ((bidisc.indicator F) ⁻¹' {0}ᶜ ∪ (bidisc.indicator (hq q F)) ⁻¹' {0}) := by
+    ext z
+    simp only [mem_ofPred_eq, mem_union, mem_compl_iff, mem_preimage, mem_singleton_iff]
+    tauto
+  have hmeas : MeasurableSet {z : ℂ × ℂ | z ∈ bidisc → bidisc.indicator F z = 0 →
+      bidisc.indicator (hq q F) z = 0} := by
+    rw [hset]
+    exact measurableSet_ball.compl.union
+      ((hF' (measurableSet_singleton 0).compl).union (hH' (measurableSet_singleton 0)))
+  have key : ∀ᵐ z ∂(diskMeasure.prod diskMeasure), z ∈ bidisc → bidisc.indicator F z = 0 →
+      bidisc.indicator (hq q F) z = 0 := by
+    rw [Measure.ae_prod_iff_ae_ae hmeas]
+    filter_upwards [ae_diskMeasure_mem] with x hx
+    have hxn : ‖x‖ < 1 := mem_ball_zero_iff.1 hx
+    have hmaps : MapsTo (fun y : ℂ => (x, y)) unitDisc bidisc := fun y hy => by
+      rw [mem_ball_zero_iff, Prod.norm_def]
+      exact max_lt hxn (mem_ball_zero_iff.1 hy)
+    by_cases h0 : ∀ y ∈ unitDisc, F (x, y) = 0
+    · refine Eventually.of_forall fun y hxy _ => ?_
+      have hy : y ∈ unitDisc := by
+        rw [mem_ball_zero_iff] at hxy ⊢
+        exact (le_max_right _ _).trans_lt (by rwa [Prod.norm_def] at hxy)
+      have hφ0 : (fun w => F (x, w)) =ᶠ[𝓝 y] fun _ => 0 :=
+        Filter.eventually_of_mem (isOpen_ball.mem_nhds hy) h0
+      have hd₂ : d₂ F (x, y) = 0 := by
+        simp only [d₂, wirt, hφ0.fderiv_eq, fderiv_fun_const, Pi.zero_apply,
+          zero_apply, mul_zero, sub_self, zero_div]
+      rw [indicator_of_mem hxy]
+      simp only [hq, h0 y hy, hd₂, zero_mul, mul_zero, add_zero]
+    · push Not at h0
+      obtain ⟨y₀, hy₀, hne⟩ := h0
+      have hφ : AnalyticOnNhd ℂ (fun y => F (x, y)) unitDisc :=
+        WP8.analyticOnNhd_comp_of_mapsTo hF (fun _ => analyticAt_const.prod analyticAt_id) hmaps
+      have h1 := hφ.preimage_zero_mem_codiscreteWithin hne hy₀ (isConnected_ball (by norm_num))
+      have h2 := ae_restrict_le_codiscreteWithin (μ := volume) measurableSet_ball h1
+      have h3 : ∀ᵐ y ∂diskMeasure, F (x, y) ≠ 0 := by
+        unfold diskMeasure
+        exact (Measure.ae_smul_measure_le _) h2
+      filter_upwards [h3] with y hy hxy hF0
+      rw [indicator_of_mem hxy] at hF0
+      exact absurd hF0 hy
+  filter_upwards [key, WP8.ae_prod_of_ae ae_diskMeasure_mem ae_diskMeasure_mem] with z hz hzm hFz
+  have hzb : z ∈ bidisc := by
+    rw [mem_ball_zero_iff, Prod.norm_def]
+    exact max_lt (mem_ball_zero_iff.1 hzm.1) (mem_ball_zero_iff.1 hzm.2)
+  have h := hz hzb (by rw [indicator_of_mem hzb]; exact hFz)
+  rwa [indicator_of_mem hzb] at h
+
+/-! ## Step A: the first restriction step has vanishing defect -/
+
+/-- The dilated slice `G_{r,ξ}(x) = f(r • (x, ξ))`. -/
+def WP8.dilSlice {n : ℕ} (f : (Fin (n + 2) → ℂ) → ℂ) (r : ℝ) (ξ : Fin n → ℂ) (x : ℂ × ℂ) : ℂ :=
+  f (r • WP8.ins x ξ)
+
+/-- The integrated defect `ε(r)` of the first restriction step. -/
+def WP8.defectInt (n : ℕ) (p : ℝ) (f : (Fin (n + 2) → ℂ) → ℂ) (r : ℝ) : ℝ≥0∞ :=
+  ∫⁻ ξ, ∫⁻ z, ENNReal.ofReal (2 * (p / 2) ^ 2 * (-greenFn z.1 z.2) *
+    defectDensity (p / 2) (WP8.dilSlice f r ξ) z) ∂(diskMeasure.prod diskMeasure) ∂torusMeasure n
+
+theorem WP8.one_lt_one_div {r : ℝ} (hr : r ∈ Ioo (0 : ℝ) 1) : 1 < 1 / r := by
+  rw [lt_div_iff₀ hr.1]
+  linarith [hr.2]
+
+theorem WP8.analyticOnNhd_dilSlice {n : ℕ} {f : (Fin (n + 2) → ℂ) → ℂ}
+    (hf : AnalyticOnNhd ℂ f (polydisc (n + 2))) {r : ℝ} (hr : r ∈ Ioo (0 : ℝ) 1)
+    {ξ : Fin n → ℂ} (hξ : ‖ξ‖ ≤ 1) : AnalyticOnNhd ℂ (WP8.dilSlice f r ξ) (ball 0 (1 / r)) :=
+  WP8.analyticOnNhd_comp_smul hf hr.1 (fun _ => WP8.analyticAt_ins analyticAt_id analyticAt_const)
+    fun x hx => by
+      rw [WP8.norm_ins]
+      exact max_lt (mem_ball_zero_iff.1 hx) (hξ.trans_lt (WP8.one_lt_one_div hr))
+
+/-- Step A: `C(r) + ε(r) ≤ A(r) ≤ ‖f‖^p`, where `C(r) = ∫ |D_d f(r w)|^p dμ_d`. -/
+theorem WP8.stepA_le {n : ℕ} {p : ℝ} (hp : 2 ≤ p) {f : (Fin (n + 2) → ℂ) → ℂ}
+    (hf : AnalyticOnNhd ℂ f (polydisc (n + 2))) {r : ℝ} (hr : r ∈ Ioo (0 : ℝ) 1) :
+    ∫⁻ w, ‖diag f (r * w)‖ₑ ^ p ∂weightedDiskMeasure (n + 2) + WP8.defectInt n p f r ≤
+      hardyNormPow (n + 2) p f := by
+  have h1r := WP8.one_lt_one_div hr
+  have hg₂ : AnalyticOnNhd ℂ (fun x : ℂ × (Fin n → ℂ) => f (r • WP8.ins (x.1, x.1) x.2))
+      (ball 0 (1 / r)) :=
+    WP8.analyticOnNhd_comp_smul hf hr.1
+      (fun _ => WP8.analyticAt_ins (analyticAt_fst.prod analyticAt_fst) analyticAt_snd)
+      fun x hx => by
+        rw [mem_ball_zero_iff, Prod.norm_def] at hx
+        rw [WP8.norm_ins, Prod.norm_def, max_self]
+        exact hx
+  have hC := chainIntegral_full_le (k := 2) (by norm_num) hp n ⟨1 / r, h1r, hg₂⟩
+  rw [chainMeasure_of_two_le (by omega : 2 ≤ 2 + n), add_comm 2 n, chainIntegral,
+    chainMeasure_of_two_le le_rfl, weightedDiskMeasure_two] at hC
+  have e₁ : ∀ w : ℂ, f (r • WP8.ins (w, w) (fun _ : Fin n => w)) = diag f (r * w) := fun w => by
+    rw [WP8.ins_const]
+    rfl
+  simp only [e₁] at hC
+  have hA : ∀ᵐ ξ ∂torusMeasure n, ∫⁻ w, ‖f (r • WP8.ins (w, w) ξ)‖ₑ ^ p ∂diskMeasure +
+      ∫⁻ z, ENNReal.ofReal (2 * (p / 2) ^ 2 * (-greenFn z.1 z.2) *
+        defectDensity (p / 2) (WP8.dilSlice f r ξ) z) ∂(diskMeasure.prod diskMeasure) ≤
+      ∫⁻ x, ‖f (r • WP8.ins x ξ)‖ₑ ^ p ∂torusMeasure₂ := by
+    filter_upwards [WP8.ae_torusMeasure_norm_le n] with ξ hξ
+    exact defect_lower_bound hp ⟨1 / r, h1r, WP8.analyticOnNhd_dilSlice hf hr hξ⟩
+  have hsplit : ∫⁻ z, ‖f (r • z)‖ₑ ^ p ∂torusMeasure (n + 2) =
+      ∫⁻ ξ, ∫⁻ x, ‖f (r • WP8.ins x ξ)‖ₑ ^ p ∂torusMeasure₂ ∂torusMeasure n :=
+    WP8.lintegral_pi_ins circleMeasure (WP8.aemeasurable_dilate hf hr p)
+  calc _ ≤ ∫⁻ ξ, ∫⁻ w, ‖f (r • WP8.ins (w, w) ξ)‖ₑ ^ p ∂diskMeasure ∂torusMeasure n +
+        WP8.defectInt n p f r := add_le_add_left hC _
+    _ ≤ _ := le_lintegral_add _ _
+    _ ≤ _ := lintegral_mono_ae hA
+    _ = ∫⁻ z, ‖f (r • z)‖ₑ ^ p ∂torusMeasure (n + 2) := hsplit.symm
+    _ ≤ hardyNormPow (n + 2) p f := lintegral_le_hardyNormPow f hr
+
+/-- Step A: for an extremal, the integrated defect `ε(r)` tends to `0` as `r → 1⁻`. -/
+theorem WP8.tendsto_defectInt {n : ℕ} {p : ℝ} (hp : 2 ≤ p) {f : (Fin (n + 2) → ℂ) → ℂ}
+    (hf : AnalyticOnNhd ℂ f (polydisc (n + 2))) (hHp : hardyNormPow (n + 2) p f < ⊤)
+    (heq : bergmanNormPow (n + 2) p (diag f) = hardyNormPow (n + 2) p f) :
+    Tendsto (WP8.defectInt n p f) (𝓝[<] 1) (𝓝 0) := by
+  have hC : Tendsto (fun r : ℝ => ∫⁻ w, ‖diag f (r * w)‖ₑ ^ p ∂weightedDiskMeasure (n + 2))
+      (𝓝[<] 1) (𝓝 (hardyNormPow (n + 2) p f)) :=
+    heq ▸ tendsto_bergman_dilation (by omega) (analyticOnNhd_diag hf).continuousOn (by linarith)
+  have hsub := ENNReal.Tendsto.sub tendsto_const_nhds hC (Or.inl hHp.ne)
+  rw [tsub_self] at hsub
+  refine tendsto_of_tendsto_of_tendsto_of_le_of_le' tendsto_const_nhds hsub
+    (Eventually.of_forall fun _ => zero_le) ?_
+  filter_upwards [Ioo_mem_nhdsLT (show (0 : ℝ) < 1 by norm_num)] with r hr
+  have h := WP8.stepA_le hp hf hr
+  exact ENNReal.le_sub_of_add_le_left (ne_top_of_le_ne_top hHp.ne (le_self_add.trans h)) h
+
+/-! ## Step B: from the vanishing defect to `h ≡ 0` -/
+
+/-- The holomorphic function `H = h f^N`, `N = ⌊p - 2⌋`, of Step B. -/
+def WP8.hPow {n : ℕ} (p : ℝ) (f : (Fin (n + 2) → ℂ) → ℂ) (y : Fin (n + 2) → ℂ) : ℂ :=
+  hPair (p / 2) f y * f y ^ ⌊p - 2⌋₊
+
+theorem WP8.analyticOnNhd_hPow {n : ℕ} (p : ℝ) {f : (Fin (n + 2) → ℂ) → ℂ}
+    (hf : AnalyticOnNhd ℂ f (polydisc (n + 2))) :
+    AnalyticOnNhd ℂ (WP8.hPow p f) (polydisc (n + 2)) :=
+  fun y hy => (analyticOnNhd_hPair _ hf y hy).mul ((hf y hy).pow _)
+
+theorem WP8.dilSlice_apply {n : ℕ} (f : (Fin (n + 2) → ℂ) → ℂ) (r : ℝ) (ξ : Fin n → ℂ)
+    (z : ℂ × ℂ) : WP8.dilSlice f r ξ z = f (WP8.ins (r • z) (r • ξ)) := by
+  rw [WP8.dilSlice, WP8.smul_ins]
+
+/-- `h_q(G_{r,ξ})(z) = r · h(r z, r ξ)` (`hq_dilation` on the slice). -/
+theorem WP8.hq_dilSlice {n : ℕ} (q : ℝ) {f : (Fin (n + 2) → ℂ) → ℂ}
+    (hf : AnalyticOnNhd ℂ f (polydisc (n + 2))) {r : ℝ} {ξ : Fin n → ℂ} {z : ℂ × ℂ}
+    (hy : WP8.ins (r • z) (r • ξ) ∈ polydisc (n + 2)) :
+    hq q (WP8.dilSlice f r ξ) z = r * hPair q f (WP8.ins (r • z) (r • ξ)) := by
+  have e : WP8.dilSlice f r ξ = fun x => (fun x' => f (WP8.ins x' (r • ξ))) (r • x) :=
+    funext fun x => WP8.dilSlice_apply f r ξ x
+  have han : AnalyticAt ℂ (fun x' => f (WP8.ins x' (r • ξ))) (r • z) :=
+    (hf _ hy).comp_of_eq (WP8.analyticAt_ins analyticAt_id analyticAt_const) rfl
+  rw [e, hq_dilation han, WP8.hPair_ins]
+
+theorem WP8.ins_smul_mem_polydisc {n : ℕ} {a b : ℝ} (ha0 : 0 ≤ a) (ha1 : a ≤ 1) (hb0 : 0 ≤ b)
+    (hb1 : b < 1) {z : ℂ × ℂ} (hz : z ∈ WP8.boxK) {ξ : Fin n → ℂ} (hξ : ‖ξ‖ ≤ 1) :
+    WP8.ins (a • z) (b • ξ) ∈ polydisc (n + 2) := by
+  refine WP8.ins_mem_ball ?_ ?_
+  · rw [mem_ball_zero_iff, norm_smul, Real.norm_eq_abs, abs_of_nonneg ha0]
+    nlinarith [WP8.norm_le_of_mem_boxK hz, norm_nonneg z]
+  · rw [norm_smul, Real.norm_eq_abs, abs_of_nonneg hb0]
+    nlinarith [norm_nonneg ξ]
+
+/-- The measure `m_n ⊗ (μ ⊗ μ)|_K` of Step B. -/
+def WP8.measNu (n : ℕ) : Measure ((Fin n → ℂ) × (ℂ × ℂ)) :=
+  (torusMeasure n).prod ((diskMeasure.prod diskMeasure).restrict WP8.boxK)
+
+theorem WP8.ae_measNu (n : ℕ) : ∀ᵐ x ∂WP8.measNu n, (∀ j, ‖x.1 j‖ = 1) ∧ x.2 ∈ WP8.boxK :=
+  WP8.ae_prod_of_ae (ae_torusMeasure_norm_eq_one n) (ae_restrict_mem WP8.measurableSet_boxK)
+
+theorem WP8.norm_le_one_of_forall {n : ℕ} {ξ : Fin n → ℂ} (h : ∀ j, ‖ξ j‖ = 1) : ‖ξ‖ ≤ 1 :=
+  (pi_norm_le_iff_of_nonneg zero_le_one).2 fun j => (h j).le
+
+theorem WP8.continuous_insSmul {n : ℕ} (a b : ℝ) :
+    Continuous fun x : (Fin n → ℂ) × (ℂ × ℂ) => WP8.ins (a • x.2) (b • x.1) :=
+  WP8.continuous_ins.comp (((continuous_const_smul a).comp continuous_snd).prodMk
+    ((continuous_const_smul b).comp continuous_fst))
+
+theorem WP8.measurable_indicator_insSmul {n : ℕ} {F : (Fin (n + 2) → ℂ) → ℂ}
+    (hF : AnalyticOnNhd ℂ F (polydisc (n + 2))) (a b : ℝ) :
+    Measurable fun x : (Fin n → ℂ) × (ℂ × ℂ) =>
+      (polydisc (n + 2)).indicator F (WP8.ins (a • x.2) (b • x.1)) :=
+  (WP8.measurable_indicator_of_continuousOn isOpen_ball hF.continuousOn).comp
+    (WP8.continuous_insSmul a b).measurable
+
+/-- Poisson majorization `|g(w)|^p ≤ 3 ∫_𝕋 |g|^p` for `|w| ≤ 3/8`. -/
+theorem WP8.enorm_rpow_le_three_lintegral {p : ℝ} (hp : 1 ≤ p) {g : ℂ → ℂ} {R : ℝ} (hR : 1 < R)
+    (hg : AnalyticOnNhd ℂ g (ball 0 R)) {w : ℂ} (hw : ‖w‖ ≤ 3 / 8) :
+    ‖g w‖ₑ ^ p ≤ 3 * ∫⁻ ζ, ‖g ζ‖ₑ ^ p ∂circleMeasure := by
+  refine (norm_rpow_le_poisson one_pos hR hg hp (by linarith)).trans ?_
+  rw [← lintegral_const_mul' _ _ (by norm_num)]
+  refine lintegral_mono_ae ?_
+  filter_upwards [ae_circleMeasure_norm_eq_one] with ζ hζ
+  rw [Complex.ofReal_one, div_one, one_mul]
+  gcongr
+  calc ENNReal.ofReal (poisson w ζ) ≤ ENNReal.ofReal 3 :=
+        ENNReal.ofReal_le_ofReal (WP8.poisson_le_three hw hζ)
+    _ = 3 := ENNReal.ofReal_ofNat 3
+
+/-- Poisson majorization in both slice variables: on `K`, `|G_{r,ξ}|^p ≤ 9 ∫_{𝕋²} |G_{r,ξ}|^p`. -/
+theorem WP8.enorm_rpow_le_nine_lintegral {n : ℕ} {p : ℝ} (hp : 1 ≤ p) {f : (Fin (n + 2) → ℂ) → ℂ}
+    (hf : AnalyticOnNhd ℂ f (polydisc (n + 2))) {r : ℝ} (hr : r ∈ Ioo (0 : ℝ) 1)
+    {ξ : Fin n → ℂ} (hξ : ‖ξ‖ ≤ 1) {z : ℂ × ℂ} (hz : z ∈ WP8.boxK) :
+    ‖WP8.dilSlice f r ξ z‖ₑ ^ p ≤ 9 * ∫⁻ x, ‖WP8.dilSlice f r ξ x‖ₑ ^ p ∂torusMeasure₂ := by
+  have h1r := WP8.one_lt_one_div hr
+  have hG := WP8.analyticOnNhd_dilSlice hf hr hξ
+  have hs₁ : ∀ b : ℂ, ‖b‖ ≤ 1 →
+      AnalyticOnNhd ℂ (fun w => WP8.dilSlice f r ξ (w, b)) (ball 0 (1 / r)) := fun b hb =>
+    WP8.analyticOnNhd_comp_of_mapsTo hG (fun _ => analyticAt_id.prod analyticAt_const)
+      fun w hw => by
+        rw [mem_ball_zero_iff, Prod.norm_def]
+        exact max_lt (mem_ball_zero_iff.1 hw) (hb.trans_lt h1r)
+  have hs₂ : ∀ a : ℂ, ‖a‖ ≤ 1 →
+      AnalyticOnNhd ℂ (fun w => WP8.dilSlice f r ξ (a, w)) (ball 0 (1 / r)) := fun a ha =>
+    WP8.analyticOnNhd_comp_of_mapsTo hG (fun _ => analyticAt_const.prod analyticAt_id)
+      fun w hw => by
+        rw [mem_ball_zero_iff, Prod.norm_def]
+        exact max_lt (ha.trans_lt h1r) (mem_ball_zero_iff.1 hw)
+  have hmeas : AEMeasurable (fun x => ‖WP8.dilSlice f r ξ x‖ₑ ^ p) torusMeasure₂ :=
+    aemeasurable_torusMeasure₂_of_continuousOn isOpen_ball
+      (fun x h₁ h₂ => by
+        rw [mem_ball_zero_iff, Prod.norm_def, h₁, h₂, max_self]
+        exact h1r)
+      (WP8.continuousOn_enorm_rpow hG.continuousOn p)
+  have hz₂ : ‖z.2‖ ≤ 1 := by linarith [WP8.norm_snd_le_of_mem_boxK hz]
+  calc ‖WP8.dilSlice f r ξ z‖ₑ ^ p
+      ≤ 3 * ∫⁻ ζ₁, ‖WP8.dilSlice f r ξ (ζ₁, z.2)‖ₑ ^ p ∂circleMeasure :=
+        WP8.enorm_rpow_le_three_lintegral hp h1r (hs₁ z.2 hz₂) (WP8.norm_fst_le_of_mem_boxK hz)
+    _ ≤ 3 * ∫⁻ ζ₁, 3 * ∫⁻ ζ₂, ‖WP8.dilSlice f r ξ (ζ₁, ζ₂)‖ₑ ^ p ∂circleMeasure ∂circleMeasure := by
+        gcongr 3 * ?_
+        refine lintegral_mono_ae ?_
+        filter_upwards [ae_circleMeasure_norm_eq_one] with ζ₁ hζ₁
+        exact WP8.enorm_rpow_le_three_lintegral hp h1r (hs₂ ζ₁ hζ₁.le)
+          (WP8.norm_snd_le_of_mem_boxK hz)
+    _ = 9 * ∫⁻ x, ‖WP8.dilSlice f r ξ x‖ₑ ^ p ∂torusMeasure₂ := by
+        rw [lintegral_const_mul' _ _ (by norm_num), ← mul_assoc, torusMeasure₂,
+          lintegral_prod _ hmeas]
+        norm_num
+
+/-- The first Cauchy–Schwarz factor `|h| |f|^{q-2} 1_{f ≠ 0}` at `y = r • (z, ξ)` (measurable
+version, through the extensions by zero). -/
+def WP8.aFun {n : ℕ} (p : ℝ) (f : (Fin (n + 2) → ℂ) → ℂ) (r : ℝ)
+    (x : (Fin n → ℂ) × (ℂ × ℂ)) : ℝ≥0∞ :=
+  ENNReal.ofReal (if (polydisc (n + 2)).indicator f (WP8.ins (r • x.2) (r • x.1)) = 0 then 0
+    else ‖(polydisc (n + 2)).indicator (hPair (p / 2) f) (WP8.ins (r • x.2) (r • x.1))‖ *
+      ‖(polydisc (n + 2)).indicator f (WP8.ins (r • x.2) (r • x.1))‖ ^ (p / 2 - 2))
+
+/-- The second Cauchy–Schwarz factor `|f|^{s/2}`, `s = 2N - p + 4`. -/
+def WP8.bFun {n : ℕ} (p : ℝ) (f : (Fin (n + 2) → ℂ) → ℂ) (r : ℝ)
+    (x : (Fin n → ℂ) × (ℂ × ℂ)) : ℝ≥0∞ :=
+  ‖(polydisc (n + 2)).indicator f (WP8.ins (r • x.2) (r • x.1))‖ₑ ^
+    ((2 * (⌊p - 2⌋₊ : ℝ) - p + 4) / 2)
+
+theorem WP8.measurable_aFun {n : ℕ} (p : ℝ) {f : (Fin (n + 2) → ℂ) → ℂ}
+    (hf : AnalyticOnNhd ℂ f (polydisc (n + 2))) (r : ℝ) : Measurable (WP8.aFun p f r) := by
+  have h₁ := WP8.measurable_indicator_insSmul hf r r
+  have h₂ := WP8.measurable_indicator_insSmul (analyticOnNhd_hPair (p / 2) hf) r r
+  refine ENNReal.measurable_ofReal.comp (Measurable.ite (h₁ (measurableSet_singleton 0))
+    measurable_const ?_)
+  fun_prop
+
+theorem WP8.measurable_bFun {n : ℕ} (p : ℝ) {f : (Fin (n + 2) → ℂ) → ℂ}
+    (hf : AnalyticOnNhd ℂ f (polydisc (n + 2))) (r : ℝ) : Measurable (WP8.bFun p f r) := by
+  have h₁ := WP8.measurable_indicator_insSmul hf r r
+  unfold WP8.bFun
+  fun_prop
+
+theorem WP8.exponent_bounds {p : ℝ} (hp : 2 < p) :
+    0 < 2 * (⌊p - 2⌋₊ : ℝ) - p + 4 ∧ 2 * (⌊p - 2⌋₊ : ℝ) - p + 4 ≤ p := by
+  have h₁ := Nat.floor_le (show 0 ≤ p - 2 by linarith)
+  have h₂ := Nat.lt_floor_add_one (p - 2)
+  constructor <;> linarith
+
+/-- The pointwise bound `|H| ≤ |h| |f|^{q-2} 1_{f≠0} · |f|^{s/2}` (on the set where
+`f = 0 ⇒ h = 0`). -/
+theorem WP8.enorm_hPow_le {n : ℕ} {p : ℝ} {f : (Fin (n + 2) → ℂ) → ℂ}
+    (hf : AnalyticOnNhd ℂ f (polydisc (n + 2))) {r : ℝ} (hr : r ∈ Ioo (0 : ℝ) 1)
+    {x : (Fin n → ℂ) × (ℂ × ℂ)} (hx₁ : ‖x.1‖ ≤ 1) (hx₂ : x.2 ∈ WP8.boxK)
+    (hgood : WP8.dilSlice f r x.1 x.2 = 0 → hq (p / 2) (WP8.dilSlice f r x.1) x.2 = 0) :
+    ‖(polydisc (n + 2)).indicator (WP8.hPow p f) (WP8.ins (r • x.2) (r • x.1))‖ₑ ≤
+      WP8.aFun p f r x * WP8.bFun p f r x := by
+  have hy := WP8.ins_smul_mem_polydisc hr.1.le hr.2.le hr.1.le hr.2 hx₂ hx₁
+  simp only [WP8.aFun, WP8.bFun, indicator_of_mem hy]
+  by_cases h0 : f (WP8.ins (r • x.2) (r • x.1)) = 0
+  · have hh : hPair (p / 2) f (WP8.ins (r • x.2) (r • x.1)) = 0 := by
+      have h := hgood (by rw [WP8.dilSlice_apply]; exact h0)
+      rw [WP8.hq_dilSlice _ hf hy] at h
+      exact (mul_eq_zero.1 h).resolve_left (Complex.ofReal_ne_zero.2 hr.1.ne')
+    simp [WP8.hPow, hh]
+  · have hpos : 0 < ‖f (WP8.ins (r • x.2) (r • x.1))‖ := norm_pos_iff.2 h0
+    rw [if_neg h0, ENNReal.ofReal_mul (norm_nonneg _), ofReal_norm,
+      ← ENNReal.ofReal_rpow_of_pos hpos, ofReal_norm, mul_assoc, ← ENNReal.rpow_add _ _
+        (enorm_ne_zero.2 h0) enorm_ne_top,
+      show p / 2 - 2 + (2 * (⌊p - 2⌋₊ : ℝ) - p + 4) / 2 = (⌊p - 2⌋₊ : ℝ) by ring,
+      ENNReal.rpow_natCast, WP8.hPow, enorm_mul, enorm_pow]
+
+/-- The pointwise comparison of `aFun²` with the defect density, on `𝕋ⁿ × K`. -/
+theorem WP8.aFun_sq_le {n : ℕ} {p : ℝ} (hp : 2 < p) {f : (Fin (n + 2) → ℂ) → ℂ}
+    (hf : AnalyticOnNhd ℂ f (polydisc (n + 2))) {r : ℝ} (hr : r ∈ Ioo (1 / 2 : ℝ) 1)
+    {x : (Fin n → ℂ) × (ℂ × ℂ)} (hx₁ : ‖x.1‖ ≤ 1) (hx₂ : x.2 ∈ WP8.boxK) :
+    WP8.aFun p f r x ^ (2 : ℝ) ≤ ENNReal.ofReal (2 / ((p / 2) ^ 2 * Real.log (10 / 9))) *
+      ENNReal.ofReal (2 * (p / 2) ^ 2 * (-greenFn x.2.1 x.2.2) *
+        defectDensity (p / 2) (WP8.dilSlice f r x.1) x.2) := by
+  have hr0 : 0 < r := by linarith [hr.1]
+  have hy := WP8.ins_smul_mem_polydisc hr0.le hr.2.le hr0.le hr.2 hx₂ hx₁
+  have hL := WP8.log_ten_ninths_pos
+  have hG := WP8.log_le_neg_greenFn hx₂
+  simp only [WP8.aFun, indicator_of_mem hy]
+  by_cases h0 : f (WP8.ins (r • x.2) (r • x.1)) = 0
+  · rw [if_pos h0, ENNReal.ofReal_zero, ENNReal.zero_rpow_of_pos two_pos]
+    exact zero_le
+  rw [if_neg h0, ENNReal.ofReal_rpow_of_nonneg (by positivity) zero_le_two,
+    ← ENNReal.ofReal_mul (by positivity)]
+  refine ENNReal.ofReal_le_ofReal ?_
+  rw [defectDensity, WP8.dilSlice_apply, if_neg h0, WP8.hq_dilSlice _ hf hy, norm_mul,
+    Complex.norm_real, Real.norm_eq_abs, abs_of_pos hr0]
+  set F := ‖f (WP8.ins (r • x.2) (r • x.1))‖
+  set A := ‖hPair (p / 2) f (WP8.ins (r • x.2) (r • x.1))‖
+  have hF : (F ^ (p / 2 - 2)) ^ 2 = F ^ (2 * (p / 2) - 4) := by
+    rw [← Real.rpow_natCast, ← Real.rpow_mul (norm_nonneg _)]
+    congr 1
+    push_cast
+    ring
+  have hX : 0 ≤ F ^ (2 * (p / 2) - 4) * A ^ 2 := by positivity
+  have hq0 : 0 < (p / 2) ^ 2 := by positivity
+  have e : 2 / ((p / 2) ^ 2 * Real.log (10 / 9)) *
+      (2 * (p / 2) ^ 2 * (-greenFn x.2.1 x.2.2) * (F ^ (2 * (p / 2) - 4) * (r * A) ^ 2)) =
+      (-greenFn x.2.1 x.2.2 / Real.log (10 / 9)) * (4 * r ^ 2) *
+        (F ^ (2 * (p / 2) - 4) * A ^ 2) := by
+    field_simp
+    ring
+  rw [e, Real.rpow_two, mul_pow, hF, mul_comm (A ^ 2)]
+  have h₁ : 1 ≤ -greenFn x.2.1 x.2.2 / Real.log (10 / 9) := (one_le_div hL).2 hG
+  have h₂ : 1 ≤ 4 * r ^ 2 := by nlinarith [hr.1]
+  calc F ^ (2 * (p / 2) - 4) * A ^ 2 = 1 * 1 * (F ^ (2 * (p / 2) - 4) * A ^ 2) := by ring
+    _ ≤ _ := by gcongr
+
+/-- `∫ aFun² dν ≤ c · ε(r)`. -/
+theorem WP8.lintegral_aFun_le {n : ℕ} {p : ℝ} (hp : 2 < p) {f : (Fin (n + 2) → ℂ) → ℂ}
+    (hf : AnalyticOnNhd ℂ f (polydisc (n + 2))) {r : ℝ} (hr : r ∈ Ioo (1 / 2 : ℝ) 1) :
+    ∫⁻ x, WP8.aFun p f r x ^ (2 : ℝ) ∂WP8.measNu n ≤
+      ENNReal.ofReal (2 / ((p / 2) ^ 2 * Real.log (10 / 9))) * WP8.defectInt n p f r := by
+  set c := ENNReal.ofReal (2 / ((p / 2) ^ 2 * Real.log (10 / 9)))
+  rw [WP8.measNu, lintegral_prod _ ((WP8.measurable_aFun p hf r).pow_const _).aemeasurable,
+    WP8.defectInt, ← lintegral_const_mul' _ _ ENNReal.ofReal_ne_top]
+  refine lintegral_mono_ae ?_
+  filter_upwards [ae_torusMeasure_norm_eq_one n] with ξ hξ
+  rw [← lintegral_const_mul' _ _ ENNReal.ofReal_ne_top]
+  calc ∫⁻ z, WP8.aFun p f r (ξ, z) ^ (2 : ℝ) ∂(diskMeasure.prod diskMeasure).restrict WP8.boxK
+      ≤ ∫⁻ z, c * ENNReal.ofReal (2 * (p / 2) ^ 2 * (-greenFn z.1 z.2) *
+          defectDensity (p / 2) (WP8.dilSlice f r ξ) z)
+          ∂(diskMeasure.prod diskMeasure).restrict WP8.boxK := by
+        refine lintegral_mono_ae ?_
+        filter_upwards [ae_restrict_mem WP8.measurableSet_boxK] with z hz
+        exact WP8.aFun_sq_le hp hf hr (x := (ξ, z)) (WP8.norm_le_one_of_forall hξ) hz
+    _ ≤ _ := lintegral_mono' Measure.restrict_le_self le_rfl
+
+theorem WP8.rpow_le_one_add_rpow {t : ℝ≥0∞} {s p : ℝ} (hs : 0 ≤ s) (hsp : s ≤ p) :
+    t ^ s ≤ 1 + t ^ p := by
+  rcases le_or_gt t 1 with ht | ht
+  · exact (ENNReal.rpow_le_one ht hs).trans le_self_add
+  · exact (ENNReal.rpow_le_rpow_of_exponent_le ht.le hsp).trans le_add_self
+
+/-- `∫ bFun² dν ≤ 1 + 9 ‖f‖^p` (Poisson majorization). -/
+theorem WP8.lintegral_bFun_le {n : ℕ} {p : ℝ} (hp : 2 < p) {f : (Fin (n + 2) → ℂ) → ℂ}
+    (hf : AnalyticOnNhd ℂ f (polydisc (n + 2))) {r : ℝ} (hr : r ∈ Ioo (0 : ℝ) 1) :
+    ∫⁻ x, WP8.bFun p f r x ^ (2 : ℝ) ∂WP8.measNu n ≤ 1 + 9 * hardyNormPow (n + 2) p f := by
+  obtain ⟨hs0, hsp⟩ := WP8.exponent_bounds hp
+  have hρ : ((diskMeasure.prod diskMeasure).restrict WP8.boxK) univ ≤ 1 := by
+    rw [Measure.restrict_apply MeasurableSet.univ, univ_inter]
+    exact prob_le_one
+  rw [WP8.measNu, lintegral_prod _ ((WP8.measurable_bFun p hf r).pow_const _).aemeasurable]
+  calc ∫⁻ ξ, ∫⁻ z, WP8.bFun p f r (ξ, z) ^ (2 : ℝ)
+        ∂(diskMeasure.prod diskMeasure).restrict WP8.boxK ∂torusMeasure n
+      ≤ ∫⁻ ξ, 1 + 9 * ∫⁻ x, ‖WP8.dilSlice f r ξ x‖ₑ ^ p ∂torusMeasure₂ ∂torusMeasure n := by
+        refine lintegral_mono_ae ?_
+        filter_upwards [ae_torusMeasure_norm_eq_one n] with ξ hξ
+        have hξ' := WP8.norm_le_one_of_forall hξ
+        calc ∫⁻ z, WP8.bFun p f r (ξ, z) ^ (2 : ℝ)
+              ∂(diskMeasure.prod diskMeasure).restrict WP8.boxK
+            ≤ ∫⁻ _, 1 + 9 * ∫⁻ x, ‖WP8.dilSlice f r ξ x‖ₑ ^ p ∂torusMeasure₂
+              ∂(diskMeasure.prod diskMeasure).restrict WP8.boxK := by
+              refine lintegral_mono_ae ?_
+              filter_upwards [ae_restrict_mem WP8.measurableSet_boxK] with z hz
+              have hy := WP8.ins_smul_mem_polydisc hr.1.le hr.2.le hr.1.le hr.2 hz hξ'
+              rw [WP8.bFun, indicator_of_mem hy, ← ENNReal.rpow_mul,
+                div_mul_cancel₀ _ two_ne_zero, ← WP8.dilSlice_apply f r ξ z]
+              refine (WP8.rpow_le_one_add_rpow hs0.le hsp).trans ?_
+              gcongr
+              exact WP8.enorm_rpow_le_nine_lintegral (by linarith) hf hr hξ' hz
+          _ ≤ _ := by
+              rw [lintegral_const]
+              calc _ ≤ (1 + 9 * ∫⁻ x, ‖WP8.dilSlice f r ξ x‖ₑ ^ p ∂torusMeasure₂) * 1 := by
+                    gcongr
+                _ = _ := mul_one _
+    _ = 1 + 9 * ∫⁻ z, ‖f (r • z)‖ₑ ^ p ∂torusMeasure (n + 2) := by
+        rw [lintegral_add_left measurable_const, lintegral_const, measure_univ, mul_one,
+          lintegral_const_mul' _ _ (by norm_num)]
+        congr 2
+        exact (WP8.lintegral_pi_ins circleMeasure (WP8.aemeasurable_dilate hf hr p)).symm
+    _ ≤ 1 + 9 * hardyNormPow (n + 2) p f := by
+        gcongr
+        exact lintegral_le_hardyNormPow f hr
+
+/-- Cauchy–Schwarz: `L(r) ≤ (∫ aFun²)^{1/2} (∫ bFun²)^{1/2}`. -/
+theorem WP8.lintegral_hPow_le {n : ℕ} {p : ℝ} {f : (Fin (n + 2) → ℂ) → ℂ}
+    (hf : AnalyticOnNhd ℂ f (polydisc (n + 2))) {r : ℝ} (hr : r ∈ Ioo (0 : ℝ) 1) :
+    ∫⁻ x, ‖(polydisc (n + 2)).indicator (WP8.hPow p f) (WP8.ins (r • x.2) (r • x.1))‖ₑ
+        ∂WP8.measNu n ≤
+      (∫⁻ x, WP8.aFun p f r x ^ (2 : ℝ) ∂WP8.measNu n) ^ (1 / 2 : ℝ) *
+        (∫⁻ x, WP8.bFun p f r x ^ (2 : ℝ) ∂WP8.measNu n) ^ (1 / 2 : ℝ) := by
+  have hmH := (WP8.measurable_indicator_insSmul (n := n) (WP8.analyticOnNhd_hPow p hf) r r).enorm
+  have hmab := (WP8.measurable_aFun p hf r).mul (WP8.measurable_bFun p hf r)
+  have h1r := WP8.one_lt_one_div hr
+  calc _ ≤ ∫⁻ x, WP8.aFun p f r x * WP8.bFun p f r x ∂WP8.measNu n := by
+        rw [WP8.measNu, lintegral_prod _ hmH.aemeasurable,
+          lintegral_prod (fun x => WP8.aFun p f r x * WP8.bFun p f r x) hmab.aemeasurable]
+        refine lintegral_mono_ae ?_
+        filter_upwards [ae_torusMeasure_norm_eq_one n] with ξ hξ
+        have hξ' := WP8.norm_le_one_of_forall hξ
+        have hG : AnalyticOnNhd ℂ (WP8.dilSlice f r ξ) bidisc :=
+          (WP8.analyticOnNhd_dilSlice hf hr hξ').mono (ball_subset_ball h1r.le)
+        refine lintegral_mono_ae ?_
+        filter_upwards [ae_restrict_mem WP8.measurableSet_boxK,
+          ae_restrict_of_ae (ae_hq_eq_zero_of_eq_zero (p / 2) hG)] with z hz hgood
+        exact WP8.enorm_hPow_le hf hr (x := (ξ, z)) hξ' hz hgood
+    _ ≤ _ := ENNReal.lintegral_mul_le_Lp_mul_Lq _ Real.HolderConjugate.two_two
+        (WP8.measurable_aFun p hf r).aemeasurable (WP8.measurable_bFun p hf r).aemeasurable
+
+/-- Step B: `L(r) = ∫_{𝕋ⁿ × K} |H(r z, r ξ)| → 0` as `r → 1⁻`. -/
+theorem WP8.tendsto_lintegral_hPow {n : ℕ} {p : ℝ} (hp : 2 < p) {f : (Fin (n + 2) → ℂ) → ℂ}
+    (hf : AnalyticOnNhd ℂ f (polydisc (n + 2))) (hHp : hardyNormPow (n + 2) p f < ⊤)
+    (heq : bergmanNormPow (n + 2) p (diag f) = hardyNormPow (n + 2) p f) :
+    Tendsto (fun r : ℝ => ∫⁻ x, ‖(polydisc (n + 2)).indicator (WP8.hPow p f)
+      (WP8.ins (r • x.2) (r • x.1))‖ₑ ∂WP8.measNu n) (𝓝[<] 1) (𝓝 0) := by
+  set c := ENNReal.ofReal (2 / ((p / 2) ^ 2 * Real.log (10 / 9)))
+  set M := 1 + 9 * hardyNormPow (n + 2) p f
+  have hM : M ≠ ⊤ := ENNReal.add_ne_top.2 ⟨ENNReal.one_ne_top,
+    ENNReal.mul_ne_top (by norm_num) hHp.ne⟩
+  have hlim : Tendsto (fun r => (c * WP8.defectInt n p f r) ^ (1 / 2 : ℝ) * M ^ (1 / 2 : ℝ))
+      (𝓝[<] 1) (𝓝 0) := by
+    have h₁ := ENNReal.Tendsto.const_mul (a := c) (WP8.tendsto_defectInt hp.le hf hHp heq)
+      (Or.inr ENNReal.ofReal_ne_top)
+    have h₂ := ((ENNReal.continuous_rpow_const (y := 1 / 2)).tendsto _).comp h₁
+    have h₃ := ENNReal.Tendsto.mul_const (b := M ^ (1 / 2 : ℝ)) h₂
+      (Or.inr (ENNReal.rpow_ne_top_of_nonneg (by norm_num) hM))
+    rw [mul_zero, ENNReal.zero_rpow_of_pos (by norm_num), zero_mul] at h₃
+    exact h₃
+  refine tendsto_of_tendsto_of_tendsto_of_le_of_le' tendsto_const_nhds hlim
+    (Eventually.of_forall fun _ => zero_le) ?_
+  filter_upwards [Ioo_mem_nhdsLT (show (1 / 2 : ℝ) < 1 by norm_num)] with r hr
+  have hr' : r ∈ Ioo (0 : ℝ) 1 := ⟨by linarith [hr.1], hr.2⟩
+  refine (WP8.lintegral_hPow_le hf hr').trans ?_
+  gcongr
+  · exact WP8.lintegral_aFun_le hp hf hr
+  · exact WP8.lintegral_bFun_le hp hf hr'
+
+/-- Monotone torus means of `ξ ↦ H(r z, ξ)`: `∫ |H(r z, σ ξ)| ≤ ∫ |H(r z, r ξ)|` for `σ ≤ r`. -/
+theorem WP8.lintegral_hPow_mono {n : ℕ} (p : ℝ) {f : (Fin (n + 2) → ℂ) → ℂ}
+    (hf : AnalyticOnNhd ℂ f (polydisc (n + 2))) {σ r : ℝ} (hσ : 0 ≤ σ) (hσr : σ ≤ r)
+    (hr : r < 1) :
+    ∫⁻ x, ‖(polydisc (n + 2)).indicator (WP8.hPow p f) (WP8.ins (r • x.2) (σ • x.1))‖ₑ
+        ∂WP8.measNu n ≤
+      ∫⁻ x, ‖(polydisc (n + 2)).indicator (WP8.hPow p f) (WP8.ins (r • x.2) (r • x.1))‖ₑ
+        ∂WP8.measNu n := by
+  have hr0 : 0 ≤ r := hσ.trans hσr
+  rw [WP8.measNu,
+    lintegral_prod_symm _ (WP8.measurable_indicator_insSmul (WP8.analyticOnNhd_hPow p hf) r σ
+      |>.enorm.aemeasurable),
+    lintegral_prod_symm _ (WP8.measurable_indicator_insSmul (WP8.analyticOnNhd_hPow p hf) r r
+      |>.enorm.aemeasurable)]
+  refine lintegral_mono_ae ?_
+  filter_upwards [ae_restrict_mem WP8.measurableSet_boxK] with z hz
+  have hrz : r • z ∈ ball (0 : ℂ × ℂ) 1 := by
+    rw [mem_ball_zero_iff, norm_smul, Real.norm_eq_abs, abs_of_nonneg hr0]
+    nlinarith [WP8.norm_le_of_mem_boxK hz, norm_nonneg z]
+  have han : AnalyticOnNhd ℂ (fun η => WP8.hPow p f (WP8.ins (r • z) η)) (ball 0 1) :=
+    WP8.analyticOnNhd_comp_of_mapsTo (WP8.analyticOnNhd_hPow p hf)
+      (fun _ => WP8.analyticAt_ins analyticAt_const analyticAt_id)
+      fun η hη => WP8.ins_mem_ball hrz (mem_ball_zero_iff.1 hη)
+  have hmono := torus_mean_mono han le_rfl (s := fun _ => σ) (t := fun _ => r) (fun _ => hσ)
+    (fun _ => hσr) (fun _ => hr)
+  have e : ∀ (a : ℝ), a < 1 → 0 ≤ a →
+      ∫⁻ ξ, ‖(polydisc (n + 2)).indicator (WP8.hPow p f) (WP8.ins (r • (ξ, z).2) (a • (ξ, z).1))‖ₑ
+        ∂torusMeasure n =
+      ∫⁻ ξ, ‖WP8.hPow p f (WP8.ins (r • z) fun j => (a : ℂ) * ξ j)‖ₑ ^ (1 : ℝ) ∂torusMeasure n := by
+    intro a ha1 ha0
+    refine lintegral_congr_ae ?_
+    filter_upwards [ae_torusMeasure_norm_eq_one n] with ξ hξ
+    rw [indicator_of_mem (WP8.ins_smul_mem_polydisc hr0 hr.le ha0 ha1 hz
+      (WP8.norm_le_one_of_forall hξ)), ENNReal.rpow_one]
+    rfl
+  rw [e σ (hσr.trans_lt hr) hσ, e r hr hr0]
+  exact hmono
+
+/-- Fatou: `∫_{𝕋ⁿ × K} |H(z, σ ξ)| = 0` for every `0 ≤ σ < 1`. -/
+theorem WP8.lintegral_hPow_eq_zero {n : ℕ} {p : ℝ} (hp : 2 < p) {f : (Fin (n + 2) → ℂ) → ℂ}
+    (hf : AnalyticOnNhd ℂ f (polydisc (n + 2))) (hHp : hardyNormPow (n + 2) p f < ⊤)
+    (heq : bergmanNormPow (n + 2) p (diag f) = hardyNormPow (n + 2) p f) {σ : ℝ}
+    (hσ : σ ∈ Ioo (0 : ℝ) 1) :
+    ∫⁻ x, ‖(polydisc (n + 2)).indicator (WP8.hPow p f) (WP8.ins x.2 (σ • x.1))‖ₑ
+      ∂WP8.measNu n = 0 := by
+  set F : ℝ → (Fin n → ℂ) × (ℂ × ℂ) → ℝ≥0∞ := fun r x =>
+    ‖(polydisc (n + 2)).indicator (WP8.hPow p f) (WP8.ins (r • x.2) (σ • x.1))‖ₑ
+  have hlim : ∀ᵐ x ∂WP8.measNu n, Tendsto (fun r => F r x) (𝓝[<] 1)
+      (𝓝 ‖(polydisc (n + 2)).indicator (WP8.hPow p f) (WP8.ins x.2 (σ • x.1))‖ₑ) := by
+    filter_upwards [WP8.ae_measNu n] with x hx
+    have hy : WP8.ins ((1 : ℝ) • x.2) (σ • x.1) ∈ polydisc (n + 2) :=
+      WP8.ins_smul_mem_polydisc zero_le_one le_rfl hσ.1.le hσ.2 hx.2
+        (WP8.norm_le_one_of_forall hx.1)
+    rw [one_smul] at hy
+    have hc : ContinuousAt ((polydisc (n + 2)).indicator (WP8.hPow p f))
+        (WP8.ins x.2 (σ • x.1)) := by
+      refine (WP8.analyticOnNhd_hPow p hf _ hy).continuousAt.congr ?_
+      filter_upwards [isOpen_ball.mem_nhds hy] with y hy' using (indicator_of_mem hy' _).symm
+    have hcφ : Continuous fun r : ℝ => WP8.ins (r • x.2) (σ • x.1) :=
+      WP8.continuous_ins.comp ((continuous_id.smul continuous_const).prodMk continuous_const)
+    have hφ : Tendsto (fun r : ℝ => WP8.ins (r • x.2) (σ • x.1)) (𝓝 1)
+        (𝓝 (WP8.ins x.2 (σ • x.1))) := by
+      simpa only [one_smul] using hcφ.tendsto 1
+    exact ((continuous_enorm.tendsto _).comp (hc.tendsto.comp hφ)).mono_left nhdsWithin_le_nhds
+  have hL := WP8.tendsto_lintegral_hPow hp hf hHp heq
+  refine le_antisymm ?_ zero_le
+  calc ∫⁻ x, ‖(polydisc (n + 2)).indicator (WP8.hPow p f) (WP8.ins x.2 (σ • x.1))‖ₑ
+        ∂WP8.measNu n
+      = ∫⁻ x, liminf (fun r => F r x) (𝓝[<] 1) ∂WP8.measNu n :=
+        lintegral_congr_ae (hlim.mono fun _ hx => hx.liminf_eq.symm)
+    _ ≤ liminf (fun r => ∫⁻ x, F r x ∂WP8.measNu n) (𝓝[<] 1) :=
+        lintegral_liminf_le' fun r =>
+          (WP8.measurable_indicator_insSmul (WP8.analyticOnNhd_hPow p hf) r σ).enorm.aemeasurable
+    _ ≤ liminf (fun r : ℝ => ∫⁻ x, ‖(polydisc (n + 2)).indicator (WP8.hPow p f)
+          (WP8.ins (r • x.2) (r • x.1))‖ₑ ∂WP8.measNu n) (𝓝[<] 1) := by
+        refine liminf_le_liminf ?_
+        filter_upwards [Ioo_mem_nhdsLT hσ.2] with r hr
+        exact WP8.lintegral_hPow_mono p hf hσ.1.le hr.1.le hr.2
+    _ = 0 := hL.liminf_eq
+
+/-- The box argument: `H(z, σ ξ) = 0` for `z ∈ U`, `ξ ∈ 𝕋ⁿ`, `0 < σ < 1`. -/
+theorem WP8.hPow_ins_smul_eq_zero {n : ℕ} {p : ℝ} (hp : 2 < p) {f : (Fin (n + 2) → ℂ) → ℂ}
+    (hf : AnalyticOnNhd ℂ f (polydisc (n + 2))) (hHp : hardyNormPow (n + 2) p f < ⊤)
+    (heq : bergmanNormPow (n + 2) p (diag f) = hardyNormPow (n + 2) p f) {σ : ℝ}
+    (hσ : σ ∈ Ioo (0 : ℝ) 1) {z : ℂ × ℂ} (hz : z ∈ WP8.boxU) {ξ : Fin n → ℂ}
+    (hξ : ∀ j, ‖ξ j‖ = 1) : WP8.hPow p f (WP8.ins z (σ • ξ)) = 0 := by
+  by_contra hne
+  have hH := WP8.analyticOnNhd_hPow p hf
+  have hmeas : Measurable fun x : (Fin n → ℂ) × (ℂ × ℂ) =>
+      ‖(polydisc (n + 2)).indicator (WP8.hPow p f) (WP8.ins x.2 (σ • x.1))‖ₑ := by
+    simpa using (WP8.measurable_indicator_insSmul (n := n) hH 1 σ).enorm
+  have hae := (lintegral_eq_zero_iff hmeas).1 (WP8.lintegral_hPow_eq_zero hp hf hHp heq hσ)
+  have hcont : Continuous fun x : (Fin n → ℂ) × (ℂ × ℂ) => WP8.ins x.2 (σ • x.1) := by
+    simpa using WP8.continuous_insSmul (n := n) 1 σ
+  set O : Set ((Fin n → ℂ) × (ℂ × ℂ)) :=
+    ((fun x => WP8.ins x.2 (σ • x.1)) ⁻¹' (polydisc (n + 2) ∩ WP8.hPow p f ⁻¹' {0}ᶜ)) ∩
+      (univ ×ˢ WP8.boxU)
+  have hO : IsOpen O := ((hH.continuousOn.isOpen_inter_preimage isOpen_ball
+    isOpen_compl_singleton).preimage hcont).inter (isOpen_univ.prod WP8.isOpen_boxU)
+  have hy : WP8.ins z (σ • ξ) ∈ polydisc (n + 2) := by
+    simpa using WP8.ins_smul_mem_polydisc zero_le_one le_rfl hσ.1.le hσ.2
+      (WP8.boxU_subset_boxK hz) (WP8.norm_le_one_of_forall hξ)
+  obtain ⟨u, v, hu, hv, hξu, hzv, huv⟩ := isOpen_prod_iff.1 hO ξ z ⟨⟨hy, hne⟩, mem_univ _, hz⟩
+  have hvU : v ⊆ WP8.boxU := fun w hw => (huv (show (ξ, w) ∈ u ×ˢ v from ⟨hξu, hw⟩)).2.2
+  have hpos : 0 < WP8.measNu n (u ×ˢ v) := by
+    rw [WP8.measNu, Measure.prod_prod, Measure.restrict_apply hv.measurableSet,
+      inter_eq_left.2 (hvU.trans WP8.boxU_subset_boxK)]
+    exact ENNReal.mul_pos (torusMeasure_pos_of_isOpen hu ⟨ξ, hξu, hξ⟩).ne'
+      (diskMeasure_prod_pos_of_isOpen hv (hvU.trans WP8.boxU_subset_bidisc) ⟨z, hzv⟩).ne'
+  refine hpos.ne' (measure_mono_null (fun x hx => ?_) (ae_iff.1 hae))
+  have hxO := huv hx
+  simp only [mem_ofPred_eq, Pi.zero_apply, enorm_eq_zero]
+  rw [indicator_of_mem hxO.1.1]
+  exact hxO.1.2
+
+/-- `H(z, ·) ≡ 0` on `𝔻ⁿ` for `z ∈ U` (`‖H(z,·)‖_{H¹} = 0`). -/
+theorem WP8.hPow_ins_eq_zero {n : ℕ} {p : ℝ} (hp : 2 < p) {f : (Fin (n + 2) → ℂ) → ℂ}
+    (hf : AnalyticOnNhd ℂ f (polydisc (n + 2))) (hHp : hardyNormPow (n + 2) p f < ⊤)
+    (heq : bergmanNormPow (n + 2) p (diag f) = hardyNormPow (n + 2) p f) {z : ℂ × ℂ}
+    (hz : z ∈ WP8.boxU) : ∀ ξ ∈ polydisc n, WP8.hPow p f (WP8.ins z ξ) = 0 := by
+  have han : AnalyticOnNhd ℂ (fun ξ => WP8.hPow p f (WP8.ins z ξ)) (polydisc n) :=
+    WP8.analyticOnNhd_comp_of_mapsTo (WP8.analyticOnNhd_hPow p hf)
+      (fun _ => WP8.analyticAt_ins analyticAt_const analyticAt_id)
+      fun ξ hξ => WP8.ins_mem_ball (WP8.boxU_subset_bidisc hz) (mem_ball_zero_iff.1 hξ)
+  have h0 : hardyNormPow n 1 (fun ξ => WP8.hPow p f (WP8.ins z ξ)) = 0 := by
+    refine le_antisymm (iSup₂_le fun σ hσ => ?_) zero_le
+    refine le_of_eq ((lintegral_congr_ae ?_).trans lintegral_zero)
+    filter_upwards [ae_torusMeasure_norm_eq_one n] with ξ hξ
+    rw [WP8.hPow_ins_smul_eq_zero hp hf hHp heq hσ hz hξ, enorm_zero,
+      ENNReal.zero_rpow_of_pos one_pos]
+  exact fun ξ hξ => eqOn_zero_of_hardyNormPow_eq_zero han one_pos h0 hξ
+
+/-- Step B: `H = h f^N ≡ 0` on the polydisc (identity theorem). -/
+theorem WP8.hPow_eqOn_zero {n : ℕ} {p : ℝ} (hp : 2 < p) {f : (Fin (n + 2) → ℂ) → ℂ}
+    (hf : AnalyticOnNhd ℂ f (polydisc (n + 2))) (hHp : hardyNormPow (n + 2) p f < ⊤)
+    (heq : bergmanNormPow (n + 2) p (diag f) = hardyNormPow (n + 2) p f) :
+    EqOn (WP8.hPow p f) 0 (polydisc (n + 2)) := by
+  set y₀ : Fin (n + 2) → ℂ := WP8.ins ((1 / 4 : ℂ), (-1 / 4 : ℂ)) 0
+  have hy₀ : y₀ ∈ polydisc (n + 2) :=
+    WP8.ins_mem_ball (WP8.boxU_subset_bidisc WP8.center_mem_boxU) (by simp)
+  have hc : Continuous fun y : Fin (n + 2) → ℂ => ((y 0, y 1), Fin.tail (Fin.tail y)) :=
+    ((continuous_apply 0).prodMk (continuous_apply 1)).prodMk
+      (continuous_pi fun i => continuous_apply _)
+  have hW : IsOpen ((fun y : Fin (n + 2) → ℂ => ((y 0, y 1), Fin.tail (Fin.tail y))) ⁻¹'
+      (WP8.boxU ×ˢ polydisc n)) := (WP8.isOpen_boxU.prod isOpen_ball).preimage hc
+  have hev : WP8.hPow p f =ᶠ[𝓝 y₀] 0 := by
+    filter_upwards [hW.mem_nhds ⟨WP8.center_mem_boxU, by simp [y₀]⟩] with y hy
+    rw [← WP8.ins_eta y]
+    exact WP8.hPow_ins_eq_zero hp hf hHp heq hy.1 _ hy.2
+  exact (WP8.analyticOnNhd_hPow p hf).eqOn_zero_of_preconnected_of_eventuallyEq_zero
+    (convex_ball _ _).isPreconnected hy₀ hev
 
 /-- Steps A–B: for an extremal, `h` (built from `z₀, z₁`) vanishes identically. -/
 theorem hPair_eq_zero_of_eq {n : ℕ} {p : ℝ} (hp : 2 < p) {f : (Fin (n + 2) → ℂ) → ℂ}
     (hf : AnalyticOnNhd ℂ f (polydisc (n + 2))) (hHp : hardyNormPow (n + 2) p f < ⊤)
     (heq : bergmanNormPow (n + 2) p (diag f) = hardyNormPow (n + 2) p f) :
     ∀ z ∈ polydisc (n + 2), hPair (p / 2) f z = 0 := by
-  sorry
+  intro z hz
+  have hH := WP8.hPow_eqOn_zero hp hf hHp heq
+  by_cases hfz : ∃ y₀ ∈ polydisc (n + 2), f y₀ ≠ 0
+  · obtain ⟨y₀, hy₀, hne⟩ := hfz
+    have hev : hPair (p / 2) f =ᶠ[𝓝 y₀] 0 := by
+      filter_upwards [(hf.continuousOn.isOpen_inter_preimage isOpen_ball
+        isOpen_compl_singleton).mem_nhds ⟨hy₀, hne⟩] with y hy
+      have h := hH hy.1
+      simp only [WP8.hPow, Pi.zero_apply, mul_eq_zero] at h
+      exact h.resolve_right (pow_ne_zero _ hy.2)
+    exact (analyticOnNhd_hPair _ hf).eqOn_zero_of_preconnected_of_eventuallyEq_zero
+      (convex_ball _ _).isPreconnected hy₀ hev hz
+  · push Not at hfz
+    have hf0 : f =ᶠ[𝓝 z] 0 := Filter.eventually_of_mem (isOpen_ball.mem_nhds hz) hfz
+    rw [WP8.hPair_eq_fderiv _ hf hz, hf0.fderiv_eq, hfz z hz]
+    simp
 
-/-- **Theorem 3.2**, inequality `(eq:maindbound)`; valid for all `2 ≤ p`. -/
-theorem polydisc_bergman_le_hardy {d : ℕ} (hd : 2 ≤ d) {p : ℝ} (hp : 2 ≤ p)
-    {f : (Fin d → ℂ) → ℂ} (hf : AnalyticOnNhd ℂ f (polydisc d)) :
-    bergmanNormPow d p (diag f) ≤ hardyNormPow d p f := by
-  sorry
+/-! ## Steps C–D: permutations, rigidity in slices and propagation of zeros -/
+
+theorem WP8.ins_tail_tail_eq_update {n : ℕ} (a b : ℂ) (v : Fin (n + 2) → ℂ) :
+    WP8.ins (a, b) (Fin.tail (Fin.tail v)) = Function.update (Function.update v 0 a) 1 b := by
+  funext i
+  refine Fin.cases ?_ (fun j => Fin.cases ?_ (fun k => ?_) j) i
+  · simp [WP8.ins]
+  · simp [WP8.ins]
+  · have h1 : (k.succ.succ : Fin (n + 2)) ≠ 1 := by
+      rw [Ne, Fin.ext_iff]
+      simp
+    simp [WP8.ins, Fin.tail, h1]
+
+/-- Rigidity (Lemma 2.5) in the slices `(z₀, z₁)`: if `hPair q g ≡ 0`, zeros of `g` propagate
+along the diagonal of the slice through them. -/
+theorem WP8.zero_propagate {n : ℕ} {q : ℝ} (hq1 : 1 < q) {g : (Fin (n + 2) → ℂ) → ℂ}
+    (hg : AnalyticOnNhd ℂ g (polydisc (n + 2)))
+    (hh : ∀ z ∈ polydisc (n + 2), hPair q g z = 0) {z : Fin (n + 2) → ℂ}
+    (hz : z ∈ polydisc (n + 2)) (h0 : g z = 0) {w : ℂ} (hw : w ∈ unitDisc) :
+    g (Function.update (Function.update z 0 w) 1 w) = 0 := by
+  set ξ := Fin.tail (Fin.tail z)
+  have hz' : WP8.ins (z 0, z 1) ξ ∈ polydisc (n + 2) := by rwa [WP8.ins_eta z]
+  have hξ : ‖ξ‖ < 1 := mem_ball_zero_iff.1 (WP8.mem_ball_of_ins_mem_ball hz').2
+  have hS : AnalyticOnNhd ℂ (fun x : ℂ × ℂ => g (WP8.ins x ξ)) bidisc :=
+    WP8.analyticOnNhd_comp_of_mapsTo hg (fun _ => WP8.analyticAt_ins analyticAt_id analyticAt_const)
+      fun x hx => WP8.ins_mem_ball hx hξ
+  have hhS : ∀ x ∈ bidisc, hq q (fun x => g (WP8.ins x ξ)) x = 0 := fun x hx => by
+    rw [← WP8.hPair_ins]
+    exact hh _ (WP8.ins_mem_ball hx hξ)
+  rcases rigidity hq1 hS hhS with hdiag | hnz
+  · rw [← WP8.ins_tail_tail_eq_update]
+    exact hdiag w hw
+  · exact absurd (by rw [WP8.ins_eta z]; exact h0) (hnz _ (WP8.mem_ball_of_ins_mem_ball hz').1)
+
+theorem WP8.comp_perm_mem_polydisc {d : ℕ} (σ : Equiv.Perm (Fin d)) {z : Fin d → ℂ}
+    (hz : z ∈ polydisc d) : z ∘ σ ∈ polydisc d := by
+  rw [mem_ball_zero_iff] at hz ⊢
+  exact (pi_norm_lt_iff zero_lt_one).2 fun i => (norm_le_pi_norm z (σ i)).trans_lt hz
+
+theorem WP8.analyticOnNhd_comp_perm {d : ℕ} (σ : Equiv.Perm (Fin d)) {f : (Fin d → ℂ) → ℂ}
+    (hf : AnalyticOnNhd ℂ f (polydisc d)) :
+    AnalyticOnNhd ℂ (fun z => f (z ∘ σ)) (polydisc d) :=
+  WP8.analyticOnNhd_comp_of_mapsTo hf (fun e => AnalyticAt.pi fun i =>
+    (ContinuousLinearMap.proj (R := ℂ) (φ := fun _ : Fin d => ℂ) (σ i)).analyticAt e)
+    fun _ hz => WP8.comp_perm_mem_polydisc σ hz
+
+/-- Step C: the propagation of zeros along the pair of variables `(0, j)`. -/
+theorem WP8.zero_propagate_pair {n : ℕ} {p : ℝ} (hp : 2 < p) {f : (Fin (n + 2) → ℂ) → ℂ}
+    (hf : AnalyticOnNhd ℂ f (polydisc (n + 2))) (hHp : hardyNormPow (n + 2) p f < ⊤)
+    (heq : bergmanNormPow (n + 2) p (diag f) = hardyNormPow (n + 2) p f) {j : Fin (n + 2)}
+    (hj : j ≠ 0) {y : Fin (n + 2) → ℂ} (hy : y ∈ polydisc (n + 2)) (h0 : f y = 0) {w : ℂ}
+    (hw : w ∈ unitDisc) : f (Function.update (Function.update y 0 w) j w) = 0 := by
+  set σ := Equiv.swap (1 : Fin (n + 2)) j
+  have hσσ : ∀ i, σ (σ i) = i := Equiv.swap_apply_self _ _
+  have hσ0 : σ 0 = 0 := Equiv.swap_apply_of_ne_of_ne (by simp) hj.symm
+  have hg := WP8.analyticOnNhd_comp_perm σ hf
+  have hgH : hardyNormPow (n + 2) p (fun z => f (z ∘ σ)) < ⊤ := by
+    rwa [hardyNormPow_comp_perm]
+  have hgeq : bergmanNormPow (n + 2) p (diag fun z => f (z ∘ σ)) =
+      hardyNormPow (n + 2) p (fun z => f (z ∘ σ)) := by
+    rw [hardyNormPow_comp_perm]
+    exact heq
+  have hh := hPair_eq_zero_of_eq hp hg hgH hgeq
+  have h0' : f ((y ∘ σ) ∘ σ) = 0 := by
+    have e : (y ∘ σ) ∘ σ = y := funext fun i => congrArg y (hσσ i)
+    rw [e, h0]
+  have h := WP8.zero_propagate (by linarith : 1 < p / 2) hg hh
+    (WP8.comp_perm_mem_polydisc σ hy) h0' hw
+  convert h using 2
+  funext i
+  simp only [Function.comp_apply, Function.update_apply]
+  by_cases hi0 : i = 0
+  · subst hi0
+    simp [hσ0, hj.symm]
+  · by_cases hij : i = j
+    · subst hij
+      simp [σ]
+    · have h1 : σ i ≠ 1 := fun h => hij (by rw [← hσσ i, h]; exact Equiv.swap_apply_left _ _)
+      have h2 : σ i ≠ 0 := fun h => hi0 (by rw [← hσσ i, h, hσ0])
+      simp [hi0, hij, h1, h2, hσσ]
+
+/-- Step D: propagation of a zero to the diagonal. -/
+theorem WP8.diag_eq_zero_of_eq_zero {n : ℕ} {f : (Fin (n + 2) → ℂ) → ℂ}
+    (hprop : ∀ j : Fin (n + 2), j ≠ 0 → ∀ y ∈ polydisc (n + 2), f y = 0 → ∀ w ∈ unitDisc,
+      f (Function.update (Function.update y 0 w) j w) = 0)
+    {y : Fin (n + 2) → ℂ} (hy : y ∈ polydisc (n + 2)) (h0 : f y = 0) {w : ℂ}
+    (hw : w ∈ unitDisc) : f (fun _ => w) = 0 := by
+  have hwn : ‖w‖ < 1 := mem_ball_zero_iff.1 hw
+  have hyn : ∀ i, ‖y i‖ < 1 := fun i => (norm_le_pi_norm y i).trans_lt (mem_ball_zero_iff.1 hy)
+  set Y : ℕ → Fin (n + 2) → ℂ := fun m i => if (i : ℕ) ≤ m then w else y i
+  have hY : ∀ m, Y m ∈ polydisc (n + 2) := fun m => by
+    rw [mem_ball_zero_iff]
+    refine (pi_norm_lt_iff zero_lt_one).2 fun i => ?_
+    simp only [Y]
+    split_ifs
+    · exact hwn
+    · exact hyn i
+  have key : ∀ m, 1 ≤ m → m ≤ n + 1 → f (Y m) = 0 := by
+    intro m hm1
+    induction m, hm1 using Nat.le_induction with
+    | base =>
+      intro _
+      have e : Y 1 = Function.update (Function.update y 0 w) 1 w := by
+        funext i
+        simp only [Y, Function.update_apply, Fin.ext_iff, Fin.val_one, Fin.val_zero]
+        split_ifs <;> first | rfl | (exfalso; omega)
+      rw [e]
+      exact hprop 1 (by simp) y hy h0 w hw
+    | succ m hm ih =>
+      intro hmn
+      have e : Y (m + 1) = Function.update (Function.update (Y m) 0 w) ⟨m + 1, by omega⟩ w := by
+        funext i
+        simp only [Y, Function.update_apply, Fin.ext_iff, Fin.val_zero]
+        split_ifs <;> first | rfl | (exfalso; omega)
+      rw [e]
+      exact hprop _ (by rw [Ne, Fin.ext_iff]; simp) _ (hY m) (ih (by omega)) w hw
+  have e : Y (n + 1) = fun _ => w := by
+    funext i
+    simp only [Y, if_pos (Nat.lt_succ_iff.1 i.2)]
+  rw [← e]
+  exact key (n + 1) (by omega) le_rfl
 
 /-- Extremals for `p > 2` have no zeros in the polydisc. -/
 theorem ne_zero_of_polydisc_eq {d : ℕ} (hd : 2 ≤ d) {p : ℝ} (hp : 2 < p)
     {f : (Fin d → ℂ) → ℂ} (hf : AnalyticOnNhd ℂ f (polydisc d)) (hHp : hardyNormPow d p f < ⊤)
     (heq : bergmanNormPow d p (diag f) = hardyNormPow d p f) (hne : ¬ EqOn f 0 (polydisc d)) :
     ∀ z ∈ polydisc d, f z ≠ 0 := by
-  sorry
+  obtain ⟨n, rfl⟩ : ∃ n, d = n + 2 := ⟨d - 2, by omega⟩
+  intro y hy h0
+  have hdiag : ∀ w ∈ unitDisc, diag f w = 0 := fun w hw =>
+    WP8.diag_eq_zero_of_eq_zero (fun _ hj _ hy' h0' _ hw' =>
+      WP8.zero_propagate_pair hp hf hHp heq hj hy' h0' hw') hy h0 hw
+  have hB : bergmanNormPow (n + 2) p (diag f) = 0 := by
+    rw [bergmanNormPow]
+    refine (lintegral_congr_ae ?_).trans lintegral_zero
+    filter_upwards [ae_weightedDiskMeasure_mem] with w hw
+    rw [hdiag w hw, enorm_zero, ENNReal.zero_rpow_of_pos (by linarith)]
+  exact hne (eqOn_zero_of_hardyNormPow_eq_zero hf (by linarith) (heq ▸ hB))
+
+/-! ## The equality cases -/
+
+theorem WP8.enorm_exp_ofReal_mul_rpow (c : ℝ) (u : ℂ) (s : ℝ) :
+    ‖exp ((c : ℂ) * u)‖ₑ ^ s = ‖exp u‖ₑ ^ (c * s) := by
+  rw [← ofReal_norm, ← ofReal_norm, norm_exp, norm_exp, re_ofReal_mul,
+    ENNReal.ofReal_rpow_of_pos (Real.exp_pos _), ENNReal.ofReal_rpow_of_pos (Real.exp_pos _),
+    ← Real.exp_mul, ← Real.exp_mul]
+  ring_nf
+
+theorem WP8.smul_mem_polydisc {d : ℕ} {r : ℝ} (hr : r ∈ Ioo (0 : ℝ) 1) {z : Fin d → ℂ}
+    (hz : ‖z‖ ≤ 1) : r • z ∈ polydisc d := by
+  rw [mem_ball_zero_iff, norm_smul, Real.norm_eq_abs, abs_of_pos hr.1]
+  calc r * ‖z‖ ≤ r * 1 := mul_le_mul_of_nonneg_left hz hr.1.le
+    _ < 1 := by linarith [hr.2]
+
+theorem WP8.const_mem_polydisc {d : ℕ} {w : ℂ} (hw : w ∈ unitDisc) :
+    (fun _ : Fin d => w) ∈ polydisc d := by
+  rw [mem_ball_zero_iff] at hw ⊢
+  exact (pi_norm_lt_iff zero_lt_one).2 fun _ => hw
+
+/-- Hardy norms only depend on `|f|^p` on the polydisc. -/
+theorem WP8.hardyNormPow_eq_of_enorm_rpow_eq {d : ℕ} {p s : ℝ} {f g : (Fin d → ℂ) → ℂ}
+    (h : ∀ z ∈ polydisc d, ‖f z‖ₑ ^ p = ‖g z‖ₑ ^ s) : hardyNormPow d p f = hardyNormPow d s g := by
+  unfold hardyNormPow
+  refine iSup_congr fun r => iSup_congr fun hr => lintegral_congr_ae ?_
+  filter_upwards [WP8.ae_torusMeasure_norm_le d] with z hz
+  exact h _ (WP8.smul_mem_polydisc hr hz)
+
+theorem WP8.bergmanNormPow_eq_of_enorm_rpow_eq {k : ℕ} {p s : ℝ} {g₁ g₂ : ℂ → ℂ}
+    (h : ∀ w ∈ unitDisc, ‖g₁ w‖ₑ ^ p = ‖g₂ w‖ₑ ^ s) :
+    bergmanNormPow k p g₁ = bergmanNormPow k s g₂ := by
+  unfold bergmanNormPow
+  refine lintegral_congr_ae ?_
+  filter_upwards [ae_weightedDiskMeasure_mem] with w hw using h w hw
 
 /-- **Theorem 3.2**, equality cases (`2 < p`).  The nonvanishing clause is implied by the
 logarithm clause; it is kept for fidelity with the paper. -/
@@ -1983,7 +10630,44 @@ theorem polydisc_bergman_eq_hardy_iff {d : ℕ} (hd : 2 ≤ d) {p : ℝ} (hp : 2
           ∃ ℓ : (Fin d → ℂ) → ℂ, AnalyticOnNhd ℂ ℓ (polydisc d) ∧
             (∀ z ∈ polydisc d, exp (ℓ z) = divDiff a z) ∧
             ∀ z ∈ polydisc d, f z = exp (((2 / p : ℝ) : ℂ) * ℓ z) := by
-  sorry
+  have hp0 : 0 < p := by linarith
+  constructor
+  · intro heq
+    by_cases h0 : EqOn f 0 (polydisc d)
+    · exact Or.inl h0
+    right
+    have hnz := ne_zero_of_polydisc_eq hd hp hf hHp heq h0
+    obtain ⟨lam, hlam, hexp⟩ := exists_analytic_log isOpen_ball (convex_ball 0 1) hf hnz
+    set F : (Fin d → ℂ) → ℂ := fun z => exp (((p / 2 : ℝ) : ℂ) * lam z)
+    have hF : AnalyticOnNhd ℂ F (polydisc d) := fun z hz =>
+      analyticAt_cexp.comp (analyticAt_const.mul (hlam z hz))
+    have hFf : ∀ z ∈ polydisc d, ‖F z‖ₑ ^ (2 : ℝ) = ‖f z‖ₑ ^ p := fun z hz => by
+      rw [WP8.enorm_exp_ofReal_mul_rpow, hexp z hz]
+      ring_nf
+    have hH : hardyNormPow d 2 F = hardyNormPow d p f := WP8.hardyNormPow_eq_of_enorm_rpow_eq hFf
+    have hB : bergmanNormPow d 2 (diag F) = bergmanNormPow d p (diag f) :=
+      WP8.bergmanNormPow_eq_of_enorm_rpow_eq fun w hw => hFf _ (WP8.const_mem_polydisc hw)
+    obtain ⟨a, ha, haB, hFa⟩ := (rudin_polydisc_eq_iff hd hF (hH ▸ hHp)).1 (by rw [hB, hH, heq])
+    refine ⟨a, ha, haB, fun z hz => ?_, fun z => ((p / 2 : ℝ) : ℂ) * lam z,
+      fun z hz => analyticAt_const.mul (hlam z hz), fun z hz => (hFa hz).symm ▸ rfl,
+      fun z hz => ?_⟩
+    · rw [← hFa hz]
+      exact exp_ne_zero _
+    · rw [← mul_assoc, ← ofReal_mul, show 2 / p * (p / 2) = 1 by field_simp, ofReal_one, one_mul,
+        hexp z hz]
+  · rintro (h0 | ⟨a, ha, -, -, ℓ, -, hexp, hfeq⟩)
+    · have hfz : ∀ z ∈ polydisc d, ‖f z‖ₑ ^ p = ‖(0 : ℂ)‖ₑ ^ p := fun z hz => by
+        rw [h0 hz, Pi.zero_apply]
+      rw [WP8.hardyNormPow_eq_of_enorm_rpow_eq (g := fun _ => 0) hfz,
+        WP8.bergmanNormPow_eq_of_enorm_rpow_eq (g₁ := diag f) (g₂ := fun _ => 0) fun w hw =>
+          hfz _ (WP8.const_mem_polydisc hw)]
+      simp [hardyNormPow, bergmanNormPow, ENNReal.zero_rpow_of_pos hp0]
+    · have hfa : ∀ z ∈ polydisc d, ‖f z‖ₑ ^ p = ‖divDiff a z‖ₑ ^ (2 : ℝ) := fun z hz => by
+        rw [hfeq z hz, WP8.enorm_exp_ofReal_mul_rpow, hexp z hz, div_mul_cancel₀ _ hp0.ne']
+      rw [WP8.hardyNormPow_eq_of_enorm_rpow_eq hfa,
+        WP8.bergmanNormPow_eq_of_enorm_rpow_eq (g₁ := diag f) (g₂ := diag (divDiff a)) fun w hw =>
+          hfa _ (WP8.const_mem_polydisc hw)]
+      exact (hardyNormPow_divDiff hd ha).symm
 
 end RudinDiag
 
@@ -1991,7 +10675,7 @@ end -- noncomputable section
 
 end -- module section
 
-/-! ## Module `RudinDiag.Applications.Nikolskii` (SHA-256 `969743d272b618f0…`) -/
+/-! ## Module `RudinDiag.Applications.Nikolskii` (SHA-256 `884a2daf91f1aff8…`) -/
 
 section
 
@@ -2013,17 +10697,155 @@ open scoped ENNReal
 
 namespace RudinDiag
 
+/-! ### The homogeneous polynomial attached to `P` and `ζ` -/
+
+/-- `f(z₁,z₂) = ∑_{k ≤ n} c_k ζ^k z₁^k z₂^{n-k}`, homogeneous of degree `n`. -/
+private def nikHom_Nikolskii (P : Polynomial ℂ) (n : ℕ) (ζ : ℂ) (z : ℂ × ℂ) : ℂ :=
+  ∑ k ∈ Finset.range (n + 1), P.coeff k * ζ ^ k * z.1 ^ k * z.2 ^ (n - k)
+
+private theorem analyticOnNhd_nikHom_Nikolskii (P : Polynomial ℂ) (n : ℕ) (ζ : ℂ) (s : Set (ℂ × ℂ)) :
+    AnalyticOnNhd ℂ (nikHom_Nikolskii P n ζ) s := by
+  intro z _
+  exact Finset.analyticAt_fun_sum _ fun k _ =>
+    ((analyticAt_const.mul analyticAt_const).mul (analyticAt_fst.pow k)).mul
+      (analyticAt_snd.pow _)
+
+/-- `D f(w) = P(ζ) w^n`. -/
+private theorem diag₂_nikHom_Nikolskii {P : Polynomial ℂ} {n : ℕ} (hP : P.natDegree ≤ n) (ζ w : ℂ) :
+    diag₂ (nikHom_Nikolskii P n ζ) w = P.eval ζ * w ^ n := by
+  rw [Polynomial.eval_eq_sum_range' (Nat.lt_succ_of_le hP) ζ, Finset.sum_mul, diag₂, nikHom_Nikolskii]
+  refine Finset.sum_congr rfl fun k hk => ?_
+  have hk' : k ≤ n := Nat.lt_succ_iff.1 (Finset.mem_range.1 hk)
+  rw [mul_assoc, pow_mul_pow_sub w hk']
+
+/-- On a slice `z₂ = ξ ≠ 0`: `f(w, ξ) = ξ^n P(ζ ξ⁻¹ w)`. -/
+private theorem nikHom_slice_Nikolskii {P : Polynomial ℂ} {n : ℕ} (hP : P.natDegree ≤ n) (ζ : ℂ)
+    {ξ : ℂ} (hξ : ξ ≠ 0) (w : ℂ) :
+    nikHom_Nikolskii P n ζ (w, ξ) = ξ ^ n * P.eval (ζ * ξ⁻¹ * w) := by
+  rw [Polynomial.eval_eq_sum_range' (Nat.lt_succ_of_le hP), Finset.mul_sum, nikHom_Nikolskii]
+  refine Finset.sum_congr rfl fun k hk => ?_
+  have hk' : k ≤ n := Nat.lt_succ_iff.1 (Finset.mem_range.1 hk)
+  rw [pow_sub₀ ξ hξ hk', mul_pow, mul_pow, inv_pow]
+  ring
+
+/-- `∫_{𝕋²} |f|^p dm₂ = ∫_𝕋 |P|^p dm` (Tonelli and rotation invariance of `m`). -/
+private theorem lintegral_nikHom_Nikolskii {P : Polynomial ℂ} {n : ℕ} (hP : P.natDegree ≤ n) {ζ : ℂ}
+    (hζ : ‖ζ‖ = 1) (p : ℝ) :
+    ∫⁻ z, ‖nikHom_Nikolskii P n ζ z‖ₑ ^ p ∂torusMeasure₂ = ∫⁻ ξ, ‖P.eval ξ‖ₑ ^ p ∂circleMeasure := by
+  have hPc : Continuous fun ξ => P.eval ξ := P.continuous
+  have hmeas : Measurable fun z => ‖nikHom_Nikolskii P n ζ z‖ₑ ^ p := by
+    have : Continuous (nikHom_Nikolskii P n ζ) := by unfold nikHom_Nikolskii; fun_prop
+    exact (this.measurable.enorm).pow_const _
+  rw [lintegral_torusMeasure₂ hmeas.aemeasurable]
+  have hin : ∀ᵐ ξ ∂circleMeasure, ∫⁻ w, ‖nikHom_Nikolskii P n ζ (w, ξ)‖ₑ ^ p ∂circleMeasure =
+      ∫⁻ ξ, ‖P.eval ξ‖ₑ ^ p ∂circleMeasure := by
+    filter_upwards [ae_circleMeasure_norm_eq_one] with ξ hξ
+    have hξ0 : ξ ≠ 0 := by rintro rfl; simp at hξ
+    have hc : ‖ζ * ξ⁻¹‖ = 1 := by rw [norm_mul, norm_inv, hζ, hξ]; norm_num
+    have hm : Measurable fun w => ‖P.eval w‖ₑ ^ p := (hPc.measurable.enorm).pow_const _
+    calc ∫⁻ w, ‖nikHom_Nikolskii P n ζ (w, ξ)‖ₑ ^ p ∂circleMeasure
+        = ∫⁻ w, ‖P.eval (ζ * ξ⁻¹ * w)‖ₑ ^ p ∂circleMeasure := by
+          refine lintegral_congr fun w => ?_
+          rw [nikHom_slice_Nikolskii hP ζ hξ0, enorm_mul, enorm_pow, ← ofReal_norm, hξ]
+          simp
+      _ = ∫⁻ w, ‖P.eval w‖ₑ ^ p ∂(circleMeasure.map fun w => ζ * ξ⁻¹ * w) :=
+          (lintegral_map hm (measurable_const_mul _)).symm
+      _ = ∫⁻ ξ, ‖P.eval ξ‖ₑ ^ p ∂circleMeasure := by rw [circleMeasure_map_mul hc]
+  rw [lintegral_congr_ae hin, lintegral_const, measure_univ, mul_one]
+
+/-- `‖D f‖^p_{A^p} = |P(ζ)|^p / (np/2 + 1)`, by `(eq:binom)` with `d = 2`, `s = np/2`. -/
+private theorem bergmanNormPow_nikHom_Nikolskii {p : ℝ} (hp : 0 ≤ p) {n : ℕ} {P : Polynomial ℂ}
+    (hP : P.natDegree ≤ n) (ζ : ℂ) :
+    bergmanNormPow 2 p (diag₂ (nikHom_Nikolskii P n ζ)) =
+      ‖P.eval ζ‖ₑ ^ p * ENNReal.ofReal (1 / (n * p / 2 + 1)) := by
+  have hs : (0 : ℝ) ≤ n * p / 2 := by positivity
+  have hbin := lintegral_enorm_rpow_weightedDiskMeasure (d := 2) le_rfl
+    (s := n * p / 2) (by linarith)
+  have hG : Real.Gamma ((2 : ℕ) : ℝ) * Real.Gamma (1 + n * p / 2) /
+      Real.Gamma ((2 : ℕ) + n * p / 2) = 1 / (n * p / 2 + 1) := by
+    have h2 : ((2 : ℕ) : ℝ) + n * p / 2 = (1 + n * p / 2) + 1 := by push_cast; ring
+    have hpos : 0 < Real.Gamma (1 + n * p / 2) := Real.Gamma_pos_of_pos (by linarith)
+    rw [h2, Real.Gamma_add_one (by linarith), Nat.cast_ofNat, Real.Gamma_two]
+    field_simp
+    ring
+  rw [hG, show 2 * ((n : ℝ) * p / 2) = n * p by ring] at hbin
+  unfold bergmanNormPow
+  simp_rw [diag₂_nikHom_Nikolskii hP, enorm_mul, ENNReal.mul_rpow_of_nonneg _ _ hp, enorm_pow,
+    ← ENNReal.rpow_natCast, ← ENNReal.rpow_mul]
+  rw [lintegral_const_mul' _ _ (ENNReal.rpow_ne_top_of_nonneg hp enorm_ne_top)]
+  rw [hbin]
+
+/-- `∫_𝕋 |P|^p dm < ∞`. -/
+private theorem lintegral_eval_lt_top_Nikolskii {p : ℝ} (hp : 0 ≤ p) (P : Polynomial ℂ) :
+    ∫⁻ ξ, ‖P.eval ξ‖ₑ ^ p ∂circleMeasure < ⊤ := by
+  obtain ⟨C, hC⟩ := (isCompact_sphere (0 : ℂ) 1).exists_bound_of_continuousOn
+    P.continuous.continuousOn
+  have hae : ∀ᵐ ξ ∂circleMeasure, ‖P.eval ξ‖ₑ ^ p ≤ ENNReal.ofReal C ^ p := by
+    filter_upwards [ae_circleMeasure_norm_eq_one] with ξ hξ
+    refine ENNReal.rpow_le_rpow ?_ hp
+    rw [← ofReal_norm]
+    exact ENNReal.ofReal_le_ofReal (hC ξ (by simpa using hξ))
+  refine (lintegral_mono_ae hae).trans_lt ?_
+  rw [lintegral_const, measure_univ, mul_one]
+  exact ENNReal.rpow_lt_top_of_nonneg hp ENNReal.ofReal_ne_top
+
+/-- The Bochner integral of `|P|^p` against `m` is the real part of the `lintegral`. -/
+private theorem integral_eval_eq_Nikolskii {p : ℝ} (hp : 0 ≤ p) (P : Polynomial ℂ) :
+    ∫ ξ, ‖P.eval ξ‖ ^ p ∂circleMeasure = (∫⁻ ξ, ‖P.eval ξ‖ₑ ^ p ∂circleMeasure).toReal := by
+  rw [integral_eq_lintegral_of_nonneg_ae (Filter.Eventually.of_forall fun ξ => by positivity)
+    ((P.continuous.norm.rpow_const fun _ => Or.inr hp).aestronglyMeasurable)]
+  congr 1
+  refine lintegral_congr fun ξ => ?_
+  rw [← ENNReal.ofReal_rpow_of_nonneg (norm_nonneg _) hp, ofReal_norm]
+
 /-- **Corollary 4.1.** -/
 theorem nikolskii {p : ℝ} (hp : 2 < p) {n : ℕ} {P : Polynomial ℂ} (hP : P.natDegree ≤ n)
     {ζ : ℂ} (hζ : ‖ζ‖ = 1) :
     ‖P.eval ζ‖ ^ p ≤ (n * p / 2 + 1) * ∫ ξ, ‖P.eval ξ‖ ^ p ∂circleMeasure := by
-  sorry
+  have hp0 : 0 ≤ p := by linarith
+  have hc : 0 < (n : ℝ) * p / 2 + 1 := by positivity
+  have hmain := diag_bergman_le_hardy hp.le (analyticOnNhd_nikHom_Nikolskii P n ζ bidisc)
+  rw [bergmanNormPow_nikHom_Nikolskii hp0 hP,
+    hardyNormPow₂_eq_lintegral ⟨2, by norm_num, analyticOnNhd_nikHom_Nikolskii P n ζ _⟩ (by linarith),
+    lintegral_nikHom_Nikolskii hP hζ, ← ofReal_norm, ENNReal.ofReal_rpow_of_nonneg (norm_nonneg _) hp0,
+    ← ENNReal.ofReal_mul (by positivity),
+    ENNReal.ofReal_le_iff_le_toReal (lintegral_eval_lt_top_Nikolskii hp0 P).ne] at hmain
+  rw [integral_eval_eq_Nikolskii hp0]
+  rw [mul_one_div, div_le_iff₀ hc] at hmain
+  linarith
 
 /-- The trigonometric-polynomial version. -/
 theorem nikolskii_trig {p : ℝ} (hp : 2 < p) (n : ℕ) (c : ℤ → ℂ) {ζ : ℂ} (hζ : ‖ζ‖ = 1) :
     ‖∑ k ∈ Finset.Icc (-(n : ℤ)) n, c k * ζ ^ k‖ ^ p ≤
       (n * p + 1) * ∫ ξ, ‖∑ k ∈ Finset.Icc (-(n : ℤ)) n, c k * ξ ^ k‖ ^ p ∂circleMeasure := by
-  sorry
+  set T : ℂ → ℂ := fun ξ => ∑ k ∈ Finset.Icc (-(n : ℤ)) n, c k * ξ ^ k with hT
+  set Q : Polynomial ℂ := ∑ k ∈ Finset.Icc (-(n : ℤ)) n,
+    Polynomial.C (c k) * Polynomial.X ^ (k + n).toNat with hQdef
+  have hQ : Q.natDegree ≤ 2 * n := by
+    refine Polynomial.natDegree_sum_le_of_forall_le _ _ fun k hk => ?_
+    refine (Polynomial.natDegree_C_mul_X_pow_le _ _).trans ?_
+    have := Finset.mem_Icc.1 hk
+    omega
+  have hQT : ∀ ξ : ℂ, ‖ξ‖ = 1 → ‖Q.eval ξ‖ = ‖T ξ‖ := by
+    intro ξ hξ
+    have hξ0 : ξ ≠ 0 := by rintro rfl; simp at hξ
+    have hev : Q.eval ξ = ξ ^ n * T ξ := by
+      simp only [hQdef, hT, Polynomial.eval_finsetSum, Polynomial.eval_mul, Polynomial.eval_C,
+        Polynomial.eval_pow, Polynomial.eval_X, Finset.mul_sum]
+      refine Finset.sum_congr rfl fun k hk => ?_
+      have h0 : 0 ≤ k + n := by have := Finset.mem_Icc.1 hk; omega
+      rw [← zpow_natCast, Int.toNat_of_nonneg h0, zpow_add₀ hξ0, zpow_natCast]
+      ring
+    rw [hev, norm_mul, norm_pow, hξ, one_pow, one_mul]
+  have hint : ∫ ξ, ‖Q.eval ξ‖ ^ p ∂circleMeasure = ∫ ξ, ‖T ξ‖ ^ p ∂circleMeasure := by
+    refine integral_congr_ae ?_
+    filter_upwards [ae_circleMeasure_norm_eq_one] with ξ hξ
+    rw [hQT ξ hξ]
+  have h := nikolskii hp hQ hζ
+  rw [hQT ζ hζ, hint] at h
+  convert h using 2
+  push_cast
+  ring
 
 end RudinDiag
 
@@ -2031,7 +10853,7 @@ end -- noncomputable section
 
 end -- module section
 
-/-! ## Module `RudinDiag.Applications.Khinchin` (SHA-256 `2fc632a43810fd74…`) -/
+/-! ## Module `RudinDiag.Applications.Khinchin` (SHA-256 `fe3816e624aeee78…`) -/
 
 section
 
@@ -2048,7 +10870,7 @@ Blueprint: `blueprint/modules/13-applications.md`.
 
 noncomputable section
 
-open MeasureTheory Complex Metric Set
+open MeasureTheory Complex Metric Set Topology
 open scoped ENNReal
 
 namespace RudinDiag
@@ -2061,19 +10883,130 @@ def khinchinConstPow (p : ℝ) (d : ℕ) : ℝ≥0∞ :=
 independent Steinhaus variables `Zⱼ`. -/
 theorem hardyNormPow_linear {d : ℕ} {p : ℝ} (hp : 0 < p) (a : Fin d → ℂ) :
     hardyNormPow d p (fun z => ∑ j, a j * z j) = ∫⁻ ζ, ‖∑ j, a j * ζ j‖ₑ ^ p ∂torusMeasure d := by
-  sorry
+  set I := ∫⁻ ζ, ‖∑ j, a j * ζ j‖ₑ ^ p ∂torusMeasure d
+  have hr : ∀ r : ℝ, ∫⁻ z, ‖∑ j, a j * (r • z) j‖ₑ ^ p ∂torusMeasure d = ‖(r : ℂ)‖ₑ ^ p * I := by
+    intro r
+    have hlin : ∀ z : Fin d → ℂ, ∑ j, a j * (r • z) j = (r : ℂ) * ∑ j, a j * z j := by
+      intro z
+      rw [Finset.mul_sum]
+      refine Finset.sum_congr rfl fun j _ => ?_
+      rw [Pi.smul_apply, Complex.real_smul]
+      ring
+    simp_rw [hlin, enorm_mul, ENNReal.mul_rpow_of_nonneg _ _ hp.le]
+    exact lintegral_const_mul' _ _ (ENNReal.rpow_ne_top_of_nonneg hp.le enorm_ne_top)
+  unfold hardyNormPow
+  simp_rw [hr]
+  refine le_antisymm (iSup₂_le fun r hr => ?_) ?_
+  · have h1 : ‖(r : ℂ)‖ₑ ^ p ≤ 1 := by
+      refine ENNReal.rpow_le_one ?_ hp.le
+      rw [← ofReal_norm, Complex.norm_real, Real.norm_of_nonneg hr.1.le]
+      exact ENNReal.ofReal_le_one.2 hr.2.le
+    calc ‖(r : ℂ)‖ₑ ^ p * I ≤ 1 * I := by gcongr
+      _ = I := one_mul I
+  · have hc : Continuous fun r : ℝ => ‖(r : ℂ)‖ₑ ^ p :=
+      ENNReal.continuous_rpow_const.comp (continuous_enorm.comp Complex.continuous_ofReal)
+    have ht : Filter.Tendsto (fun r : ℝ => ‖(r : ℂ)‖ₑ ^ p * I) (𝓝[<] 1) (𝓝 I) := by
+      have h0 := (hc.tendsto 1).mono_left (nhdsWithin_le_nhds (s := Iio 1))
+      simp only [Complex.ofReal_one, enorm_one, ENNReal.one_rpow] at h0
+      simpa using ENNReal.Tendsto.mul_const h0 (Or.inl one_ne_zero)
+    refine le_of_tendsto ht ?_
+    filter_upwards [Ioo_mem_nhdsLT zero_lt_one] with r hr
+    exact le_iSup₂ (f := fun r (_ : r ∈ Ioo (0 : ℝ) 1) => ‖(r : ℂ)‖ₑ ^ p * I) r hr
 
 /-- The strict inequality for `z₁ + ⋯ + z_d`. -/
 theorem hardyNormPow_sum_gt {p : ℝ} (hp : 2 < p) {d : ℕ} (hd : 2 ≤ d) :
     ENNReal.ofReal ((d : ℝ) ^ p * Real.Gamma d * Real.Gamma (1 + p / 2) /
         Real.Gamma (d + p / 2)) < hardyNormPow d p (fun z => ∑ j, z j) := by
-  sorry
+  have hp0 : 0 < p := by linarith
+  set f : (Fin d → ℂ) → ℂ := fun z => ∑ j, z j with hfdef
+  have hf : AnalyticOnNhd ℂ f (polydisc d) := fun z _ =>
+    Finset.analyticAt_fun_sum _ fun j _ => (ContinuousLinearMap.proj (R := ℂ)
+      (φ := fun _ : Fin d => ℂ) j).analyticAt z
+  have hB : bergmanNormPow d p (diag f) = ENNReal.ofReal ((d : ℝ) ^ p * Real.Gamma d *
+      Real.Gamma (1 + p / 2) / Real.Gamma (d + p / 2)) := by
+    have hbin := lintegral_enorm_rpow_weightedDiskMeasure hd (s := p / 2) (by linarith)
+    rw [show 2 * (p / 2) = p by ring] at hbin
+    have hdiag : ∀ w, diag f w = (d : ℂ) * w := fun w => by simp [hfdef, diag]
+    unfold bergmanNormPow
+    simp_rw [hdiag, enorm_mul, ENNReal.mul_rpow_of_nonneg _ _ hp0.le]
+    rw [lintegral_const_mul' _ _ (ENNReal.rpow_ne_top_of_nonneg hp0.le enorm_ne_top), hbin,
+      ← ofReal_norm, Complex.norm_natCast, ENNReal.ofReal_rpow_of_nonneg (Nat.cast_nonneg d)
+        hp0.le, ← ENNReal.ofReal_mul (by positivity)]
+    congr 1
+    ring
+  have hle := polydisc_bergman_le_hardy hd hp.le hf
+  rw [hB] at hle
+  refine lt_of_le_of_ne hle fun heq => ?_
+  have hfin : hardyNormPow d p f < ⊤ := by
+    have hlin := hardyNormPow_linear (d := d) hp0 (fun _ => 1)
+    simp only [one_mul] at hlin
+    rw [hlin]
+    have hae : ∀ᵐ ζ ∂torusMeasure d, ‖∑ j, ζ j‖ₑ ^ p ≤ ENNReal.ofReal d ^ p := by
+      filter_upwards [ae_torusMeasure_norm_eq_one d] with ζ hζ
+      refine ENNReal.rpow_le_rpow ?_ hp0.le
+      rw [← ofReal_norm]
+      refine ENNReal.ofReal_le_ofReal ((norm_sum_le _ _).trans ?_)
+      simp [hζ]
+    refine (lintegral_mono_ae hae).trans_lt ?_
+    rw [lintegral_const, measure_univ, mul_one]
+    exact ENNReal.rpow_lt_top_of_nonneg hp0.le ENNReal.ofReal_ne_top
+  have hne : ¬ EqOn f 0 (polydisc d) := by
+    intro h
+    have hz : (fun _ : Fin d => (1 / 2 : ℂ)) ∈ polydisc d := by
+      rw [mem_ball_zero_iff]
+      refine (pi_norm_const_le _).trans_lt ?_
+      norm_num
+    have h0 := h hz
+    simp only [hfdef, Finset.sum_const, Finset.card_univ, Fintype.card_fin, nsmul_eq_mul,
+      Pi.zero_apply, mul_eq_zero, Nat.cast_eq_zero] at h0
+    norm_num at h0
+    omega
+  have hnz := ne_zero_of_polydisc_eq hd hp hf hfin (by rw [hB]; exact heq) hne 0
+    (mem_ball_self one_pos)
+  exact hnz (by simp [hfdef])
 
 /-- **Corollary 4.2** (lower bound). -/
 theorem khinchin_lower_bound {p : ℝ} (hp : 2 < p) {d : ℕ} (hd : 2 ≤ d) :
     ENNReal.ofReal ((d : ℝ) ^ (p / 2) * Real.Gamma d * Real.Gamma (1 + p / 2) /
         Real.Gamma (d + p / 2)) < khinchinConstPow p d := by
-  sorry
+  have hp0 : 0 < p := by linarith
+  have hd0 : (0 : ℝ) < d := by exact_mod_cast (by omega : 0 < d)
+  set c : ℝ := (d : ℝ) ^ (-(1 / 2 : ℝ)) with hc
+  have hc0 : 0 < c := Real.rpow_pos_of_pos hd0 _
+  set a : Fin d → ℂ := fun _ => (c : ℂ) with ha
+  have hnorm : ∑ j, ‖a j‖ ^ 2 = 1 := by
+    simp only [ha, Complex.norm_real, Real.norm_of_nonneg hc0.le, Finset.sum_const,
+      Finset.card_univ, Fintype.card_fin, nsmul_eq_mul]
+    rw [hc, ← Real.rpow_natCast, ← Real.rpow_mul hd0.le,
+      show -(1 / 2 : ℝ) * ((2 : ℕ) : ℝ) = -1 by norm_num, Real.rpow_neg_one,
+      mul_inv_cancel₀ hd0.ne']
+  have hlin : hardyNormPow d p (fun z => ∑ j, a j * z j) =
+      ENNReal.ofReal (c ^ p) * hardyNormPow d p (fun z => ∑ j, z j) := by
+    rw [← ENNReal.ofReal_rpow_of_nonneg hc0.le hp0.le, ← Real.norm_of_nonneg hc0.le,
+      ← Complex.norm_real, ofReal_norm, ← hardyNormPow_smul hp0.le]
+    congr 1
+    funext z
+    rw [Finset.mul_sum]
+  have hcp : c ^ p * ((d : ℝ) ^ p * Real.Gamma d * Real.Gamma (1 + p / 2) /
+      Real.Gamma (d + p / 2)) = (d : ℝ) ^ (p / 2) * Real.Gamma d * Real.Gamma (1 + p / 2) /
+        Real.Gamma (d + p / 2) := by
+    rw [hc, ← Real.rpow_mul hd0.le, mul_div_assoc, mul_div_assoc, ← mul_assoc, ← mul_assoc,
+      ← Real.rpow_add hd0]
+    congr 3
+    ring
+  have hcne : ENNReal.ofReal (c ^ p) ≠ 0 := by
+    rw [ne_eq, ENNReal.ofReal_eq_zero, not_le]; positivity
+  calc ENNReal.ofReal ((d : ℝ) ^ (p / 2) * Real.Gamma d * Real.Gamma (1 + p / 2) /
+        Real.Gamma (d + p / 2))
+      = ENNReal.ofReal (c ^ p) * ENNReal.ofReal ((d : ℝ) ^ p * Real.Gamma d *
+          Real.Gamma (1 + p / 2) / Real.Gamma (d + p / 2)) := by
+        rw [← ENNReal.ofReal_mul (by positivity), hcp]
+    _ < ENNReal.ofReal (c ^ p) * hardyNormPow d p (fun z => ∑ j, z j) :=
+        (ENNReal.mul_lt_mul_iff_right hcne ENNReal.ofReal_ne_top).2 (hardyNormPow_sum_gt hp hd)
+    _ = hardyNormPow d p (fun z => ∑ j, a j * z j) := hlin.symm
+    _ ≤ khinchinConstPow p d :=
+        le_iSup₂ (f := fun (a : Fin d → ℂ) (_ : ∑ j, ‖a j‖ ^ 2 = 1) =>
+          hardyNormPow d p fun z => ∑ j, a j * z j) a hnorm
 
 end RudinDiag
 
@@ -2081,7 +11014,7 @@ end -- noncomputable section
 
 end -- module section
 
-/-! ## Module `RudinDiag.Applications.Douglas` (SHA-256 `ed40781abf1f233a…`) -/
+/-! ## Module `RudinDiag.Applications.Douglas` (SHA-256 `4d6e6c7e543ce86a…`) -/
 
 section
 
@@ -2099,15 +11032,123 @@ Blueprint: `blueprint/modules/13-applications.md`.
 
 noncomputable section
 
-open MeasureTheory Complex Metric Set
+open MeasureTheory Complex Metric Set Filter Topology
 open scoped ENNReal
 
 namespace RudinDiag
 
+/-! ### Elementary facts -/
+
+private theorem fst_snd_mem_of_mem_bidisc_Douglas {z : ℂ × ℂ} (hz : z ∈ bidisc) :
+    z.1 ∈ unitDisc ∧ z.2 ∈ unitDisc := by
+  have h : ‖z‖ < 1 := by simpa using hz
+  exact ⟨by simpa using (norm_fst_le z).trans_lt h, by simpa using (norm_snd_le z).trans_lt h⟩
+
+private theorem mk_mem_bidisc_Douglas {w v : ℂ} (hw : w ∈ unitDisc) (hv : v ∈ unitDisc) :
+    (w, v) ∈ bidisc := by
+  rw [mem_ball_zero_iff] at hw hv ⊢
+  rw [Prod.norm_def]
+  exact max_lt hw hv
+
+/-- Off the diagonal, `a[z₁,z₂]` is the difference quotient. -/
+private theorem divDiff₂_of_ne_Douglas (a : ℂ → ℂ) {z : ℂ × ℂ} (h : z.1 ≠ z.2) :
+    divDiff₂ a z = (a z.1 - a z.2) / (z.1 - z.2) := by
+  rw [eq_div_iff (sub_ne_zero.2 h), mul_comm, sub_mul_divDiff₂]
+
+/-- `a[z₂,z₁] = a[z₁,z₂]`. -/
+private theorem divDiff₂_swap_Douglas (a : ℂ → ℂ) (z : ℂ × ℂ) : divDiff₂ a z.swap = divDiff₂ a z := by
+  obtain ⟨x, y⟩ := z
+  by_cases h : x = y
+  · subst h
+    rfl
+  · rw [Prod.swap_prod_mk, divDiff₂_of_ne_Douglas a (z := (y, x)) (Ne.symm h),
+      divDiff₂_of_ne_Douglas a (z := (x, y)) h]
+    dsimp only
+    rw [← neg_sub (a x), ← neg_sub x, neg_div_neg_eq]
+
+/-- An analytic function with constant derivative on the disc is affine there. -/
+private theorem exists_affine_of_deriv_eq_Douglas {a : ℂ → ℂ} (ha : AnalyticOnNhd ℂ a unitDisc)
+    {α : ℂ} (h : EqOn (deriv a) (fun _ => α) unitDisc) :
+    ∃ β : ℂ, EqOn a (fun w => α * w + β) unitDisc := by
+  have hlin : DifferentiableOn ℂ (fun w : ℂ => α * w) unitDisc :=
+    (differentiable_id.const_mul α).differentiableOn
+  exact isOpen_ball.exists_eq_add_of_deriv_eq (convex_ball (0 : ℂ) 1).isPreconnected
+    ha.differentiableOn hlin fun w hw => by rw [h hw]; simp
+
+/-- The derivative of a function which is affine on the disc. -/
+private theorem deriv_eq_of_affine_Douglas {a : ℂ → ℂ} {α β : ℂ}
+    (h : EqOn a (fun w => α * w + β) unitDisc) : EqOn (deriv a) (fun _ => α) unitDisc := by
+  intro w hw
+  have he : a =ᶠ[𝓝 w] fun w => α * w + β := eventuallyEq_of_mem (isOpen_ball.mem_nhds hw) h
+  rw [he.deriv_eq]
+  simp
+
+/-- The divided difference of a function which is affine on the disc. -/
+private theorem divDiff₂_of_affine_Douglas {a : ℂ → ℂ} {α β : ℂ}
+    (h : EqOn a (fun w => α * w + β) unitDisc) : EqOn (divDiff₂ a) (fun _ => α) bidisc := by
+  intro z hz
+  obtain ⟨h1, h2⟩ := fst_snd_mem_of_mem_bidisc_Douglas hz
+  by_cases hne : z.1 = z.2
+  · have hz' : z = (z.1, z.1) := Prod.ext rfl hne.symm
+    rw [hz', divDiff₂_diag]
+    exact deriv_eq_of_affine_Douglas h h1
+  · rw [divDiff₂_of_ne_Douglas a hne, h h1, h h2, div_eq_iff (sub_ne_zero.2 hne)]
+    ring
+
+private theorem bergmanNormPow_const_Douglas {p : ℝ} (c : ℂ) :
+    bergmanNormPow 2 p (fun _ => c) = ‖c‖ₑ ^ p := by
+  have := isProbabilityMeasure_weightedDiskMeasure (k := 2) le_rfl
+  rw [bergmanNormPow, lintegral_const, measure_univ, mul_one]
+
+private theorem hardyNormPow₂_const_Douglas {p : ℝ} (c : ℂ) :
+    hardyNormPow₂ p (fun _ => c) = ‖c‖ₑ ^ p := by
+  simp only [hardyNormPow₂, lintegral_const, measure_univ, mul_one]
+  exact biSup_const ⟨1 / 2, by norm_num, by norm_num⟩
+
+private theorem bergmanNormPow_lt_top_of_bound_Douglas {p : ℝ} (hp : 0 ≤ p) {g : ℂ → ℂ} {C : ℝ}
+    (hC : ∀ w ∈ unitDisc, ‖g w‖ ≤ C) : bergmanNormPow 2 p g < ⊤ := by
+  have := isProbabilityMeasure_weightedDiskMeasure (k := 2) le_rfl
+  have hae : ∀ᵐ w ∂weightedDiskMeasure 2, ‖g w‖ₑ ^ p ≤ ENNReal.ofReal C ^ p := by
+    filter_upwards [ae_weightedDiskMeasure_mem] with w hw
+    refine ENNReal.rpow_le_rpow ?_ hp
+    rw [← ofReal_norm]
+    exact ENNReal.ofReal_le_ofReal (hC w hw)
+  refine (lintegral_mono_ae hae).trans_lt ?_
+  rw [lintegral_const, measure_univ, mul_one]
+  exact ENNReal.rpow_lt_top_of_nonneg hp ENNReal.ofReal_ne_top
+
+private theorem hardyNormPow₂_lt_top_of_bound_Douglas {p : ℝ} (hp : 0 ≤ p) {f : ℂ × ℂ → ℂ} {C : ℝ}
+    (hC : ∀ z ∈ bidisc, ‖f z‖ ≤ C) : hardyNormPow₂ p f < ⊤ := by
+  refine lt_of_le_of_lt (iSup₂_le fun r hr => ?_)
+    (ENNReal.rpow_lt_top_of_nonneg hp (ENNReal.ofReal_ne_top (r := C)))
+  have hae : ∀ᵐ z ∂torusMeasure₂, ‖f (r • z)‖ₑ ^ p ≤ ENNReal.ofReal C ^ p := by
+    filter_upwards [ae_torusMeasure₂_norm_eq_one] with z hz
+    have hmem : r • z ∈ bidisc := by
+      rw [mem_ball_zero_iff, norm_smul, Prod.norm_def, hz.1, hz.2, max_self, mul_one,
+        Real.norm_of_nonneg hr.1.le]
+      exact hr.2
+    refine ENNReal.rpow_le_rpow ?_ hp
+    rw [← ofReal_norm]
+    exact ENNReal.ofReal_le_ofReal (hC _ hmem)
+  refine (lintegral_mono_ae hae).trans ?_
+  rw [lintegral_const, measure_univ, mul_one]
+
+/-! ### `𝓛` kills divided differences -/
+
 /-- `𝓛` annihilates divided differences (paper, l. 80). -/
 theorem Lop_divDiff₂ {a : ℂ → ℂ} (ha : AnalyticOnNhd ℂ a unitDisc) {z : ℂ × ℂ}
     (hz : z ∈ bidisc) : Lop (-1) 1 (divDiff₂ a) z = 0 := by
-  sorry
+  have hC : ContDiffAt ℝ 2 (divDiff₂ a) z :=
+    (analyticOnNhd_divDiff₂ ha z hz).contDiffAt.restrict_scalars ℝ
+  rw [Lop_eq_paper hC]
+  have h1 : (fun x : ℂ × ℂ => (x.1 - x.2) * divDiff₂ a x) = fun x => a x.1 - a x.2 :=
+    funext (sub_mul_divDiff₂ a)
+  have h2 : d₂ (fun x : ℂ × ℂ => a x.1 - a x.2) = fun x => -wirt a x.2 := by
+    funext x
+    simp only [d₂, wirt, fderiv_const_sub, neg_apply]
+    ring
+  rw [h1, h2]
+  simp [d₁, wirt]
 
 /-- **Corollary 4.3**, inequality, in Hardy-norm form (valid for `2 ≤ p`). -/
 theorem douglas_le {p : ℝ} (hp : 2 ≤ p) {a : ℂ → ℂ} (ha : AnalyticOnNhd ℂ a unitDisc) :
@@ -2116,18 +11157,225 @@ theorem douglas_le {p : ℝ} (hp : 2 ≤ p) {a : ℂ → ℂ} (ha : AnalyticOnNh
   have : diag₂ (divDiff₂ a) = deriv a := funext fun w => divDiff₂_diag a w
   rwa [this] at h
 
+/-! ### Primitives and `D*` -/
+
+/-- A holomorphic function on the disc has a primitive. -/
+private theorem exists_primitive_Douglas {g : ℂ → ℂ} (hg : AnalyticOnNhd ℂ g unitDisc) :
+    ∃ a : ℂ → ℂ, AnalyticOnNhd ℂ a unitDisc ∧ EqOn (deriv a) g unitDisc := by
+  obtain ⟨a, ha⟩ := hg.differentiableOn.isExactOn_ball
+  have hd : DifferentiableOn ℂ a unitDisc := fun z hz =>
+    (ha z hz).differentiableAt.differentiableWithinAt
+  exact ⟨a, hd.analyticOnNhd isOpen_ball, fun z hz => (ha z hz).deriv⟩
+
+/-- `D* g` only depends on the values of `g` in the disc. -/
+private theorem diagAdjoint_congr_Douglas {g₁ g₂ : ℂ → ℂ} (h : EqOn g₁ g₂ unitDisc) {z : ℂ × ℂ}
+    (hz : z ∈ bidisc) : diagAdjoint g₁ z = diagAdjoint g₂ z := by
+  obtain ⟨h1, h2⟩ := fst_snd_mem_of_mem_bidisc_Douglas hz
+  refine intervalIntegral.integral_congr fun t ht => h ?_
+  rw [uIcc_of_le zero_le_one] at ht
+  have hc := (convex_ball (0 : ℂ) 1) h1 h2 (by linarith [ht.2] : (0 : ℝ) ≤ 1 - t) ht.1
+    (by ring)
+  simpa [Complex.real_smul] using hc
+
+/-- `D* g = a[z₁,z₂]` on the bidisc for a primitive `a` of `g`. -/
+private theorem diagAdjoint_eq_divDiff₂_Douglas {g a : ℂ → ℂ} (ha : AnalyticOnNhd ℂ a unitDisc)
+    (hag : EqOn (deriv a) g unitDisc) : EqOn (diagAdjoint g) (divDiff₂ a) bidisc :=
+  fun _ hz => by rw [← diagAdjoint_congr_Douglas hag hz, diagAdjoint_deriv ha hz]
+
 /-- The inequality in the paper's form `‖g‖_{A^p} ≤ ‖D* g‖_{H^p}` (l. 437). -/
 theorem bergmanNormPow_le_hardyNormPow₂_diagAdjoint {p : ℝ} (hp : 2 ≤ p) {g : ℂ → ℂ}
     (hg : AnalyticOnNhd ℂ g unitDisc) :
     bergmanNormPow 2 p g ≤ hardyNormPow₂ p (diagAdjoint g) := by
-  sorry
+  obtain ⟨a, ha, hag⟩ := exists_primitive_Douglas hg
+  rw [← bergmanNormPow_congr hag, hardyNormPow₂_congr (diagAdjoint_eq_divDiff₂_Douglas ha hag)]
+  exact douglas_le hp ha
+
+/-! ### The equality case -/
+
+/-- For an extremal divided difference `f = a[z] = exp((2/p) ℓ)` with `exp ℓ = b[z]`:
+`∂₁f ∂₂f = 0` off the diagonal. -/
+private theorem d₁_mul_d₂_eq_zero_Douglas {p : ℝ} (hp : 2 < p) {a b : ℂ → ℂ}
+    (ha : AnalyticOnNhd ℂ a unitDisc) (hb : AnalyticOnNhd ℂ b unitDisc) {ℓ : ℂ × ℂ → ℂ}
+    (hℓ : AnalyticOnNhd ℂ ℓ bidisc) (hexp : ∀ z ∈ bidisc, exp (ℓ z) = divDiff₂ b z)
+    (hf : ∀ z ∈ bidisc, divDiff₂ a z = exp (((2 / p : ℝ) : ℂ) * ℓ z)) {z : ℂ × ℂ}
+    (hz : z ∈ bidisc) (hne : z.1 ≠ z.2) :
+    d₁ (divDiff₂ a) z * d₂ (divDiff₂ a) z = 0 := by
+  have hp0 : p ≠ 0 := by linarith
+  have hlam : AnalyticOnNhd ℂ (fun x => ((2 / p : ℝ) : ℂ) * ℓ x) bidisc := fun x hx =>
+    analyticAt_const.mul (hℓ x hx)
+  have h1 := Lop_exp_mul_log (q := p / 2) isOpen_ball (analyticOnNhd_divDiff₂ ha) hlam
+    (fun x hx => (hf x hx).symm) hz
+  have hfun : (fun x => exp (((p / 2 : ℝ) : ℂ) * (((2 / p : ℝ) : ℂ) * ℓ x))) =
+      fun x => exp (((1 : ℝ) : ℂ) * ℓ x) := by
+    funext x
+    congr 1
+    rw [← mul_assoc]
+    congr 1
+    have hpC : (p : ℂ) ≠ 0 := ofReal_ne_zero.2 hp0
+    push_cast
+    field_simp
+  have h2 := Lop_exp_mul_log (q := 1) isOpen_ball (analyticOnNhd_divDiff₂ hb) hℓ hexp hz
+  have h3 : hq 1 (divDiff₂ b) z = 0 := by
+    simp [hq, Lop_divDiff₂ hb hz]
+  rw [hfun, h2, h3, mul_zero] at h1
+  have hq0 : ((p / 2 : ℝ) : ℂ) ≠ 0 := by
+    rw [Ne, ofReal_eq_zero]
+    exact div_ne_zero hp0 two_ne_zero
+  have h4 : hq (p / 2) (divDiff₂ a) z = 0 :=
+    (mul_eq_zero.1 h1.symm).resolve_left (mul_ne_zero hq0 (exp_ne_zero _))
+  simp only [hq, Lop_divDiff₂ ha hz, mul_zero, zero_add] at h4
+  have hq1 : ((p / 2 : ℝ) : ℂ) - 1 ≠ 0 := by
+    intro h
+    have := congrArg Complex.re h
+    simp only [sub_re, ofReal_re, one_re, zero_re] at this
+    linarith
+  have key : (((p / 2 : ℝ) : ℂ) - 1) * (z.1 - z.2) *
+      (d₁ (divDiff₂ a) z * d₂ (divDiff₂ a) z) = 0 := by
+    rw [← h4]
+    ring
+  exact (mul_eq_zero.1 key).resolve_left (mul_ne_zero hq1 (sub_ne_zero.2 hne))
+
+/-- If `∂₁ f ∂₂ f = 0` off the diagonal for `f = a[z]`, then `∂₁ f = ∂₂ f = 0` on the
+diagonal: the product vanishes on the bidisc (identity theorem), and `∂₁ f(w,w) = ∂₂ f(w,w)`
+by symmetry of `f`, so `(∂₁ f(w,w))² = 0`. -/
+private theorem d₁_d₂_diag_eq_zero_Douglas {a : ℂ → ℂ} (ha : AnalyticOnNhd ℂ a unitDisc)
+    (hG : ∀ z ∈ bidisc, z.1 ≠ z.2 → d₁ (divDiff₂ a) z * d₂ (divDiff₂ a) z = 0) {w : ℂ}
+    (hw : w ∈ unitDisc) : d₁ (divDiff₂ a) (w, w) = 0 ∧ d₂ (divDiff₂ a) (w, w) = 0 := by
+  set f := divDiff₂ a with hfdef
+  have hfa : AnalyticOnNhd ℂ f bidisc := analyticOnNhd_divDiff₂ ha
+  have hz₀ : ((1 / 2 : ℂ), (0 : ℂ)) ∈ bidisc := mk_mem_bidisc_Douglas (by norm_num) (by simp)
+  have hprod : EqOn (fun x => d₁ f x * d₂ f x) 0 bidisc := by
+    refine ((analyticOnNhd_d₁ isOpen_ball hfa).mul (analyticOnNhd_d₂ isOpen_ball hfa))
+      |>.eqOn_zero_of_preconnected_of_eventuallyEq_zero
+        (convex_ball (0 : ℂ × ℂ) 1).isPreconnected hz₀ ?_
+    have hopen : IsOpen (bidisc ∩ {x : ℂ × ℂ | x.1 ≠ x.2}) :=
+      isOpen_ball.inter (isOpen_ne_fun continuous_fst continuous_snd)
+    filter_upwards [hopen.mem_nhds ⟨hz₀, by norm_num⟩] with x hx
+    exact hG x hx.1 hx.2
+  have hsym : d₂ f (w, w) = d₁ f (w, w) := by
+    have h := congrFun (d₁_comp_swap f) (w, w)
+    have hfs : (fun y => f y.swap) = f := funext fun y => divDiff₂_swap_Douglas a y
+    rw [hfs, Prod.swap_prod_mk] at h
+    exact h.symm
+  have h0 : d₁ f (w, w) ^ 2 = 0 := by
+    have h := hprod (mk_mem_bidisc_Douglas hw hw)
+    simp only [Pi.zero_apply] at h
+    rwa [hsym, ← sq] at h
+  have h1 : d₁ f (w, w) = 0 := pow_eq_zero_iff two_ne_zero |>.1 h0
+  exact ⟨h1, hsym.trans h1⟩
+
+/-- If `∂₁ a[z] = ∂₂ a[z] = 0` on the diagonal, then `a' = D(a[z])` has derivative
+`∂₁ a[z] + ∂₂ a[z] = 0`, so it is constant on the disc. -/
+private theorem deriv_const_of_d₁_d₂_diag_eq_zero_Douglas {a : ℂ → ℂ} (ha : AnalyticOnNhd ℂ a unitDisc)
+    (h : ∀ w ∈ unitDisc, d₁ (divDiff₂ a) (w, w) = 0 ∧ d₂ (divDiff₂ a) (w, w) = 0) :
+    ∃ α : ℂ, EqOn (deriv a) (fun _ => α) unitDisc := by
+  have hfa : AnalyticOnNhd ℂ (divDiff₂ a) bidisc := analyticOnNhd_divDiff₂ ha
+  have hderiv : ∀ w ∈ unitDisc, HasDerivAt (deriv a) 0 w := by
+    intro w hw
+    have hmem : (w, w) ∈ bidisc := mk_mem_bidisc_Douglas hw hw
+    have hd : DifferentiableAt ℂ (divDiff₂ a) (w, w) := (hfa _ hmem).differentiableAt
+    have h1 : HasDerivAt (fun v : ℂ => (v, v)) ((1 : ℂ), (1 : ℂ)) w :=
+      (hasDerivAt_id w).prodMk (hasDerivAt_id w)
+    have h2 := HasFDerivAt.comp_hasDerivAt (f := fun v : ℂ => (v, v)) w hd.hasFDerivAt h1
+    have hval : fderiv ℂ (divDiff₂ a) (w, w) ((1 : ℂ), (1 : ℂ)) = 0 := by
+      have hsplit : ((1 : ℂ), (1 : ℂ)) = ((1 : ℂ), (0 : ℂ)) + ((0 : ℂ), (1 : ℂ)) := by simp
+      rw [hsplit, map_add, ← d₁_of_differentiableAt hd, ← d₂_of_differentiableAt hd,
+        (h w hw).1, (h w hw).2, add_zero]
+    have hcomp : (divDiff₂ a ∘ fun v : ℂ => (v, v)) = deriv a :=
+      funext fun v => divDiff₂_diag a v
+    rwa [hval, hcomp] at h2
+  obtain ⟨α, hα⟩ := isOpen_ball.exists_is_const_of_deriv_eq_zero
+    (convex_ball (0 : ℂ) 1).isPreconnected
+    (fun w hw => (hderiv w hw).differentiableAt.differentiableWithinAt)
+    (fun w hw => (hderiv w hw).deriv)
+  exact ⟨α, hα⟩
 
 /-- **Corollary 4.3**, equality cases. -/
 theorem douglas_eq_iff {p : ℝ} (hp : 2 < p) {a : ℂ → ℂ} (ha : AnalyticOnNhd ℂ a unitDisc)
     (hfin : bergmanNormPow 2 p (deriv a) < ⊤) :
     bergmanNormPow 2 p (deriv a) = hardyNormPow₂ p (divDiff₂ a) ↔
       ∃ α β : ℂ, EqOn a (fun w => α * w + β) unitDisc := by
-  sorry
+  constructor
+  · intro heq
+    have hfa := analyticOnNhd_divDiff₂ ha
+    have hdiag : diag₂ (divDiff₂ a) = deriv a := funext fun w => divDiff₂_diag a w
+    have hHp : hardyNormPow₂ p (divDiff₂ a) < ⊤ := by rw [← heq]; exact hfin
+    have heq' : bergmanNormPow 2 p (diag₂ (divDiff₂ a)) = hardyNormPow₂ p (divDiff₂ a) := by
+      rw [hdiag]
+      exact heq
+    obtain ⟨α, hα⟩ : ∃ α : ℂ, EqOn (deriv a) (fun _ => α) unitDisc := by
+      rcases (diag_bergman_eq_hardy_iff hp hfa hHp).1 heq' with
+        h0 | ⟨b, hb, -, -, ℓ, hℓ, hexp, hf⟩
+      · refine ⟨0, fun w hw => ?_⟩
+        rw [← divDiff₂_diag]
+        exact h0 (mk_mem_bidisc_Douglas hw hw)
+      · exact deriv_const_of_d₁_d₂_diag_eq_zero_Douglas ha fun w hw => d₁_d₂_diag_eq_zero_Douglas ha
+          (fun z hz hne => d₁_mul_d₂_eq_zero_Douglas hp ha hb hℓ hexp hf hz hne) hw
+    obtain ⟨β, hβ⟩ := exists_affine_of_deriv_eq_Douglas ha hα
+    exact ⟨α, β, hβ⟩
+  · rintro ⟨α, β, h⟩
+    rw [bergmanNormPow_congr (deriv_eq_of_affine_Douglas h), hardyNormPow₂_congr (divDiff₂_of_affine_Douglas h),
+      bergmanNormPow_const_Douglas, hardyNormPow₂_const_Douglas]
+
+/-! ### The boundary form -/
+
+/-- `a[z]` is holomorphic on the bidisc of radius `R` if `a` is holomorphic on the disc of
+radius `R` (rescale: `a[z] = R⁻¹ (a(R ·))[z/R]`). -/
+private theorem analyticOnNhd_divDiff₂_ball_Douglas {a : ℂ → ℂ} {R : ℝ} (hR : 0 < R)
+    (ha : AnalyticOnNhd ℂ a (ball 0 R)) : AnalyticOnNhd ℂ (divDiff₂ a) (ball 0 R) := by
+  set c : ℂ := (R : ℂ) with hcdef
+  have hc0 : c ≠ 0 := ofReal_ne_zero.2 hR.ne'
+  have hcn : ‖c‖ = R := by rw [hcdef, Complex.norm_real, Real.norm_of_nonneg hR.le]
+  set aR : ℂ → ℂ := fun w => a (c * w) with haRdef
+  have haR : AnalyticOnNhd ℂ aR unitDisc := by
+    intro w hw
+    have hmem : c * w ∈ ball (0 : ℂ) R := by
+      rw [mem_ball_zero_iff] at hw ⊢
+      rw [norm_mul, hcn]
+      calc R * ‖w‖ < R * 1 := mul_lt_mul_of_pos_left hw hR
+        _ = R := mul_one R
+    exact (ha _ hmem).comp (analyticAt_const.mul analyticAt_id)
+  have hF : AnalyticOnNhd ℂ (fun z : ℂ × ℂ => c⁻¹ * divDiff₂ aR (c⁻¹ • z)) (ball 0 R) := by
+    intro z hz
+    have hmem : c⁻¹ • z ∈ bidisc := by
+      rw [mem_ball_zero_iff] at hz ⊢
+      rw [norm_smul, norm_inv, hcn, inv_mul_lt_iff₀ hR, mul_one]
+      exact hz
+    exact analyticAt_const.mul ((analyticOnNhd_divDiff₂ haR _ hmem).comp
+      ((analyticAt_const (v := c⁻¹)).smul analyticAt_id))
+  refine hF.congr isOpen_ball fun z _ => ?_
+  obtain ⟨x, y⟩ := z
+  simp only [Prod.smul_mk, smul_eq_mul]
+  by_cases hxy : x = y
+  · subst hxy
+    rw [divDiff₂_diag, divDiff₂_diag, haRdef, deriv_comp_mul_left, smul_eq_mul,
+      mul_inv_cancel_left₀ hc0, inv_mul_cancel_left₀ hc0]
+  · have hxy' : c⁻¹ * x ≠ c⁻¹ * y := fun h => hxy (mul_left_cancel₀ (inv_ne_zero hc0) h)
+    rw [divDiff₂_of_ne_Douglas aR (z := (c⁻¹ * x, c⁻¹ * y)) hxy', divDiff₂_of_ne_Douglas a (z := (x, y)) hxy]
+    simp only [haRdef, mul_inv_cancel_left₀ hc0]
+    have hsub : x - y ≠ 0 := sub_ne_zero.2 hxy
+    field_simp
+
+/-- For `a` holomorphic near the closed disc, `‖a[z]‖^p_{H^p}` is the boundary integral of
+the difference quotient (the diagonal of `𝕋²` is `m₂`-null). -/
+private theorem hardyNormPow₂_divDiff₂_eq_boundary_Douglas {p : ℝ} (hp : 1 ≤ p) {a : ℂ → ℂ}
+    (ha : ∃ R > 1, AnalyticOnNhd ℂ a (ball 0 R)) :
+    hardyNormPow₂ p (divDiff₂ a) =
+      ∫⁻ ζ, ‖(a ζ.1 - a ζ.2) / (ζ.1 - ζ.2)‖ₑ ^ p ∂torusMeasure₂ := by
+  obtain ⟨R, hR, haR⟩ := ha
+  rw [hardyNormPow₂_eq_lintegral ⟨R, hR, analyticOnNhd_divDiff₂_ball_Douglas (by linarith) haR⟩ hp]
+  refine lintegral_congr_ae ?_
+  filter_upwards [ae_torusMeasure₂_ne] with ζ hζ
+  rw [divDiff₂_of_ne_Douglas a hζ]
+
+private theorem bergmanNormPow_two_eq_Douglas (p : ℝ) (g : ℂ → ℂ) :
+    bergmanNormPow 2 p g = ∫⁻ w, ‖g w‖ₑ ^ p ∂diskMeasure := by
+  rw [bergmanNormPow, weightedDiskMeasure_two]
+
+private theorem analyticOnNhd_unitDisc_of_ball_Douglas {a : ℂ → ℂ}
+    (ha : ∃ R > 1, AnalyticOnNhd ℂ a (ball 0 R)) : AnalyticOnNhd ℂ a unitDisc := by
+  obtain ⟨R, hR, haR⟩ := ha
+  exact haR.mono (ball_subset_ball hR.le)
 
 /-- **Corollary 4.3** in the paper's boundary form `(eq:boundary)`, for `a` holomorphic on a
 neighbourhood of the closed disc. -/
@@ -2135,7 +11383,8 @@ theorem douglas_boundary {p : ℝ} (hp : 2 < p) {a : ℂ → ℂ}
     (ha : ∃ R > 1, AnalyticOnNhd ℂ a (ball 0 R)) :
     ∫⁻ w, ‖deriv a w‖ₑ ^ p ∂diskMeasure ≤
       ∫⁻ ζ, ‖(a ζ.1 - a ζ.2) / (ζ.1 - ζ.2)‖ₑ ^ p ∂torusMeasure₂ := by
-  sorry
+  rw [← bergmanNormPow_two_eq_Douglas, ← hardyNormPow₂_divDiff₂_eq_boundary_Douglas (by linarith) ha]
+  exact douglas_le hp.le (analyticOnNhd_unitDisc_of_ball_Douglas ha)
 
 /-- Equality in the boundary form holds iff `a` is affine. -/
 theorem douglas_boundary_eq_iff {p : ℝ} (hp : 2 < p) {a : ℂ → ℂ}
@@ -2143,24 +11392,131 @@ theorem douglas_boundary_eq_iff {p : ℝ} (hp : 2 < p) {a : ℂ → ℂ}
     ∫⁻ w, ‖deriv a w‖ₑ ^ p ∂diskMeasure =
         ∫⁻ ζ, ‖(a ζ.1 - a ζ.2) / (ζ.1 - ζ.2)‖ₑ ^ p ∂torusMeasure₂ ↔
       ∃ α β : ℂ, EqOn a (fun w => α * w + β) unitDisc := by
-  sorry
+  rw [← bergmanNormPow_two_eq_Douglas, ← hardyNormPow₂_divDiff₂_eq_boundary_Douglas (by linarith) ha]
+  refine douglas_eq_iff hp (analyticOnNhd_unitDisc_of_ball_Douglas ha) ?_
+  obtain ⟨R, hR, haR⟩ := ha
+  have hcont : ContinuousOn (deriv a) (closedBall 0 1) :=
+    haR.deriv.continuousOn.mono (closedBall_subset_ball hR)
+  obtain ⟨C, hC⟩ := (isCompact_closedBall (0 : ℂ) 1).exists_bound_of_continuousOn hcont
+  exact bergmanNormPow_lt_top_of_bound_Douglas (by linarith) fun w hw =>
+    hC w (ball_subset_closedBall hw)
 
 /-- Douglas' formula: `D*` is an isometry from `A²(𝔻)` to `H²(𝔻²)`. -/
 theorem douglas_formula {g : ℂ → ℂ} (hg : AnalyticOnNhd ℂ g unitDisc) :
     hardyNormPow₂ 2 (diagAdjoint g) = bergmanNormPow 2 2 g := by
-  sorry
+  obtain ⟨a, ha, hag⟩ := exists_primitive_Douglas hg
+  rw [hardyNormPow₂_congr (diagAdjoint_eq_divDiff₂_Douglas ha hag), hardyNormPow₂_divDiff₂ ha,
+    bergmanNormPow_congr hag]
 
 /-- Douglas' formula in boundary form (paper, l. 453). -/
 theorem douglas_formula_boundary {a : ℂ → ℂ} (ha : ∃ R > 1, AnalyticOnNhd ℂ a (ball 0 R)) :
     ∫⁻ ζ, ‖(a ζ.1 - a ζ.2) / (ζ.1 - ζ.2)‖ₑ ^ (2 : ℝ) ∂torusMeasure₂ =
       ∫⁻ w, ‖deriv a w‖ₑ ^ (2 : ℝ) ∂diskMeasure := by
-  sorry
+  rw [← bergmanNormPow_two_eq_Douglas, ← hardyNormPow₂_divDiff₂_eq_boundary_Douglas one_le_two ha,
+    hardyNormPow₂_divDiff₂ (analyticOnNhd_unitDisc_of_ball_Douglas ha)]
+
+/-! ### `D* D` is not contractive -/
+
+private theorem norm_exp_mul_log_Douglas (c : ℝ) (w : ℂ) :
+    ‖exp ((c : ℂ) * log w)‖ = Real.exp (c * Real.log ‖w‖) := by
+  rw [Complex.norm_exp, Complex.re_ofReal_mul, Complex.log_re]
+
+private theorem two_add_mem_slitPlane_Douglas {z : ℂ × ℂ} (hz : z ∈ bidisc) :
+    2 + z.1 + z.2 ∈ slitPlane := by
+  obtain ⟨h1, h2⟩ := fst_snd_mem_of_mem_bidisc_Douglas hz
+  rw [mem_ball_zero_iff] at h1 h2
+  refine Complex.mem_slitPlane_iff.2 (Or.inl ?_)
+  have e1 := Complex.abs_re_le_norm z.1
+  have e2 := Complex.abs_re_le_norm z.2
+  simp only [add_re, re_ofNat]
+  linarith [neg_abs_le z.1.re, neg_abs_le z.2.re]
 
 /-- `D* D` is not contractive on `H^p` for `2 < p` (final Remark of §4). -/
 theorem diagAdjoint_diag_not_contractive {p : ℝ} (hp : 2 < p) :
     ∃ f : ℂ × ℂ → ℂ, AnalyticOnNhd ℂ f bidisc ∧ hardyNormPow₂ p f < ⊤ ∧
       hardyNormPow₂ p f < hardyNormPow₂ p (diagAdjoint (diag₂ f)) := by
-  sorry
+  have hp0 : 0 < p := by linarith
+  set ℓ : ℂ × ℂ → ℂ := fun z => log (2 + z.1 + z.2) with hℓdef
+  set f : ℂ × ℂ → ℂ := fun z => exp (((2 / p : ℝ) : ℂ) * ℓ z) with hfdef
+  have hℓ : AnalyticOnNhd ℂ ℓ bidisc := fun z hz =>
+    ((analyticAt_const.add analyticAt_fst).add analyticAt_snd).clog (two_add_mem_slitPlane_Douglas hz)
+  have hf : AnalyticOnNhd ℂ f bidisc := fun z hz => (analyticAt_const.mul (hℓ z hz)).cexp'
+  -- `f` is bounded, hence in `H^p`
+  have hbound : ∀ z ∈ bidisc, ‖f z‖ ≤ Real.exp (2 / p * Real.log 4) := by
+    intro z hz
+    obtain ⟨h1, h2⟩ := fst_snd_mem_of_mem_bidisc_Douglas hz
+    rw [mem_ball_zero_iff] at h1 h2
+    have hne : 2 + z.1 + z.2 ≠ 0 := slitPlane_ne_zero (two_add_mem_slitPlane_Douglas hz)
+    have hle : ‖2 + z.1 + z.2‖ ≤ 4 := by
+      calc ‖2 + z.1 + z.2‖ ≤ ‖(2 : ℂ)‖ + ‖z.1‖ + ‖z.2‖ := norm_add₃_le
+        _ ≤ 4 := by rw [Complex.norm_ofNat]; linarith
+    simp only [hfdef, hℓdef, norm_exp_mul_log_Douglas]
+    exact Real.exp_le_exp.2 (mul_le_mul_of_nonneg_left
+      (Real.log_le_log (norm_pos_iff.2 hne) hle) (by positivity))
+  have hHp : hardyNormPow₂ p f < ⊤ := hardyNormPow₂_lt_top_of_bound_Douglas hp0.le hbound
+  -- `f` is extremal: `f = (a₀[z])^{2/p}` with the univalent `a₀(w) = 2w + w²`
+  set a₀ : ℂ → ℂ := fun w => 2 * w + w ^ 2 with ha₀def
+  have hdd₀ : ∀ z, divDiff₂ a₀ z = 2 + z.1 + z.2 := by
+    rintro ⟨x, y⟩
+    by_cases hxy : x = y
+    · subst hxy
+      have hd : HasDerivAt a₀ (2 * 1 + ((2 : ℕ) : ℂ) * x ^ (2 - 1)) x :=
+        ((hasDerivAt_id' x).const_mul (2 : ℂ)).add (hasDerivAt_pow 2 x)
+      rw [divDiff₂_diag, hd.deriv]
+      dsimp only
+      push_cast
+      ring
+    · rw [divDiff₂_of_ne_Douglas a₀ (z := (x, y)) hxy, div_eq_iff (sub_ne_zero.2 hxy), ha₀def]
+      ring
+  have ha₀ : AnalyticOnNhd ℂ a₀ unitDisc := fun w _ =>
+    (analyticAt_const.mul analyticAt_id).add (analyticAt_id.pow 2)
+  have hinj : InjOn a₀ unitDisc := by
+    intro x hx y hy hxy
+    have h := sub_mul_divDiff₂ a₀ (x, y)
+    rw [hdd₀] at h
+    simp only at h
+    rw [hxy, sub_self] at h
+    have hne : 2 + x + y ≠ 0 := slitPlane_ne_zero (two_add_mem_slitPlane_Douglas (mk_mem_bidisc_Douglas hx hy))
+    exact sub_eq_zero.1 ((mul_eq_zero.1 h).resolve_right hne)
+  have hvol : volume (a₀ '' unitDisc) < ⊤ := by
+    refine (measure_mono (t := ball (0 : ℂ) 3) ?_).trans_lt measure_ball_lt_top
+    rintro _ ⟨w, hw, rfl⟩
+    rw [mem_ball_zero_iff] at hw ⊢
+    calc ‖2 * w + w ^ 2‖ ≤ ‖2 * w‖ + ‖w ^ 2‖ := norm_add_le _ _
+      _ = 2 * ‖w‖ + ‖w‖ ^ 2 := by rw [norm_mul, norm_pow, Complex.norm_ofNat]
+      _ < 3 := by nlinarith [norm_nonneg w]
+  have hexp : ∀ z ∈ bidisc, exp (ℓ z) = divDiff₂ a₀ z := fun z hz => by
+    rw [hdd₀, hℓdef, exp_log (slitPlane_ne_zero (two_add_mem_slitPlane_Douglas hz))]
+  have hext : bergmanNormPow 2 p (diag₂ f) = hardyNormPow₂ p f :=
+    (diag_bergman_eq_hardy_iff hp hf hHp).2
+      (Or.inr ⟨a₀, ha₀, hinj, hvol, ℓ, hℓ, hexp, fun z _ => rfl⟩)
+  -- a primitive `A` of `D f`; `A` is not affine since `D f` is not constant
+  obtain ⟨A, hA, hAg⟩ := exists_primitive_Douglas (analyticOnNhd_diag₂ hf)
+  have hBA : bergmanNormPow 2 p (deriv A) = bergmanNormPow 2 p (diag₂ f) :=
+    bergmanNormPow_congr hAg
+  have hfinA : bergmanNormPow 2 p (deriv A) < ⊤ := by rw [hBA, hext]; exact hHp
+  have hnaff : ¬ ∃ α β : ℂ, EqOn A (fun w => α * w + β) unitDisc := by
+    rintro ⟨α, β, h⟩
+    have hd := deriv_eq_of_affine_Douglas h
+    have hm0 : (0 : ℂ) ∈ unitDisc := mem_ball_self one_pos
+    have hm1 : (1 / 2 : ℂ) ∈ unitDisc := by rw [mem_ball_zero_iff]; norm_num
+    have h0 : diag₂ f 0 = diag₂ f (1 / 2) := by
+      rw [← hAg hm0, ← hAg hm1, hd hm0, hd hm1]
+    have hn := congrArg norm h0
+    simp only [diag₂, hfdef, hℓdef, norm_exp_mul_log_Douglas] at hn
+    rw [Real.exp_eq_exp] at hn
+    have e0 : ‖(2 : ℂ) + 0 + 0‖ = 2 := by norm_num
+    have e1 : ‖(2 : ℂ) + 1 / 2 + 1 / 2‖ = 3 := by norm_num
+    rw [e0, e1] at hn
+    have hlog : Real.log 2 < Real.log 3 := Real.log_lt_log (by norm_num) (by norm_num)
+    have := mul_lt_mul_of_pos_left hlog (by positivity : (0 : ℝ) < 2 / p)
+    linarith
+  refine ⟨f, hf, hHp, ?_⟩
+  calc hardyNormPow₂ p f = bergmanNormPow 2 p (deriv A) := by rw [hBA, hext]
+    _ < hardyNormPow₂ p (divDiff₂ A) := lt_of_le_of_ne (douglas_le hp.le hA)
+        fun h => hnaff ((douglas_eq_iff hp hA hfinA).1 h)
+    _ = hardyNormPow₂ p (diagAdjoint (diag₂ f)) :=
+        (hardyNormPow₂_congr (diagAdjoint_eq_divDiff₂_Douglas hA hAg)).symm
 
 end RudinDiag
 

@@ -380,4 +380,168 @@ are essential.
 
 ## Part III — Implementation stage
 
-*(entries added while proving the Lean statements)*
+### N45. Lemma 2.4 holds exactly for $\kappa\notin\mathbb Q_{\le0}$ — Clarification / generalization (WP5)
+The proof by orders of vanishing uses $\kappa>0$ only to conclude, from $b+\kappa a=0$ with $a,b\in\mathbb N$, that
+$a=b=0$. So the lemma holds for every complex $\kappa$ that is not a nonpositive rational. The condition is also
+necessary: for $\kappa=-b/a$ ($a\ge1$, $b\ge0$), $\varphi=w^a$, $\psi=w^b$ satisfy $\varphi\psi'+\kappa\varphi'\psi\equiv0$, while
+$\varphi\psi=w^{a+b}$ is neither $\equiv0$ nor zero-free.
+
+### N46. Where $q>1$ enters Lemma 2.5 — Clarification (WP5)
+In the analytic form, $q$ enters only through Lemma 2.4 with $\kappa=q-1$. The identity $f\partial_2g+(q-1)g\partial_2f=q\,h_qf$
+holds for every $q$, and the swap, discreteness and isolated-zero steps do not use $q$. Hence the analytic form holds
+whenever $q-1\notin\mathbb Q_{\le0}$, which includes every $q>1$.
+
+### N47. Structure of the last step of Lemma 2.5 (l. 227) — Clarification (WP5)
+The argument shows that, inside $\mathbb D^2$, $Z(f)\subseteq Z(Df)\times Z(Df)$. When $Df\not\equiv0$ this set is discrete, which
+is what the paper means by "the zero set of $f$ is discrete". In the formalization, only "$Df\ne0$ on a punctured
+neighbourhood of every point" is used.
+
+### N48. "No isolated zeros" needs much less than analyticity — Clarification (WP5)
+The minimum-modulus proof uses only joint continuity of $f$ near $z^*$ and holomorphy in $z_2$ for fixed $z_1$, on any
+open $U\subseteq\mathbb C^2$. Its compactness input is the tube lemma on $\{z_1^*\}\times\{|z_2-z_2^*|=r\}$.
+
+### N49. Redundant area hypothesis in the equality statement of Theorem 1.1 — Clarification (WP7)
+For $f\in H^p(\mathbb D^2)$ of the form $f=(a[z_1,z_2])^{2/p}$, finite area of $a(\mathbb D)$ is automatic. Since
+$|f|^p=|a[z]|^2$, we get $\pi^{-1}\operatorname{area}(a(\mathbb D))=\|a'\|^2_{A^2}=\|a[\cdot]\|^2_{H^2}=\|f\|^p_{H^p}<\infty$. The area clause is
+only needed to say which branches $(a[z])^{2/p}$ belong to $H^p$ without assuming $f\in H^p$. The "if" direction of the
+formalization uses $f\in H^p$ and not the area bound.
+
+### N50. "a.e., and hence everywhere, in $\{f\ne0\}$" (l. 237–238) — Simplification (WP7)
+It suffices to get $h_qf=0$ near a *single* point $z_0$ with $f(z_0)\ne0$ and $z_0\ne$ diagonal. If $h_qf(z_0)\ne0$, the
+continuous integrand $2q^2(-G)|f|^{2q-4}|h_qf|^2$ is positive on a neighbourhood $U$ of $z_0$, so the integral is
+$\ge c\,(\mu\otimes\mu)(U)>0$, which is a contradiction. The identity theorem for $h_qf$ then gives $h_qf\equiv0$. Neither "$G<0$
+a.e." nor the nullity of the diagonal is needed. The point must be taken off the diagonal, because Lean's convention
+$G(z,z)=\log0=0$ makes the integrand vanish there.
+
+### N51. Fatou in $r$ for the Green term — Formalization (WP7)
+`lintegral_liminf_le'` needs every member of the family to be a.e.-measurable. For $r\notin(0,1)$, $f(r\,\cdot)$ is
+uncontrolled on $\mathbb D^2$, so the integrands must first be truncated in the parameter. This is the only
+measurability subtlety in the proof of Theorem 1.1, and it is invisible on paper.
+
+### N52. Realness of the Green term (Lemmas 1.2, 3.4; proof of Theorem 1.1) — Clarification (WP3)
+The sign argument "$\iint G\,\mathcal Q_ku_\varepsilon\le0$" presupposes that $\mathcal Q_ku$ is real. This holds for every real $C^4$ $u$, since
+$16\mathcal Q_ku=\Delta_2W_ku$ and $W_ku$ is real for real $u$. One sentence in the paper would make the argument
+self-contained. In the formalization it is read off Lemma 2.3/3.5 directly: `0 ≤ z` in `ℂ` means real and $\ge0$.
+
+### N53. Fubini and absolute convergence in Lemmas 1.2/3.4 need less than stated — Simplification (WP3)
+* With $z_1$ outside, $|P\,W_ku|\le\|W_ku\|_\infty P$ and $\int_{\mathbb T}P(z_1,\cdot)\,dm=1$ suffice. No estimate of $P(\cdot,\zeta)$ over the disc
+  is needed (sharpens N30).
+* The Green term converges absolutely because $\int_{\mathbb D}|G(z_1,\cdot)|\,d\mu=(1-|z_1|^2)/2\le\frac12$. Integrability of $G$
+  against $\mu_k\otimes\mu$ is not needed. $G\in L^1(\mu\otimes\mu)$ is used only for $k=2$, to identify the iterated integral
+  with the double integral of Lemma 1.2.
+
+### N54. The first Fatou application is a genuine limit (l. 236–238) — Clarification (WP3)
+Lemma 1.2 for $u_\varepsilon$ gives $2T_\varepsilon=\int_{\mathbb T^2}u_\varepsilon-\int_{\mathbb D}Du_\varepsilon$ exactly, with $T_\varepsilon=\iint(-G)\mathcal Qu_\varepsilon\ge0$. So $T_\varepsilon$ converges
+by dominated convergence on the right. Fatou is still the natural tool for the integrand: at $|g|^2=0$ the
+coefficients $B_\varepsilon,C_\varepsilon$ are of order $\varepsilon^{q-2}$, so for $p<4$, $\mathcal Qu_\varepsilon$ is not uniformly bounded near the zero set of $g$.
+Also, $\int|Dg|^p\le\int_{\mathbb T^2}|g|^p$ already holds for each $\varepsilon>0$ before passing to the limit.
+
+### N55. Fatou along `𝓝[>] 0` needs measurability for all $\varepsilon\in\mathbb R$ — Formalization (WP3)
+As with $r$ (N51), the formalization uses the sequence $\varepsilon_n=1/(n+1)$.
+
+### N56. End of the proof of Corollary 4.3 (l. 448–450) — Simplification (WP9)
+Symmetry of $f=a[z_1,z_2]$ gives $\partial_1f(w,w)=\partial_2f(w,w)$. Together with $\partial_1f\,\partial_2f\equiv0$ this gives $(\partial_1f(w,w))^2=0$.
+Then $a''(w)=\frac{d}{dw}f(w,w)=(\partial_1f+\partial_2f)(w,w)=0$, so $a$ is affine. Neither the integral-domain step nor
+"$f$ is constant" is needed.
+
+### N57. "$\mathcal L$ annihilates divided differences" (l. 80) — Clarification (WP9)
+With the convention $a[z,z]=a'(z)$, the identity $(z_1-z_2)a[z]=a(z_1)-a(z_2)$ holds everywhere. So
+$\partial_1\partial_2((z_1-z_2)a[z])=0$ is immediate.
+
+### N58. The final remark of §4 (l. 456) — Clarification (WP9)
+The witness $(2+z_1+z_2)^{2/p}$ has a branch point at $(-1,-1)\in\mathbb T^2$. It lies in $H^p$ because it is bounded by
+$4^{2/p}$, not through a boundary integral. It is an extremal through $a_0(w)=2w+w^2$, which is univalent on $\mathbb D$ with
+image of finite area. The hypothesis $Df\in A^p$ of Corollary 4.3 comes for free from extremality. Strictness holds
+because a primitive of $Df$ is not affine.
+
+### N59. Steinhaus identity (l. 389) — Clarification (WP9)
+$\mathbb E|\sum a_jZ_j|^p=\|\sum a_jz_j\|^p_{H^p}$ holds for every $p>0$ by homogeneity alone; no boundary theory is needed.
+
+### N60. One commutation lemma for all Wirtinger operators — Simplification (WP1)
+$D\varphi(z)v=\partial\varphi(z)v+\bar\partial\varphi(z)\bar v$ holds for every function. Every first-order operator of the paper ($\partial,\bar\partial,\partial_j,\bar\partial_j$)
+therefore has the form $u\mapsto(Du\cdot a+s\,Du\cdot b)/2$, and any two such operators commute on $C^2$ functions by symmetry of
+$D^2u$. This single statement covers all 16 ordered pairs, $\partial\bar\partial=\bar\partial\partial$, and $\Delta=4\partial\bar\partial$.
+
+### N61. Regularity bookkeeping of the fourth-order identities (l. 77, 92, 307) — Clarification (WP1)
+$16\mathcal Q_ku=\Delta_2W_ku$, $\mathcal L\bar{\mathcal L}=\bar{\mathcal L}\mathcal L$ and $\Delta_1\Delta_2=\Delta_2\Delta_1$ need only second-order symmetry, applied to $u$ and
+to its first and second partial Wirtinger derivatives.
+* $16\mathcal Q_ku=\Delta_2W_ku$: six of the nine monomials must be reordered, the worst by three adjacent transpositions.
+* $\mathcal L\bar{\mathcal L}=\bar{\mathcal L}\mathcal L$: up to four transpositions.
+
+Each transposition costs one order of regularity, which is why $C^4$ is exactly enough.
+
+### N62. "$\mathcal Lf$ and $\delta\partial_1f\partial_2f$ behave as constants under $\bar{\mathcal L}$" (l. 177) — Clarification (WP1)
+The precise statement is $\mathcal L_c(H\bar K)=(\mathcal L_cH)\bar K$ for $K$ holomorphic and $H\in C^2$ (since $\partial_j\bar K=0$), and the mirror
+statement for $\bar{\mathcal L}$. Together with $\mathcal Qu=\mathcal L(\overline{\mathcal Lu})$ for real $u$, `eq:quadratic` reduces to three short identities.
+Only the first derivatives $A=x\varphi''+\varphi'$ and $B=A'$ are needed, together with $C=(xB)'$; derivatives of $\varphi$ of
+order four never enter.
+
+### N63. The completion of the square (l. 194–196) — Clarification (WP1)
+$A(A|X|^2+2\Re(fBX\bar E)+C|E|^2)=|AX+\bar fBE|^2+(AC-|f|^2B^2)|E|^2$ holds for arbitrary real $A,B,C$. Positivity needs only $A>0$
+and the discriminant condition. That $B$ is real is essential, since it gives $\overline{\bar fBE}=fB\bar E$; this is another reason
+why $\bar{\mathcal L}$ must carry $\bar c_j$ (N24).
+
+### N64. Bidisc statements are the case $d=2$ of the polydisc ones — Simplification (WP4)
+The map $z\mapsto(z_0,z_1)$ from `Fin 2 → ℂ` to `ℂ × ℂ` preserves $m_2$ and the sup norm. So the §1 facts about $H^p(\mathbb D^2)$
+(vanishing norm, boundary-integral form, monotone means) are literally the $d=2$ cases of the §3 facts, and only one
+proof of each is needed.
+
+### N65. `eq:binom` is the normalisation of the Beta distribution (l. 268) — Clarification (WP4)
+After $t=r^2$, `eq:binom` is exactly the normalisation of the $\mathrm{Beta}(s+1,d-1)$ density, which Mathlib provides in
+$[0,\infty]$ form for all positive parameters (`ProbabilityTheory.lintegral_betaPDF_eq_one`). This gives all $s>-1$, and the
+case $s=0$ gives $\mu_d(\mathbb D)=1$.
+
+### N66. Subharmonicity of $|g|^p$ costs only Poisson plus Jensen — Formalization (WP4)
+For $p\ge1$: $|g(w)|^p\le\int P(w,\cdot)|g|^p\,dm$ follows from the Poisson formula for holomorphic $g$ and Jensen's inequality
+$\|\cdot\|_{L^1(\nu)}\le\|\cdot\|_{L^p(\nu)}$ for the probability measure $\nu=P\,dm$. This treats $p=1$ uniformly. Monotone means then follow from
+$\int_{\mathbb T}P(\rho\xi,\zeta)\,dm(\xi)=1$, using the symmetry $|\zeta-\rho\xi|=|\xi-\rho\zeta|$ on $\mathbb T\times\mathbb T$.
+
+### N67. Univalent $\Rightarrow a'\ne0$ (implicit at l. 161) — Clarification (WP4, complements N11)
+Write $a-a(w_0)=k^m$ with $k=(w-w_0)h$, $k'(w_0)\ne0$, $m\ge2$. By the inverse function theorem, $k$ is open at $w_0$. The two
+preimages of $\varepsilon$ and $\varepsilon e^{2\pi i/m}$ are then distinct but have the same $a$-value. The open mapping theorem is not needed.
+
+### N68. Fatou in $r$ needs no positivity of $p$ — Clarification (WP4)
+$x\mapsto x^p$ is continuous on $[0,\infty]$ for every real $p$, so Fatou's lemma for dilations holds for all $p$.
+
+### N69. Step B uses subharmonicity only in the remaining variables — Simplification (WP8)
+The paper uses subharmonicity "first in $\zeta$ and then in $w$". The interior route needs only monotone integral means in
+$\xi$, with $p=1$, of the holomorphic function $hf^N$. In the slice variables $(z_1,z_2)$, Fatou's lemma ($r\to1$ with $\sigma$ fixed) and
+full support of $\mu\otimes\mu$ on boxes suffice. Any compact $K$ away from the diagonal on which $-G$ is bounded below works. A
+product of two disjoint closed discs, e.g. $\bar D(\frac14,\frac18)\times\bar D(-\frac14,\frac18)$ with $c_K=\log\frac{10}9$, makes the
+a.e.-to-everywhere step a product-measure statement.
+
+### N70. The two-variable $h$ is jointly holomorphic in all $d$ variables (l. 342) — Clarification (WP8)
+The proof of Theorem 3.2 uses that $h$, built from the variables $(z_1,z_2)$ of a $d$-variable $f$, is holomorphic on $\mathbb D^d$:
+for the identity theorem, and for the monotone means in the remaining variables. This holds because $h_q$ is a
+polynomial in $f$ and its first and mixed second partial derivatives. The paper uses it implicitly.
+
+### N71. The converse in Theorem 3.2 needs no finiteness hypothesis — Clarification (WP8)
+That $f=(a[z])^{2/p}$ is extremal uses neither $f\in H^p$ nor $a^{(d-1)}\in A^2_d$. The identity
+$\|a[\cdot]\|_{H^2}=\|D_d(a[\cdot])\|_{A^2_d}$ holds for every $a$ holomorphic in $\mathbb D$, both sides possibly $\infty$, and $|f|^p=|a[z]|^2$
+pointwise.
+
+### N72. $d=2$ needs no separate treatment — Formalization (WP8)
+Theorem 3.2 is proved uniformly for $d=n+2$, $n\ge0$. For $n=0$, `torusMeasure 0` is a Dirac mass, and the chain induction
+starts at $J^{(0)}_k(g)=\int|g(w,())|^p\,d\nu_k$.
+
+### N73. Theorem 3.1: the defect is a squared distance — Clarification / strengthening (WP6)
+The variance identity gives, for every holomorphic $f$ on $\mathbb D^d$ and in $[0,\infty]$,
+$\|f\|^2_{H^2}=\|D_df\|^2_{A^2_d}+\sum_n\sum_{|\alpha|=n}|c_\alpha-b_n|^2$, where $b_n=\binom{n+d-1}{n}^{-1}\sum_{|\alpha|=n}c_\alpha$. The $h_n$ are orthogonal with
+$\|h_n\|^2=\binom{n+d-1}n$, so $\Pi f=\sum b_nh_n$ is the orthogonal projection onto the divided differences, $D_d\Pi f=D_df$, and
+$\|f\|^2-\|D_df\|^2=\|f-\Pi f\|^2_{H^2}$. Hence $D_d$ is a partial isometry with initial space the divided differences. This is the
+$d$-variable form of the remark at l. 456 and a stability version of the equality case.
+
+### N74. Theorem 3.1 in $[0,\infty]$ without $f\in H^2$ (l. 271) — Clarification (WP6)
+Both norms are computed exactly: $\|f\|^2_{H^2}=\sum_n\int|P_n|^2dm_d$ and $\|D_df\|^2_{A^2_d}=\sum_n|P_n(1,\dots,1)|^2/\binom{n+d-1}n$. So the
+inequality is a termwise comparison. The displayed identity with a subtraction is only meaningful for $f\in H^2$; the
+termwise form avoids $\infty-\infty$.
+
+### N75. Only one-variable analysis is needed for Theorem 3.1 — Simplification (WP6; confirms N35)
+The multi-index Taylor series on $\mathbb D^d$ is never used. The $c_\alpha$ are the monomial coefficients of the homogeneous
+parts $P_n$ of the Taylor series at $0$. The radial expansion $f(\lambda z)=\sum\lambda^nP_n(z)$ is one-variable Taylor theory, and
+the $H^2$ norm is computed by averaging over the diagonal rotations together with one-variable Parseval.
+
+### N76. The diagonal value of $a[z_1,z_2]$ is not a limit — Clarification (WP6)
+In the formal proof, the diagonal case of $a[z_1,z_2]=(a(z_1)-a(z_2))/(z_1-z_2)$ is the case $d=2$ of $a[w,\dots,w]=a^{(d-1)}(w)/(d-1)!$. That
+identity is the Taylor series of $a^{(d-1)}$ compared termwise with $h_n(w,\dots,w)=\binom{n+d-1}nw^n$.
+

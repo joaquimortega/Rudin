@@ -183,6 +183,28 @@ def challenge_text(body: str, namespace: str, selected: set[str]) -> str:
     return "".join(out)
 
 
+PRIVATE_DECL = re.compile(
+    r"^(?:@\[[^\]]*\]\s*)*private\s+(?:noncomputable\s+)?(?:theorem|lemma|def|abbrev|instance)\s+"
+    r"([^\s:({\[]+)", re.M)
+NAME_CHAR = r"[\w'₀-₉ᵢ-ᵪ!?]"
+
+
+def rename_privates(body: str, tag: str) -> str:
+    """Give the private declarations of one module module-unique names.
+
+    Private names are module-local in separate `.olean` files but would collide once all
+    modules share one file.  Only undotted names are renamed (every occurrence that is not
+    part of a longer identifier and not preceded by `.` other than `RudinDiag.`).
+    """
+    for name in sorted(set(PRIVATE_DECL.findall(body)), key=len, reverse=True):
+        if "." in name:
+            continue
+        new = f"{name}_{tag}"
+        pattern = rf"(?<!{NAME_CHAR})(?<![.])(RudinDiag\.)?{re.escape(name)}(?!{NAME_CHAR})"
+        body = re.sub(pattern, lambda m: (m.group(1) or "") + new, body)
+    return body
+
+
 def namespace_of(body: str) -> str:
     m = re.search(r"^namespace (\S+)", body, re.M)
     return m.group(1) if m else ""
@@ -196,7 +218,7 @@ def assemble(ordered, external, challenge: bool) -> str:
              "(`RudinDiag/*.lean`); do not edit by hand.  Only Mathlib is imported.\n-/\n"]
     selected = set(THEOREMS)
     for module, text in ordered:
-        body = strip_header(text)
+        body = rename_privates(strip_header(text), module.split(".")[-1])
         if challenge:
             body = challenge_text(body, namespace_of(body), selected)
         digest = hashlib.sha256(text.encode()).hexdigest()
