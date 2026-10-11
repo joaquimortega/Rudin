@@ -90,10 +90,29 @@ Let $f=a[z_1,z_2]$ (`divDiff₂ a`), holomorphic on $\mathbb D^2$ (`analyticOnNh
   (Levin–Lubinsky, Nessel–Wilmes, Riesz projection formula, non-contractivity of $D^*D$) are
   discussion and are not formalized.
 
+## 6. Revisions after review (reviews/blueprint-review-13-fidelity.md)
+
+* `douglas_le` now holds for `2 ≤ p` (proved from `diag_bergman_le_hardy`).
+* New statements: `Lop_divDiff₂` (`𝓛` annihilates divided differences, paper l. 80),
+  `bergmanNormPow_le_hardyNormPow₂_diagAdjoint` (the `D*`-form, l. 437), `douglas_formula_boundary`
+  (Douglas' formula in boundary form, l. 453), `diagAdjoint_diag_not_contractive` (final remark of §4,
+  witness `f = (2 + z₁ + z₂)^{2/p}`).
+* `douglas_eq_iff`: with `Lop_divDiff₂`, `0 = 𝓛(e^{qλ})` needs no locality lemma — since
+  `q·(2/p) = 1`, `fun x => exp (q * ((2/p) * ℓ x))` equals `fun x => exp (1 * ℓ x)`, and
+  `Lop_exp_mul_log` with `q := 1` applies.
+* Helpers now available: `ae_torusMeasure₂_ne` (null diagonal), norm congruence, `hardyNormPow_smul`.
+* `MainResults.lean` now contains compile-time anchors for every row and the audit restatement
+  `thm_1_1_le` (norms unfolded into Mathlib primitives).
+
 ## Exact Lean declarations
 
 <!-- lean-source: RudinDiag/Applications/Nikolskii.lean -->
 ```lean
+/-
+Copyright (c) 2026 Joaquim Ortega. All rights reserved.
+No project-wide license has been specified.
+Authors: Joaquim Ortega
+-/
 import RudinDiag.MainBidisc
 
 /-!
@@ -132,6 +151,11 @@ end RudinDiag
 
 <!-- lean-source: RudinDiag/Applications/Khinchin.lean -->
 ```lean
+/-
+Copyright (c) 2026 Joaquim Ortega. All rights reserved.
+No project-wide license has been specified.
+Authors: Joaquim Ortega
+-/
 import RudinDiag.Polydisc
 
 /-!
@@ -180,6 +204,11 @@ end RudinDiag
 
 <!-- lean-source: RudinDiag/Applications/Douglas.lean -->
 ```lean
+/-
+Copyright (c) 2026 Joaquim Ortega. All rights reserved.
+No project-wide license has been specified.
+Authors: Joaquim Ortega
+-/
 import RudinDiag.MainBidisc
 
 /-!
@@ -201,9 +230,22 @@ open scoped ENNReal
 
 namespace RudinDiag
 
-/-- **Corollary 4.3**, inequality, in Hardy-norm form. -/
-theorem douglas_le {p : ℝ} (hp : 2 < p) {a : ℂ → ℂ} (ha : AnalyticOnNhd ℂ a unitDisc) :
+/-- `𝓛` annihilates divided differences (paper, l. 80). -/
+theorem Lop_divDiff₂ {a : ℂ → ℂ} (ha : AnalyticOnNhd ℂ a unitDisc) {z : ℂ × ℂ}
+    (hz : z ∈ bidisc) : Lop (-1) 1 (divDiff₂ a) z = 0 := by
+  sorry
+
+/-- **Corollary 4.3**, inequality, in Hardy-norm form (valid for `2 ≤ p`). -/
+theorem douglas_le {p : ℝ} (hp : 2 ≤ p) {a : ℂ → ℂ} (ha : AnalyticOnNhd ℂ a unitDisc) :
     bergmanNormPow 2 p (deriv a) ≤ hardyNormPow₂ p (divDiff₂ a) := by
+  have h := diag_bergman_le_hardy hp (analyticOnNhd_divDiff₂ ha)
+  have : diag₂ (divDiff₂ a) = deriv a := funext fun w => divDiff₂_diag a w
+  rwa [this] at h
+
+/-- The inequality in the paper's form `‖g‖_{A^p} ≤ ‖D* g‖_{H^p}` (l. 437). -/
+theorem bergmanNormPow_le_hardyNormPow₂_diagAdjoint {p : ℝ} (hp : 2 ≤ p) {g : ℂ → ℂ}
+    (hg : AnalyticOnNhd ℂ g unitDisc) :
+    bergmanNormPow 2 p g ≤ hardyNormPow₂ p (diagAdjoint g) := by
   sorry
 
 /-- **Corollary 4.3**, equality cases. -/
@@ -234,12 +276,29 @@ theorem douglas_formula {g : ℂ → ℂ} (hg : AnalyticOnNhd ℂ g unitDisc) :
     hardyNormPow₂ 2 (diagAdjoint g) = bergmanNormPow 2 2 g := by
   sorry
 
+/-- Douglas' formula in boundary form (paper, l. 453). -/
+theorem douglas_formula_boundary {a : ℂ → ℂ} (ha : ∃ R > 1, AnalyticOnNhd ℂ a (ball 0 R)) :
+    ∫⁻ ζ, ‖(a ζ.1 - a ζ.2) / (ζ.1 - ζ.2)‖ₑ ^ (2 : ℝ) ∂torusMeasure₂ =
+      ∫⁻ w, ‖deriv a w‖ₑ ^ (2 : ℝ) ∂diskMeasure := by
+  sorry
+
+/-- `D* D` is not contractive on `H^p` for `2 < p` (final Remark of §4). -/
+theorem diagAdjoint_diag_not_contractive {p : ℝ} (hp : 2 < p) :
+    ∃ f : ℂ × ℂ → ℂ, AnalyticOnNhd ℂ f bidisc ∧ hardyNormPow₂ p f < ⊤ ∧
+      hardyNormPow₂ p f < hardyNormPow₂ p (diagAdjoint (diag₂ f)) := by
+  sorry
+
 end RudinDiag
 ```
 <!-- /lean-source -->
 
 <!-- lean-source: RudinDiag/MainResults.lean -->
 ```lean
+/-
+Copyright (c) 2026 Joaquim Ortega. All rights reserved.
+No project-wide license has been specified.
+Authors: Joaquim Ortega
+-/
 import RudinDiag.Polydisc
 import RudinDiag.Applications.Nikolskii
 import RudinDiag.Applications.Khinchin
@@ -248,27 +307,115 @@ import RudinDiag.Applications.Douglas
 /-!
 # Main results, indexed by the numbering of `paper/rudinfinal.tex`
 
-| Paper | Lean |
-| --- | --- |
-| Theorem 1.1 (inequality) | `RudinDiag.diag_bergman_le_hardy` |
-| Theorem 1.1 (equality) | `RudinDiag.diag_bergman_eq_hardy_iff` |
-| Lemma 1.2 | `RudinDiag.green_bidisc` |
-| Lemma 2.1 (a), (b) | `RudinDiag.green_representation`, `RudinDiag.green_boundary` |
-| Theorem 2.2 | `RudinDiag.rudin_bidisc_le`, `RudinDiag.rudin_bidisc_eq_iff` |
-| Lemma 2.3 | `RudinDiag.positivity_bidisc` |
-| Lemma 2.4 | `RudinDiag.onevar` |
-| Lemma 2.5 | `RudinDiag.rigidity_of_branches` (and `RudinDiag.rigidity`) |
-| Theorem 3.1 | `RudinDiag.rudin_polydisc_le`, `RudinDiag.rudin_polydisc_eq_iff` |
-| Theorem 3.2 | `RudinDiag.polydisc_bergman_le_hardy`, `RudinDiag.polydisc_bergman_eq_hardy_iff` |
-| Lemma 3.3 | `RudinDiag.green_boundary_weighted` |
-| Lemma 3.4 | `RudinDiag.green_bidisc_weighted` |
-| Lemma 3.5 | `RudinDiag.positivity_weighted` |
-| Corollary 4.1 | `RudinDiag.nikolskii` (and `RudinDiag.nikolskii_trig`) |
-| Corollary 4.2 (lower bound) | `RudinDiag.khinchin_lower_bound` |
-| Corollary 4.3 | `RudinDiag.douglas_le`, `RudinDiag.douglas_eq_iff`, `RudinDiag.douglas_boundary`, `RudinDiag.douglas_boundary_eq_iff` |
-| (eq:binom) | `RudinDiag.integral_norm_rpow_weightedDiskMeasure` |
+* Theorem 1.1, `(eq:mainbound)`: `diag_bergman_le_hardy` (for `2 ≤ p`);
+  audit form with the norms unfolded: `thm_1_1_le`.
+* Theorem 1.1, equality: `diag_bergman_eq_hardy_iff`, `ne_zero_of_diag_bergman_eq_hardy`,
+  `exists_log_divDiff₂`.
+* Lemma 1.2: `green_bidisc` (uniform version `green_bidisc_chain`).
+* `𝒬 = 𝓛𝓛̄ = 𝓛̄𝓛`, `𝒬|f|² = |𝓛f|²`, `16𝒬u = Δ₁Δ₂(|z₁-z₂|²u)`: `Qop_eq_Lbar_L`, `Qop_normSq`,
+  `sixteen_Qop_eq_lap_lap`.
+* Lemma 2.1 (a), (b): `green_representation`, `green_boundary`.
+* Theorem 2.2: `rudin_bidisc_le`, `rudin_bidisc_eq_iff`, `hardyNormPow₂_divDiff₂`.
+* Area of `a(𝔻)` after Theorem 2.2: `volume_image_eq`, `divDiff₂_ne_zero_of_injOn`,
+  `injOn_of_divDiff₂_ne_zero`.
+* Lemma 2.3, `(eq:chainrule)`, `(eq:quadratic)`: `positivity_bidisc`, `Lop_regPow`, `Qop_regPow`.
+* Lemma 2.4: `onevar`.
+* Lemma 2.5: `rigidity_of_branches` (analytic form `rigidity`).
+* `(eq:dd)` and its properties: `divDiff`, `hasSum_divDiff`, `analyticOnNhd_divDiff`,
+  `divDiff_diag`, `divDiff_perm`.
+* Theorem 3.1, `(eq:binom)`: `rudin_polydisc_le`, `rudin_polydisc_eq_iff`,
+  `integral_norm_rpow_weightedDiskMeasure`.
+* Theorem 3.2, `(eq:maindbound)`, `(eq:chain)`: `polydisc_bergman_le_hardy`,
+  `polydisc_bergman_eq_hardy_iff`, `chainIntegral_full_le`.
+* Lemma 3.3: `green_boundary_weighted`.
+* `(eq:Lkdef)` and the `16𝒬_k` identity: `Lop_weighted_eq_paper`,
+  `sixteen_Qop_weighted_eq_paper`, `sixteen_Qop_eq_lap₂_Wk`.
+* Lemma 3.4: `green_bidisc_weighted`.
+* Lemma 3.5: `positivity_weighted`.
+* Corollary 4.1, `(eq:nikolskii)` and the trigonometric version: `nikolskii`, `nikolskii_trig`.
+* Corollary 4.2 (lower bound): `khinchin_lower_bound`, `hardyNormPow_sum_gt`,
+  `hardyNormPow_linear`.
+* `(eq:adjoint)`: `diagAdjoint`, `diagAdjoint_deriv`, `diagAdjoint_diag`.
+* Corollary 4.3, `(eq:boundary)`: `douglas_le`, `douglas_eq_iff`,
+  `bergmanNormPow_le_hardyNormPow₂_diagAdjoint` (Hardy-norm form, every holomorphic `a`);
+  boundary form for `a` holomorphic near the closed disc: `douglas_boundary`,
+  `douglas_boundary_eq_iff`.
+* Douglas' formula (`p = 2`): `douglas_formula`, `douglas_formula_boundary`.
+* Final remark of §4 (`D*D` is not contractive on `H^p`): `diagAdjoint_diag_not_contractive`.
+
+The `example`s below check at compile time that every declaration of the table exists.
 
 Blueprint: `blueprint/README.md`.
 -/
+
+open MeasureTheory
+
+namespace RudinDiag
+
+/-- Theorem 1.1, inequality, with the norms written out in Mathlib terms, for auditing:
+`∫_𝔻 |f(w,w)|^p dμ ≤ sup_{0<r<1} ∫_{𝕋²} |f(rz)|^p dm₂(z)`. -/
+theorem thm_1_1_le {p : ℝ} (hp : 2 ≤ p) {f : ℂ × ℂ → ℂ}
+    (hf : AnalyticOnNhd ℂ f (Metric.ball (0 : ℂ × ℂ) 1)) :
+    ∫⁻ w, ‖f (w, w)‖ₑ ^ p ∂diskMeasure ≤
+      ⨆ r ∈ Set.Ioo (0 : ℝ) 1, ∫⁻ z, ‖f (r • z)‖ₑ ^ p ∂(circleMeasure.prod circleMeasure) := by
+  have h := diag_bergman_le_hardy hp hf
+  rwa [bergmanNormPow, weightedDiskMeasure_two] at h
+
+example := @diag_bergman_le_hardy
+example := @diag_bergman_eq_hardy_iff
+example := @ne_zero_of_diag_bergman_eq_hardy
+example := @exists_log_divDiff₂
+example := @green_bidisc
+example := @green_bidisc_chain
+example := @Qop_eq_Lbar_L
+example := @Qop_normSq
+example := @sixteen_Qop_eq_lap_lap
+example := @green_representation
+example := @green_boundary
+example := @rudin_bidisc_le
+example := @rudin_bidisc_eq_iff
+example := @hardyNormPow₂_divDiff₂
+example := @volume_image_eq
+example := @divDiff₂_ne_zero_of_injOn
+example := @injOn_of_divDiff₂_ne_zero
+example := @positivity_bidisc
+example := @Lop_regPow
+example := @Qop_regPow
+example := @onevar
+example := @rigidity_of_branches
+example := @rigidity
+example := @hasSum_divDiff
+example := @analyticOnNhd_divDiff
+example := @divDiff_diag
+example := @divDiff_perm
+example := @rudin_polydisc_le
+example := @rudin_polydisc_eq_iff
+example := @integral_norm_rpow_weightedDiskMeasure
+example := @polydisc_bergman_le_hardy
+example := @polydisc_bergman_eq_hardy_iff
+example := @chainIntegral_full_le
+example := @green_boundary_weighted
+example := @Lop_weighted_eq_paper
+example := @sixteen_Qop_weighted_eq_paper
+example := @sixteen_Qop_eq_lap₂_Wk
+example := @green_bidisc_weighted
+example := @positivity_weighted
+example := @nikolskii
+example := @nikolskii_trig
+example := @khinchin_lower_bound
+example := @hardyNormPow_sum_gt
+example := @hardyNormPow_linear
+example := @diagAdjoint_deriv
+example := @diagAdjoint_diag
+example := @douglas_le
+example := @douglas_eq_iff
+example := @bergmanNormPow_le_hardyNormPow₂_diagAdjoint
+example := @douglas_boundary
+example := @douglas_boundary_eq_iff
+example := @douglas_formula
+example := @douglas_formula_boundary
+example := @diagAdjoint_diag_not_contractive
+
+end RudinDiag
 ```
 <!-- /lean-source -->

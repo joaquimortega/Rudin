@@ -102,10 +102,30 @@ is `hardyNormPow_divDiff` for $d=2$ together with $D(a[\cdot])=a'$.
 * In the proof of Theorem 3.1, "Hence $f$ belongs to $H^2(\mathbb D^d)$ if and only if $a^{(d-1)}$ is in $A^2_d$"
   is the identity `hardyNormPow_divDiff`, valid for every holomorphic $a$ (both sides may be $\infty$).
 
+## 7. Revisions after review (reviews/blueprint-review-07-09-rigidity-p2.md)
+
+* **Gap fixed (M1):** the (⇐) direction and `hardyNormPow_divDiff` applied the expansion machinery to
+  `a[·]`, which needs `a[·]` analytic on `𝔻^d`; now `analyticOnNhd_divDiff` is stated (module 08). For
+  (⇐) of `rudin_polydisc_eq_iff` itself, `f` is analytic by hypothesis and its radial expansion
+  `f(λz) = ∑ λⁿ P_n(z) = ∑ λⁿ a_{n+d-1} h_n(z)` gives `P_n = a_{n+d-1}h_n` by one-variable uniqueness.
+* `hasSum_radial` (stated) is the radial expansion without assuming `z ∈ 𝔻^d` and without `1/‖z‖`
+  (needed at `z = (1,…,1)` for the diagonal).
+* **Simpler route (recommended):** average over the diagonal rotation `ζ ↦ e^{iθ}ζ` (rotation
+  invariance of `m`) and apply one-variable Parseval to `λ ↦ f(λrζ)`:
+  `∫_{𝕋^d}|f(rζ)|² dm_d = ∑ r^{2n} ∫|P_n|² dm_d` with `lintegral_tsum` and finite orthogonality; on the
+  Bergman side, polar coordinates and Parseval give `‖D_d f‖² = ∑ |σ_n|²/N_n` exactly. No Cauchy
+  estimates, no several-variable uniform convergence, no Fatou/dilation step.
+* Norm congruence lemmas (`hardyNormPow_congr`, `bergmanNormPow_congr`) are now in `Basic`.
+
 ## Exact Lean declarations
 
 <!-- lean-source: RudinDiag/RudinPolydisc.lean -->
 ```lean
+/-
+Copyright (c) 2026 Joaquim Ortega. All rights reserved.
+No project-wide license has been specified.
+Authors: Joaquim Ortega
+-/
 import RudinDiag.Basic.HardyBergman
 import RudinDiag.DividedDifference
 
@@ -127,6 +147,14 @@ open MeasureTheory Complex Set Filter Topology Metric
 open scoped ENNReal
 
 namespace RudinDiag
+
+/-- The radial expansion `f(c z) = ∑ cⁿ pₙ(z,…,z)` along complex lines through `0`, for any power
+series `p` of `f` at `0`, whenever `|c| ‖z‖_∞ < 1` (no assumption `z ∈ 𝔻^d`). -/
+theorem hasSum_radial {d : ℕ} {f : (Fin d → ℂ) → ℂ} (hf : AnalyticOnNhd ℂ f (polydisc d))
+    {p : FormalMultilinearSeries ℂ (Fin d → ℂ) ℂ} {r : ℝ≥0∞} (hp : HasFPowerSeriesOnBall f p 0 r)
+    {z : Fin d → ℂ} {c : ℂ} (hz : ‖c‖ * ‖z‖ < 1) :
+    HasSum (fun n => c ^ n * p n (fun _ => z)) (f (c • z)) := by
+  sorry
 
 /-- **Theorem 3.1**, inequality. -/
 theorem rudin_polydisc_le {d : ℕ} (hd : 2 ≤ d) {f : (Fin d → ℂ) → ℂ}

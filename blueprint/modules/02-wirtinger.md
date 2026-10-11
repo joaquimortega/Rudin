@@ -122,10 +122,30 @@ For a holomorphic $f$ on an open set $V$, the functions `d₁ f`, `d₂ f`, `d�
 holomorphic on $V$ (they coincide on $V$ with `fun x => fderiv ℂ f x (1,0)` etc., and
 `AnalyticOnNhd.fderiv`).
 
+## 5. Revisions after review (reviews/blueprint-review-02-04-calculus.md)
+
+No statement was false. Adopted:
+* `wirt_conj`, `wirtBar_conj` are now unconditional.
+* New API: real-outer chain rules `wirt_ofReal_comp`, `wirtBar_ofReal_comp` (needed for
+  `χ(|f|²)` with real `χ ∈ {φ', φ'', A, B}`); two-variable germ congruence `d₁_congr_nhds`, …,
+  `lap₂_congr_nhds`, `Filter.EventuallyEq.d₁`, …; definitional swap rules `d₁_comp_swap`, …;
+  `analyticOnNhd_d₁`, `analyticOnNhd_d₂`, `deriv_slice₁`, `deriv_slice₂`.
+* **Pattern:** do *not* restate every rule on open sets. Use the pointwise rules together with
+  `ContDiffAt.eventually` / `AnalyticAt.eventually_analyticAt` and `filter_upwards` to get
+  `=ᶠ[𝓝 z]` versions, then the congruence lemmas to differentiate once more.
+* Roughly 40 further small lemmas will be needed by modules 03–04 (two-variable Leibniz/sum rules,
+  derivatives of `δ = z₁ - z₂` and `δ̄`, `d₁ |f|² = f̄ d₁ f`, dilation rule, eventual commutation,
+  `lap₁_lap₂_comm`); they are WP1-internal helpers (list in the review, §5.A).
+
 ## Exact Lean declarations
 
 <!-- lean-source: RudinDiag/Wirtinger.lean -->
 ```lean
+/-
+Copyright (c) 2026 Joaquim Ortega. All rights reserved.
+No project-wide license has been specified.
+Authors: Joaquim Ortega
+-/
 import RudinDiag.Basic.Defs
 
 /-!
@@ -175,11 +195,11 @@ theorem wirtBar_of_differentiableAt {φ : ℂ → ℂ} {z : ℂ} (h : Differenti
     wirtBar φ z = 0 := by
   sorry
 
-theorem wirt_conj {φ : ℂ → ℂ} {z : ℂ} (h : DifferentiableAt ℝ φ z) :
+theorem wirt_conj (φ : ℂ → ℂ) (z : ℂ) :
     wirt (fun w => conj (φ w)) z = conj (wirtBar φ z) := by
   sorry
 
-theorem wirtBar_conj {φ : ℂ → ℂ} {z : ℂ} (h : DifferentiableAt ℝ φ z) :
+theorem wirtBar_conj (φ : ℂ → ℂ) (z : ℂ) :
     wirtBar (fun w => conj (φ w)) z = conj (wirt φ z) := by
   sorry
 
@@ -221,6 +241,18 @@ theorem wirt_comp {F φ : ℂ → ℂ} {z : ℂ} (hF : DifferentiableAt ℂ F (�
 theorem wirtBar_comp {F φ : ℂ → ℂ} {z : ℂ} (hF : DifferentiableAt ℂ F (φ z))
     (hφ : DifferentiableAt ℝ φ z) :
     wirtBar (fun w => F (φ w)) z = deriv F (φ z) * wirtBar φ z := by
+  sorry
+
+/-- Chain rule with a real outer function applied to a real-valued function. -/
+theorem wirt_ofReal_comp {χ : ℝ → ℝ} {g : ℂ → ℝ} {z : ℂ}
+    (hχ : DifferentiableAt ℝ χ (g z)) (hg : DifferentiableAt ℝ g z) :
+    wirt (fun w => (χ (g w) : ℂ)) z = ((deriv χ (g z) : ℝ) : ℂ) * wirt (fun w => (g w : ℂ)) z := by
+  sorry
+
+theorem wirtBar_ofReal_comp {χ : ℝ → ℝ} {g : ℂ → ℝ} {z : ℂ}
+    (hχ : DifferentiableAt ℝ χ (g z)) (hg : DifferentiableAt ℝ g z) :
+    wirtBar (fun w => (χ (g w) : ℂ)) z =
+      ((deriv χ (g z) : ℝ) : ℂ) * wirtBar (fun w => (g w : ℂ)) z := by
   sorry
 
 /-- Chain rule with a holomorphic inner function. -/
@@ -272,6 +304,56 @@ def lap₁ (u : ℂ × ℂ → ℂ) (z : ℂ × ℂ) : ℂ := Δ (fun w => u (w,
 /-- The Laplacian `Δ₂` in the second variable. -/
 def lap₂ (u : ℂ × ℂ → ℂ) (z : ℂ × ℂ) : ℂ := Δ (fun w => u (z.1, w)) z.2
 
+/-! ### Germ congruence -/
+
+theorem d₁_congr_nhds {u v : ℂ × ℂ → ℂ} {z : ℂ × ℂ} (h : u =ᶠ[𝓝 z] v) : d₁ u z = d₁ v z := by
+  sorry
+
+theorem d₁b_congr_nhds {u v : ℂ × ℂ → ℂ} {z : ℂ × ℂ} (h : u =ᶠ[𝓝 z] v) :
+    d₁b u z = d₁b v z := by
+  sorry
+
+theorem d₂_congr_nhds {u v : ℂ × ℂ → ℂ} {z : ℂ × ℂ} (h : u =ᶠ[𝓝 z] v) : d₂ u z = d₂ v z := by
+  sorry
+
+theorem d₂b_congr_nhds {u v : ℂ × ℂ → ℂ} {z : ℂ × ℂ} (h : u =ᶠ[𝓝 z] v) :
+    d₂b u z = d₂b v z := by
+  sorry
+
+theorem lap₁_congr_nhds {u v : ℂ × ℂ → ℂ} {z : ℂ × ℂ} (h : u =ᶠ[𝓝 z] v) :
+    lap₁ u z = lap₁ v z := by
+  sorry
+
+theorem lap₂_congr_nhds {u v : ℂ × ℂ → ℂ} {z : ℂ × ℂ} (h : u =ᶠ[𝓝 z] v) :
+    lap₂ u z = lap₂ v z := by
+  sorry
+
+theorem _root_.Filter.EventuallyEq.d₁ {u v : ℂ × ℂ → ℂ} {z : ℂ × ℂ} (h : u =ᶠ[𝓝 z] v) :
+    RudinDiag.d₁ u =ᶠ[𝓝 z] RudinDiag.d₁ v := by
+  sorry
+
+theorem _root_.Filter.EventuallyEq.d₁b {u v : ℂ × ℂ → ℂ} {z : ℂ × ℂ} (h : u =ᶠ[𝓝 z] v) :
+    RudinDiag.d₁b u =ᶠ[𝓝 z] RudinDiag.d₁b v := by
+  sorry
+
+theorem _root_.Filter.EventuallyEq.d₂ {u v : ℂ × ℂ → ℂ} {z : ℂ × ℂ} (h : u =ᶠ[𝓝 z] v) :
+    RudinDiag.d₂ u =ᶠ[𝓝 z] RudinDiag.d₂ v := by
+  sorry
+
+theorem _root_.Filter.EventuallyEq.d₂b {u v : ℂ × ℂ → ℂ} {z : ℂ × ℂ} (h : u =ᶠ[𝓝 z] v) :
+    RudinDiag.d₂b u =ᶠ[𝓝 z] RudinDiag.d₂b v := by
+  sorry
+
+/-! ### Swapping the variables (definitional) -/
+
+theorem d₁_comp_swap (u : ℂ × ℂ → ℂ) : d₁ (fun x => u x.swap) = fun x => d₂ u x.swap := rfl
+
+theorem d₂_comp_swap (u : ℂ × ℂ → ℂ) : d₂ (fun x => u x.swap) = fun x => d₁ u x.swap := rfl
+
+theorem d₁b_comp_swap (u : ℂ × ℂ → ℂ) : d₁b (fun x => u x.swap) = fun x => d₂b u x.swap := rfl
+
+theorem d₂b_comp_swap (u : ℂ × ℂ → ℂ) : d₂b (fun x => u x.swap) = fun x => d₁b u x.swap := rfl
+
 /-- The partial Wirtinger derivatives in terms of the joint real derivative. -/
 theorem d₁_eq_fderiv {u : ℂ × ℂ → ℂ} {z : ℂ × ℂ} (h : DifferentiableAt ℝ u z) :
     d₁ u z = (fderiv ℝ u z (1, 0) - I * fderiv ℝ u z (I, 0)) / 2 := by
@@ -305,8 +387,7 @@ theorem contDiffAt_d₂b {n : ℕ} {u : ℂ × ℂ → ℂ} {z : ℂ × ℂ} (h 
     ContDiffAt ℝ n (d₂b u) z := by
   sorry
 
-/-- Partial Wirtinger derivatives in different slots commute for `C²` functions
-(any combination of `∂ⱼ`, `∂̄ⱼ`; we record the four mixed ones used later). -/
+/-- Partial Wirtinger derivatives commute for `C²` functions (all six pairs are recorded). -/
 theorem d₁_d₂_comm {u : ℂ × ℂ → ℂ} {z : ℂ × ℂ} (h : ContDiffAt ℝ 2 u z) :
     d₁ (d₂ u) z = d₂ (d₁ u) z := by
   sorry
@@ -355,6 +436,24 @@ theorem d₁_of_differentiableAt {f : ℂ × ℂ → ℂ} {z : ℂ × ℂ} (h : 
 
 theorem d₂_of_differentiableAt {f : ℂ × ℂ → ℂ} {z : ℂ × ℂ} (h : DifferentiableAt ℂ f z) :
     d₂ f z = fderiv ℂ f z (0, 1) := by
+  sorry
+
+/-- The partial derivatives of a holomorphic function are holomorphic. -/
+theorem analyticOnNhd_d₁ {f : ℂ × ℂ → ℂ} {U : Set (ℂ × ℂ)} (hU : IsOpen U)
+    (hf : AnalyticOnNhd ℂ f U) : AnalyticOnNhd ℂ (d₁ f) U := by
+  sorry
+
+theorem analyticOnNhd_d₂ {f : ℂ × ℂ → ℂ} {U : Set (ℂ × ℂ)} (hU : IsOpen U)
+    (hf : AnalyticOnNhd ℂ f U) : AnalyticOnNhd ℂ (d₂ f) U := by
+  sorry
+
+/-- Derivatives of slices of a holomorphic function. -/
+theorem deriv_slice₁ {u : ℂ × ℂ → ℂ} {z : ℂ × ℂ} (hu : AnalyticAt ℂ u z) :
+    deriv (fun w => u (w, z.2)) z.1 = d₁ u z := by
+  sorry
+
+theorem deriv_slice₂ {u : ℂ × ℂ → ℂ} {z : ℂ × ℂ} (hu : AnalyticAt ℂ u z) :
+    deriv (fun w => u (z.1, w)) z.2 = d₂ u z := by
   sorry
 
 end RudinDiag

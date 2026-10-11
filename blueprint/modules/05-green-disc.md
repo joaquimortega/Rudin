@@ -152,11 +152,39 @@ the Cauchy–Schwarz bound above.
 * For Lemma 2.1(a) it is convenient to work in Lebesgue measure and convert with
   `diskMeasure = (ofReal π)⁻¹ • volume.restrict unitDisc`.
 
+## 6. Revisions after review (reviews/blueprint-review-05-06-green.md)
+
+No statement was false; all constants and the measure placement were confirmed in exact arithmetic
+(review, Appendix A; now `scripts/checks/exact_green.py`, `exact_bidisc.py`). Adopted:
+* **Order:** `integral_greenFn` and `integrable_greenFn_prod` moved after `green_representation`
+  (statements unchanged). A direct proof is also possible: polar coordinates,
+  `circleAverage_log_norm_sub_const_eq_log_radius_add_posLog` (mean of `log|v-w|` on `|v| = r` is
+  `log max(r,|w|)`) and the mean-value property for `log|1-w̄v|`, giving `2∫₀¹ r log max(r,|w|) dr`.
+* **Proved now:** `poisson_pos`, `greenFn_symm`, `greenFn_neg`, `greenFn_nonpos`,
+  `normSq_one_sub_mul_conj_sub`, `integral_ball_eq_polar`.
+* **Helper statements:** `integral_ball_green_second` (Lemma G, over `0..2π`, radial derivative as
+  `fderiv ℝ B (circleMap 0 ρ θ) (circleMap 0 1 θ)`), `circleAverage_poisson_left`,
+  `integrable_poisson_left`, `integral_poisson_left`, `tendsto_integral_mollifier` (mollifier
+  parametrized by `c → ∞`, `η = c⁻²`), `laplacian_norm_sub_pow_mul` (one-variable `W_k`; with it
+  `|P^{k-1}ΔV| ≤ C P(·,ζ)` for all `k ≥ 2`, so no local integrability of `|v-ζ|⁻¹` is needed).
+* Lemma G: write the angular term as `∂_θ g` with `g = Φ_A DB(z)(ie) − Φ_B DA(z)(ie)` (no `1/r`), and
+  use `D²F(e,e) + D²F(ie,ie) = F_xx + F_yy` by bilinearity (no symmetry needed).
+* Approximate identity: Mathlib's `tendsto_integral_comp_smul_smul_of_integrable'` (PeakFunction).
+* `∫ P(ρe^{iθ},ζ) dθ = 2π`: mean-value property for the harmonic `P(·,ζ) = Re((ζ+v)/(ζ−v))`.
+* Cauchy–Schwarz in the `k = 2` boundary estimate may be replaced by AM–GM.
+* `integral_poisson`: use the real harmonic version `HarmonicContOnCl.circleAverage_poissonKernel_smul`.
+
 ## Exact Lean declarations
 
 <!-- lean-source: RudinDiag/GreenDisc.lean -->
 ```lean
-import RudinDiag.Basic.Defs
+/-
+Copyright (c) 2026 Joaquim Ortega. All rights reserved.
+No project-wide license has been specified.
+Authors: Joaquim Ortega
+-/
+import RudinDiag.Basic.Measures
+import RudinDiag.Wirtinger
 
 /-!
 # Green's formulas on the unit disc (Lemmas 2.1 and 3.3)
@@ -185,34 +213,120 @@ namespace RudinDiag
 /-! ## The kernels -/
 
 theorem poisson_pos {w ζ : ℂ} (hw : w ∈ unitDisc) (hζ : ‖ζ‖ = 1) : 0 < poisson w ζ := by
-  sorry
+  have hw' : ‖w‖ < 1 := by simpa using hw
+  have hne : ζ - w ≠ 0 := by
+    intro h; rw [sub_eq_zero] at h; rw [h] at hζ; linarith
+  unfold poisson
+  apply div_pos
+  · nlinarith [norm_nonneg w]
+  · positivity
 
 theorem integral_poisson {w : ℂ} (hw : w ∈ unitDisc) :
     ∫ ζ, poisson w ζ ∂circleMeasure = 1 := by
   sorry
 
 theorem greenFn_symm (z₁ z₂ : ℂ) : greenFn z₁ z₂ = greenFn z₂ z₁ := by
-  sorry
+  unfold greenFn
+  congr 1
+  rw [norm_div, norm_div, norm_sub_rev z₁ z₂]
+  congr 1
+  rw [← Complex.norm_conj (1 - z₁ * conj z₂)]
+  simp [map_sub, mul_comm]
 
-theorem greenFn_nonpos {z₁ z₂ : ℂ} (h₁ : z₁ ∈ unitDisc) (h₂ : z₂ ∈ unitDisc) :
-    greenFn z₁ z₂ ≤ 0 := by
-  sorry
+/-- `|1 - z₁ z̄₂|² - |z₁ - z₂|² = (1 - |z₁|²)(1 - |z₂|²)`. -/
+theorem normSq_one_sub_mul_conj_sub (z₁ z₂ : ℂ) :
+    ‖1 - z₁ * conj z₂‖ ^ 2 - ‖z₁ - z₂‖ ^ 2 = (1 - ‖z₁‖ ^ 2) * (1 - ‖z₂‖ ^ 2) := by
+  simp only [← Complex.normSq_eq_norm_sq, Complex.normSq_apply, Complex.sub_re, Complex.sub_im,
+    Complex.mul_re, Complex.mul_im, Complex.conj_re, Complex.conj_im, Complex.one_re,
+    Complex.one_im]
+  ring
 
 theorem greenFn_neg {z₁ z₂ : ℂ} (h₁ : z₁ ∈ unitDisc) (h₂ : z₂ ∈ unitDisc) (h : z₁ ≠ z₂) :
     greenFn z₁ z₂ < 0 := by
+  have n₁ : ‖z₁‖ < 1 := by simpa using h₁
+  have n₂ : ‖z₂‖ < 1 := by simpa using h₂
+  have hpos : 0 < (1 - ‖z₁‖ ^ 2) * (1 - ‖z₂‖ ^ 2) := by
+    apply mul_pos <;> nlinarith [norm_nonneg z₁, norm_nonneg z₂]
+  have key := normSq_one_sub_mul_conj_sub z₁ z₂
+  have hd : 0 < ‖z₁ - z₂‖ := norm_pos_iff.2 (sub_ne_zero.2 h)
+  have hlt : ‖z₁ - z₂‖ < ‖1 - z₁ * conj z₂‖ := by
+    nlinarith [norm_nonneg (1 - z₁ * conj z₂)]
+  unfold greenFn
+  rw [norm_div]
+  apply Real.log_neg (div_pos hd (hd.trans hlt))
+  rw [div_lt_one (hd.trans hlt)]
+  exact hlt
+
+theorem greenFn_nonpos {z₁ z₂ : ℂ} (h₁ : z₁ ∈ unitDisc) (h₂ : z₂ ∈ unitDisc) :
+    greenFn z₁ z₂ ≤ 0 := by
+  rcases eq_or_ne z₁ z₂ with rfl | h
+  · simp [greenFn]
+  · exact (greenFn_neg h₁ h₂ h).le
+
+/-- `P(·,ζ)` has circle means `1` on circles `|v| = ρ < 1` (mean-value property). -/
+theorem circleAverage_poisson_left {ζ : ℂ} (hζ : ‖ζ‖ = 1) {ρ : ℝ} (hρ : |ρ| < 1) :
+    Real.circleAverage (fun v => poisson v ζ) 0 ρ = 1 := by
   sorry
 
-/-- `∫_𝔻 G(w,v) dμ(v) = (|w|²-1)/2`. -/
-theorem integral_greenFn {w : ℂ} (hw : w ∈ unitDisc) :
-    ∫ v, greenFn w v ∂diskMeasure = (‖w‖ ^ 2 - 1) / 2 := by
+theorem integrable_poisson_left {ζ : ℂ} (hζ : ‖ζ‖ = 1) :
+    Integrable (fun w => poisson w ζ) diskMeasure := by
+  sorry
+
+theorem integral_poisson_left {ζ : ℂ} (hζ : ‖ζ‖ = 1) :
+    ∫ w, poisson w ζ ∂diskMeasure = 1 := by
   sorry
 
 theorem integrable_greenFn {w : ℂ} (hw : w ∈ unitDisc) :
     Integrable (fun v => greenFn w v) diskMeasure := by
   sorry
 
-theorem integrable_greenFn_prod :
-    Integrable (fun z : ℂ × ℂ => greenFn z.1 z.2) (diskMeasure.prod diskMeasure) := by
+/-! ## Tools -/
+
+/-- Polar coordinates on a centred disc. -/
+theorem integral_ball_eq_polar {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
+    (f : ℂ → E) {ρ : ℝ} :
+    ∫ v in ball (0 : ℂ) ρ, f v =
+      ∫ p in Ioo (0 : ℝ) ρ ×ˢ Ioo (-π) π, p.1 • f (circleMap 0 p.1 p.2) := by
+  have ht : polarCoord.target = Ioi (0 : ℝ) ×ˢ Ioo (-π) π := rfl
+  rw [← integral_indicator measurableSet_ball, ← Complex.integral_comp_polarCoord_symm, ht,
+    ← integral_indicator (measurableSet_Ioo.prod measurableSet_Ioo),
+    ← integral_indicator (measurableSet_Ioi.prod measurableSet_Ioo)]
+  congr 1
+  ext ⟨r, θ⟩
+  have hc : (Complex.polarCoord.symm (r, θ)) = circleMap 0 r θ := by
+    simp [circleMap, Complex.exp_mul_I]
+  have hn : ‖circleMap 0 r θ‖ = |r| := by simp
+  simp only [indicator, mem_prod, mem_Ioi, mem_Ioo, mem_ball, dist_zero_right, hc, hn]
+  by_cases h1 : 0 < r
+  · rw [abs_of_pos h1]
+    by_cases h2 : r < ρ <;> by_cases h3 : -π < θ ∧ θ < π <;> simp [h1, h2, h3]
+  · simp [h1]
+
+/-- **Lemma G**: Green's second identity on the centred disc `|v| < ρ`. -/
+theorem integral_ball_green_second {A B : ℂ → ℂ} {ρ ρ' : ℝ} (hρ : 0 < ρ) (hρρ' : ρ < ρ')
+    (hA : ContDiffOn ℝ 2 A (ball 0 ρ')) (hB : ContDiffOn ℝ 2 B (ball 0 ρ')) :
+    ∫ v in ball (0 : ℂ) ρ, (A v * Δ B v - B v * Δ A v) =
+      (ρ : ℂ) * ∫ θ in (0 : ℝ)..2 * π,
+        (A (circleMap 0 ρ θ) * fderiv ℝ B (circleMap 0 ρ θ) (circleMap 0 1 θ) -
+          B (circleMap 0 ρ θ) * fderiv ℝ A (circleMap 0 ρ θ) (circleMap 0 1 θ)) := by
+  sorry
+
+/-- The approximate identity `2η/(|v-w|²+η)²`, with `η = c⁻²`, `c → ∞`. -/
+theorem tendsto_integral_mollifier {ψ : ℂ → ℂ} {w : ℂ} (hw : w ∈ unitDisc)
+    (hψ : ContinuousOn ψ (closedBall 0 1)) :
+    Tendsto (fun c : ℝ => ∫ v in unitDisc,
+        ((2 * (c ^ 2)⁻¹ / (‖v - w‖ ^ 2 + (c ^ 2)⁻¹) ^ 2 : ℝ) : ℂ) * ψ v)
+      atTop (𝓝 (2 * π * ψ w)) := by
+  sorry
+
+/-- `Δ(|v-ζ|^{2k-2} φ) = |v-ζ|^{2k-4} W̃_k φ` (one-variable `W_k`), valid at every point. -/
+theorem laplacian_norm_sub_pow_mul {k : ℕ} (hk : 2 ≤ k) {φ : ℂ → ℂ} {ζ v : ℂ}
+    (hφ : ContDiffAt ℝ 2 φ v) :
+    Δ (fun x => ((‖x - ζ‖ ^ (2 * k - 2) : ℝ) : ℂ) * φ x) v =
+      ((‖v - ζ‖ ^ (2 * k - 4) : ℝ) : ℂ) *
+        (4 * (((k : ℂ) - 1) ^ 2 * φ v +
+          ((k : ℂ) - 1) * (conj (v - ζ) * wirtBar φ v + (v - ζ) * wirt φ v) +
+          ((‖v - ζ‖ ^ 2 : ℝ) : ℂ) * wirt (wirtBar φ) v)) := by
   sorry
 
 /-! ## Green's formulas -/
@@ -222,6 +336,15 @@ theorem green_representation {φ : ℂ → ℂ} (hφ : ∃ R > 1, ContDiffOn ℝ
     {w : ℂ} (hw : w ∈ unitDisc) :
     φ w = ∫ ζ, (poisson w ζ : ℂ) * φ ζ ∂circleMeasure +
       (1 / 2 : ℂ) * ∫ v, (greenFn w v : ℂ) * Δ φ v ∂diskMeasure := by
+  sorry
+
+/-- `∫_𝔻 G(w,v) dμ(v) = (|w|²-1)/2`. -/
+theorem integral_greenFn {w : ℂ} (hw : w ∈ unitDisc) :
+    ∫ v, greenFn w v ∂diskMeasure = (‖w‖ ^ 2 - 1) / 2 := by
+  sorry
+
+theorem integrable_greenFn_prod :
+    Integrable (fun z : ℂ × ℂ => greenFn z.1 z.2) (diskMeasure.prod diskMeasure) := by
   sorry
 
 /-- **Lemma 2.1(b)** (local Douglas formula). -/

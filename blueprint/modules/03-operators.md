@@ -135,10 +135,29 @@ $\partial_2\tilde f(z)=\partial_1f(\sigma z)$, $\partial_1\partial_2\tilde f(z)=
 $z_1-z_2=-((\sigma z)_1-(\sigma z)_2)$. Thus $\mathcal L\tilde f(z)=-\mathcal Lf(\sigma z)$ and
 $\delta\partial_1\tilde f\partial_2\tilde f(z)=-(\delta\partial_1f\partial_2f)(\sigma z)$.
 
+## 4. Revisions after review (reviews/blueprint-review-02-04-calculus.md)
+
+* **Do not** go through `iteratedFDeriv ℝ 4`: Mathlib proves symmetry of higher derivatives only for
+  analytic maps, not for `C⁴` maps. Prove `sixteen_Qop_eq_lap₂_Wk` by normalizing derivative orders
+  with (eventual) second-order commutation lemmas and `ring`.
+* New statements: `lap₁_normPow_mul_eq` (the everywhere-valid form `Δ₁(|δ|^{2k-2}u) = |δ|^{2k-4}W_k u`
+  actually used by module 06), `sixteen_Qop_weighted_eq_paper` (the paper's displayed identity l. 307,
+  off the diagonal), `LbarOp_eq_conj_Lop`, `Qop_eq_Lop_conj_Lop_of_real`, `Lop_congr`,
+  `analyticOnNhd_Lop`, `contDiffAt_Wk`, `continuousAt_Qop`, `hq_eq_fderiv` (explicit form; gives joint
+  analyticity of the parametric `h` of Theorem 3.2).
+* `Qop_eq_Lbar_L`, `sixteen_Qop_eq_lap_lap`, `Qop_normSq`, `Lop_dilation`, `Lop_weighted_eq_paper` have
+  no downstream consumer: they record paper statements (fidelity) and can be done last.
+* `hq_swap` must not be generalized to `hqc`: the antisymmetry needs `c₁ = -c₂`.
+
 ## Exact Lean declarations
 
 <!-- lean-source: RudinDiag/Operators.lean -->
 ```lean
+/-
+Copyright (c) 2026 Joaquim Ortega. All rights reserved.
+No project-wide license has been specified.
+Authors: Joaquim Ortega
+-/
 import RudinDiag.Wirtinger
 
 /-!
@@ -187,7 +206,8 @@ theorem Lop_eq_paper {u : ℂ × ℂ → ℂ} {z : ℂ × ℂ} (hu : ContDiffAt 
 theorem Lop_weighted_eq_paper {k : ℕ} (hk : 2 ≤ k) {u : ℂ × ℂ → ℂ} {z : ℂ × ℂ}
     (hu : ContDiffAt ℝ 2 u z) (hz : z.1 ≠ z.2) :
     Lop (-1) (weightConst k) u z =
-      d₂ (fun x => (x.1 - x.2) ^ (2 - (k : ℤ)) * d₁ (fun y => (y.1 - y.2) ^ (k - 1) * u y) x) z := by
+      d₂ (fun x => (x.1 - x.2) ^ (2 - (k : ℤ)) *
+        d₁ (fun y => (y.1 - y.2) ^ (k - 1) * u y) x) z := by
   sorry
 
 /-- `𝓛` and `𝓛̄` commute on `C⁴` functions, so `𝒬 = 𝓛𝓛̄ = 𝓛̄𝓛`. -/
@@ -210,6 +230,14 @@ theorem Wk_eq_paper {k : ℕ} (hk : 2 ≤ k) {u : ℂ × ℂ → ℂ} {z : ℂ �
       lap₁ (fun x => ((‖x.1 - x.2‖ ^ (2 * k - 2) : ℝ) : ℂ) * u x) z := by
   sorry
 
+/-- The form of `Wk_eq_paper` used in the proof of Lemma 3.4, valid everywhere:
+`Δ₁(|z₁-z₂|^{2k-2} u) = |z₁-z₂|^{2k-4} W_k u`. -/
+theorem lap₁_normPow_mul_eq {k : ℕ} (hk : 2 ≤ k) {u : ℂ × ℂ → ℂ} {z : ℂ × ℂ}
+    (hu : ContDiffAt ℝ 2 u z) :
+    lap₁ (fun x => ((‖x.1 - x.2‖ ^ (2 * k - 2) : ℝ) : ℂ) * u x) z =
+      ((‖z.1 - z.2‖ ^ (2 * k - 4) : ℝ) : ℂ) * Wk k u z := by
+  sorry
+
 /-- For `k = 2`: `W₂ u = Δ₁(|z₁-z₂|² u)` everywhere. -/
 theorem Wk_two_eq {u : ℂ × ℂ → ℂ} {z : ℂ × ℂ} (hu : ContDiffAt ℝ 2 u z) :
     Wk 2 u z = lap₁ (fun x => ((‖x.1 - x.2‖ ^ 2 : ℝ) : ℂ) * u x) z := by
@@ -226,9 +254,46 @@ theorem sixteen_Qop_eq_lap₂_Wk {k : ℕ} {u : ℂ × ℂ → ℂ} {z : ℂ × 
     16 * Qop (-1) (weightConst k) u z = lap₂ (Wk k u) z := by
   sorry
 
+/-- The paper's identity `16 𝒬_k u = Δ₂(|z₁-z₂|^{4-2k} Δ₁(|z₁-z₂|^{2k-2} u))`, off the
+diagonal. -/
+theorem sixteen_Qop_weighted_eq_paper {k : ℕ} (hk : 2 ≤ k) {u : ℂ × ℂ → ℂ} {z : ℂ × ℂ}
+    (hu : ContDiffAt ℝ 4 u z) (hz : z.1 ≠ z.2) :
+    16 * Qop (-1) (weightConst k) u z =
+      lap₂ (fun x => ((‖x.1 - x.2‖ ^ (4 - 2 * (k : ℤ)) : ℝ) : ℂ) *
+        lap₁ (fun y => ((‖y.1 - y.2‖ ^ (2 * k - 2) : ℝ) : ℂ) * u y) x) z := by
+  sorry
+
 /-- The identity `16 𝒬u = Δ₁Δ₂(|z₁-z₂|² u)` from the introduction. -/
 theorem sixteen_Qop_eq_lap_lap {u : ℂ × ℂ → ℂ} {z : ℂ × ℂ} (hu : ContDiffAt ℝ 4 u z) :
     16 * Qop (-1) 1 u z = lap₁ (lap₂ fun x => ((‖x.1 - x.2‖ ^ 2 : ℝ) : ℂ) * u x) z := by
+  sorry
+
+/-- `𝓛̄ v = conj (𝓛 (conj v))`, with no hypotheses. -/
+theorem LbarOp_eq_conj_Lop (c₁ c₂ : ℂ) (u : ℂ × ℂ → ℂ) (z : ℂ × ℂ) :
+    LbarOp c₁ c₂ u z = conj (Lop c₁ c₂ (fun x => conj (u x)) z) := by
+  sorry
+
+/-- For real-valued `u`, `𝒬u = 𝓛(conj (𝓛u))`. -/
+theorem Qop_eq_Lop_conj_Lop_of_real (c₁ c₂ : ℂ) {u : ℂ × ℂ → ℂ} (hu : ∀ x, conj (u x) = u x)
+    (z : ℂ × ℂ) : Qop c₁ c₂ u z = Lop c₁ c₂ (fun x => conj (Lop c₁ c₂ u x)) z := by
+  sorry
+
+/-- `𝓛` only depends on the germ. -/
+theorem Lop_congr {c₁ c₂ : ℂ} {u v : ℂ × ℂ → ℂ} {z : ℂ × ℂ} (h : u =ᶠ[𝓝 z] v) :
+    Lop c₁ c₂ u z = Lop c₁ c₂ v z := by
+  sorry
+
+/-- `𝓛_{c₁,c₂} f` is holomorphic where `f` is. -/
+theorem analyticOnNhd_Lop (c₁ c₂ : ℂ) {f : ℂ × ℂ → ℂ} {U : Set (ℂ × ℂ)} (hU : IsOpen U)
+    (hf : AnalyticOnNhd ℂ f U) : AnalyticOnNhd ℂ (Lop c₁ c₂ f) U := by
+  sorry
+
+theorem contDiffAt_Wk (k : ℕ) {n : ℕ} {u : ℂ × ℂ → ℂ} {z : ℂ × ℂ}
+    (hu : ContDiffAt ℝ (n + 2) u z) : ContDiffAt ℝ n (Wk k u) z := by
+  sorry
+
+theorem continuousAt_Qop (c₁ c₂ : ℂ) {u : ℂ × ℂ → ℂ} {z : ℂ × ℂ} (hu : ContDiffAt ℝ 4 u z) :
+    ContinuousAt (Qop c₁ c₂ u) z := by
   sorry
 
 /-- `𝒬|f|² = |𝓛f|²` for holomorphic `f`. -/
@@ -253,6 +318,14 @@ def hq (q : ℝ) (f : ℂ × ℂ → ℂ) (z : ℂ × ℂ) : ℂ :=
 /-- `h_q f` is analytic where `f` is. -/
 theorem analyticOnNhd_hq {q : ℝ} {f : ℂ × ℂ → ℂ} {U : Set (ℂ × ℂ)} (hU : IsOpen U)
     (hf : AnalyticOnNhd ℂ f U) : AnalyticOnNhd ℂ (hq q f) U := by
+  sorry
+
+/-- Explicit form of `h_q f` through complex derivatives (gives the joint analyticity of
+parametric versions, as needed for Theorem 3.2). -/
+theorem hq_eq_fderiv {q : ℝ} {f : ℂ × ℂ → ℂ} {z : ℂ × ℂ} (hf : AnalyticAt ℂ f z) :
+    hq q f z = f z * ((z.1 - z.2) * fderiv ℂ (fun x => fderiv ℂ f x (0, 1)) z (1, 0)
+        - fderiv ℂ f z (1, 0) + fderiv ℂ f z (0, 1)) +
+      ((q : ℂ) - 1) * (z.1 - z.2) * fderiv ℂ f z (1, 0) * fderiv ℂ f z (0, 1) := by
   sorry
 
 /-- For an analytic logarithm `ℓ` of `f` on an open set `V`, `exp(qℓ)` is a branch of `f^q` and

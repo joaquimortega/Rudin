@@ -1,5 +1,11 @@
+/-
+Copyright (c) 2026 Joaquim Ortega. All rights reserved.
+No project-wide license has been specified.
+Authors: Joaquim Ortega
+-/
 import RudinDiag.Operators
 import RudinDiag.OneVar
+import RudinDiag.Basic.HolLog
 
 /-!
 # Rigidity (Lemma 2.5)

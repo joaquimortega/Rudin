@@ -60,10 +60,23 @@ closed bidisc).
 * For the inequality alone ($k=2$ or $k\ge3$) Fatou is not needed; it is needed for the defect
   bound used in the equality cases.
 
+## 5. Revisions after review
+
+* `u_ε` is `C⁴` on `ball 0 R` by `contDiffOn_regPow` (module 04).
+* Measurability for Fatou/dominated convergence: `greenFn` is globally measurable; `𝒬 u_ε` is
+  continuous on `ball 0 R` (`continuousAt_Qop`).
+* The constant `2(p/2)²` was confirmed numerically by a reviewer (`g = 3+z₁+z₂`, `p = 3`: relative
+  error `10⁻⁵` between the defect and `2q²∬(−G)Φ`).
+
 ## Exact Lean declarations
 
 <!-- lean-source: RudinDiag/Defect.lean -->
 ```lean
+/-
+Copyright (c) 2026 Joaquim Ortega. All rights reserved.
+No project-wide license has been specified.
+Authors: Joaquim Ortega
+-/
 import RudinDiag.GreenBidisc
 import RudinDiag.Positivity
 import RudinDiag.Basic.Measures

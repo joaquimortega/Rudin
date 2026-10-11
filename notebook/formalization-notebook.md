@@ -229,9 +229,154 @@ of `eq:Bpd`.
 
 ---
 
-## Part II — Review stage
+## Part II — Review stage (2026-10-11)
 
-*(entries added after the independent reviews)*
+Six independent agent reviews (`reviews/blueprint-review-*.md`) checked every scaffold statement
+against the paper. **No statement was false or unfaithful and no error of the paper was found.** The
+paper-relevant findings are below. Formalization-only findings (API names, measurability, instances)
+are recorded in the "Revisions after review" sections of the blueprint notes.
+
+### N23. Correction to N12: Step B needs a null-set lemma when $2<p<3$ — Error (in our blueprint, not the paper)
+Our interior replacement for l. 339–345 claimed $H=hf^N=0$ at zeros of $f$. For $2<p<3$ we have
+$N=\lfloor p-2\rfloor=0$, and $h=(q-1)(z_1-z_2)\partial_1f\partial_2f$ need not vanish there (e.g.
+$f=z_1+2z_2-1$ at $(\frac12,\frac14)$). No other $N$ works for $q<3/2$. The pointwise Cauchy–Schwarz
+bound holds only $\mu\otimes\mu$-a.e.: $\{F=0,\ h_qF\ne0\}$ is null in every $z_2$-slice. If
+$F(z_1,\cdot)\equiv0$ then $\partial_2F(z_1,\cdot)\equiv0$ and $h_qF=0$; otherwise the zeros of the slice are discrete.
+*Resolution:* `ae_hq_eq_zero_of_eq_zero`, blueprint 12 Step B.
+
+### N24. $\bar{\mathcal L}$ is never defined (l. 81–83, 306) — Clarification
+$\bar{\mathcal L}$ (and $\overline{\mathcal L_k}$) must be the conjugate operator $\bar{\mathcal L}v=\overline{\mathcal L\bar v}$, i.e.
+$\bar\partial_1\bar\partial_2((\bar z_1-\bar z_2)u)$. For the remark at l. 320–321 ("only uses that $\mathcal L$ is of the form…")
+with complex constants, $\bar{\mathcal L}$ must carry $\bar c_1,\bar c_2$; with unconjugated constants
+`eq:quadratic` still holds formally, but $\bar{\mathcal L}\bar f\ne\overline{\mathcal Lf}$ and the completion of the
+square no longer proves positivity. All constants in the paper are real, so nothing is wrong.
+*Resolution:* `LbarOp` uses `conj c₁`, `conj c₂`.
+
+### N25. Lemma 2.3 without $\mathcal L\bar{\mathcal L}=\bar{\mathcal L}\mathcal L$ (l. 172–183) — Simplification
+For real-valued $u$, $\bar{\mathcal L}u=\overline{\mathcal Lu}$, so $\mathcal Qu=\mathcal L(\overline{\mathcal Lu})$. Conjugating `eq:chainrule` and
+using the holomorphic mirror $\partial_j(\chi(x)f^m)=(x\chi'+m\chi)f^{m-1}\partial_jf$ of the paper's step gives
+$\mathcal L(\varphi'f)=A\mathcal Lf+\bar fBE$ and $\mathcal L(\varphi''f^2)=fB\mathcal Lf+CE$. This yields `eq:quadratic` directly; the
+commutation (N19), and with it fourth-order symmetry of mixed derivatives, is not needed.
+
+### N26. Scope of `eq:quadratic` — Clarification
+`eq:quadratic` is an identity for every real $q$ and $\varepsilon>0$. The hypothesis $p\ge2$ enters only through
+$A_\varepsilon>0$ and the sign of $A_\varepsilon C_\varepsilon-xB_\varepsilon^2$. Lemmas 2.3/3.5 are pointwise statements: "analytic on a
+neighbourhood of the closed bidisc" is only needed to apply Lemmas 1.2/3.4.
+
+### N27. The identity actually used in Lemma 3.4 (l. 316–318) — Clarification (refines N2)
+The proof uses $\Delta_1(|\delta|^{2k-2}u)=|\delta|^{2k-4}W_ku$, which holds *everywhere* for $k\ge2$ with natural
+exponents. The "fact that $|\delta|^{4-2k}\Delta_1(\dots)$ equals $4(k-1)^2Du$ when $z_2=z_1$" becomes the plain
+evaluation $W_k(w,w)=4(k-1)^2u(w,w)$. Lemmas 2.1(b) and 3.3 can then be written as
+$\int\varphi\,d\nu_{k-1}=\frac1{4(k-1)^2}\int P(w,\zeta)\widetilde W_k\varphi(w)\,d\mu_k(w)$, $k\ge2$, which makes absolute convergence
+evident: $|\cdot|\le C\,P$ and $\int P(\cdot,\zeta)\,d\mu=1$.
+*Resolution:* `lap₁_normPow_mul_eq`, `laplacian_norm_sub_pow_mul`.
+
+### N28. Order of the Laplacians in Lemma 1.2 (l. 92, 132–137) — Clarification
+The statement uses $16\mathcal Qu=\Delta_1\Delta_2U$, but the proof applies Lemma 2.1(a) in $z_2$ to $\Delta_1U(z_1,\cdot)$, so it uses
+$\Delta_2\Delta_1U$. The two agree for $C^4$ $u$. The case $k=2$ of $16\mathcal Q_ku=\Delta_2W_ku$ gives $\Delta_2\Delta_1U$ directly.
+
+### N29. Lemma 3.3: $P^{k-1}$ is not integrable and the excision is implicit (l. 298–300) — Clarification
+For $k\ge3$, $P(\cdot,\zeta)^{k-1}\notin L^1(\mathbb D)$. "Green's second identity applied to $P^{k-1}$ and
+$|w-\zeta|^{2k-2}\varphi$" therefore needs the same excision near $\zeta$ as Lemma 2.1(b), or our exhaustion by centred
+discs (N5). The integrand is integrable (indeed bounded) only because
+$\Delta(|w-\zeta|^{2k-2}\varphi)=O(|w-\zeta|^{2k-4})$. On the small arc the boundary contribution is $O(\varepsilon^{k-1})$.
+
+### N30. Implicit integrability and Fubini (l. 100, 139) — Clarification
+The integral in 2.1(b) converges absolutely because $P(\cdot,\zeta)\in L^1(\mu)$ with mass $1$ (mean-value property on
+the circles $|w|=r$). "Followed by Fubini's theorem" (l. 139) uses $|P\Delta_1U|\le CP$ on $\mathbb D\times\mathbb T$.
+Lemma 2.1(a) is applied to $\Delta_1U(z_1,\cdot)$, which is $C^2$ precisely because $u$ is $C^4$.
+
+### N31. "$\mathcal L(f^q)$ merely changes sign" (l. 227) — Clarification
+Precisely, $\mathcal L(F\circ\sigma)=-(\mathcal LF)\circ\sigma$ for every $C^2$ $F$, with $\sigma(z_1,z_2)=(z_2,z_1)$, and branches of $f^q$
+are mapped to branches of $(f\circ\sigma)^q$. In analytic form, $h_q(f\circ\sigma)=-(h_qf)\circ\sigma$. The antisymmetry uses
+$c_1=-c_2$ and fails for $\mathcal L_k$ with $k\ge3$; the paper never needs that case.
+
+### N32. Sharpness in Lemmas 2.4 and 2.5 — Clarification
+$\kappa>0$ cannot be dropped: for $\kappa=0$ take $\varphi=w$, $\psi=1$; for $\kappa=-1$ take $\varphi=\psi=w$. Nor can $q>1$:
+$f=z_1+z_2=a[z]$ with $a=w^2$ has $h_1f=f\mathcal Lf\equiv0$, a zero at $(\frac12,-\frac12)$, and $Df=2w\not\equiv0$. This is
+exactly where $p>2$ enters the equality case of Theorem 1.1.
+
+### N33. `eq:dd` (l. 249–253): choice of $\rho$ and analyticity — Gap / Clarification
+* The value is independent of $\rho\in(\|z\|_\infty,1)$ by Cauchy's theorem; the formalization fixes
+  $\rho=(1+\|z\|_\infty)/2$ and never uses the independence.
+* Because $\rho$ depends on $z$, continuity in $z$ does not follow from the integral directly.
+* "Analytic in $\mathbb D^d$" requires an explicit power series of radius $\ge1$, since Mathlib has no
+  Hartogs/Osgood theorem. It follows from $a[z]=\sum_na_{n+d-1}h_n(z)$ with $\|P_n\|\le\binom{n+d-1}{n}|a_{n+d-1}|$.
+  This is used in the converse of Theorem 3.2 through $\|a[\cdot]\|_{H^2}=\|D_d(a[\cdot])\|_{A^2_d}$.
+* $a$ is determined only modulo polynomials of degree $\le d-2$.
+
+*Resolution:* `analyticOnNhd_divDiff`, `hasSum_divDiff`.
+
+### N34. Theorem 2.2, proof (l. 156–158): the "if" direction — Gap
+It is not argued that $a'\in A^2$ implies $a[z]\in H^2(\mathbb D^2)$ with $\|a[z]\|_{H^2}=\|a'\|_{A^2}$. Along the paper's lines,
+$\mathcal Lf_r\equiv0$ gives $\|f_r\|_{H^2}=\|Df_r\|_{A^2}$ by Lemma 1.2, and $r\to1$ needs $\|Df_r\|_{A^2}\to\|Df\|_{A^2}$ (cf. N10). In the
+"only if" direction, "since $Df=a'$ and $\|f\|_{H^2}=\|a'\|_{A^2}$" is just the assumed equality.
+*Resolution:* `hardyNormPow₂_divDiff₂`, valid in $[0,\infty]$.
+
+### N35. Theorem 3.1 (l. 273–275) — Clarification
+* The "if" direction needs the monomial coefficients of an arbitrary $a[z]$, namely $c_\alpha=a_{|\alpha|+d-1}$, i.e. the
+  expansion of `eq:dd` for general $a$, not only for monomials.
+* Analyticity of $a=\sum b_nw^{n+d-1}$ uses $\sum\binom{n+d-1}{n}|b_n|^2<\infty$.
+* "Hence $f\in H^2$ iff $a^{(d-1)}\in A^2_d$" is the identity $\|a[\cdot]\|^2_{H^2}=\|a^{(d-1)}\|^2_{A^2_d}/((d-1)!)^2$ in $[0,\infty]$,
+  valid for every analytic $a$.
+* A shorter proof averages over the diagonal rotation $\zeta\mapsto e^{i\theta}\zeta$ and uses one-variable Parseval. This
+  avoids several-variable uniform convergence and Cauchy estimates.
+
+### N36. Diagonal convention (l. 59, 75, 147, 441) — Clarification
+$(a(z_1)-a(z_2))/(z_1-z_2)$ is to be read as $a'(z_1)$ on the diagonal, which `eq:dd` provides for $d=2$. The claim
+"nonvanishing iff univalent" (l. 161) uses $a'\ne0$ on the diagonal.
+*Resolution:* `divDiff₂ a z := dslope a z.2 z.1`.
+
+### N37. Area formula (l. 161) — Clarification
+"In which case $a(\mathbb D)$ has area $\pi\|a'\|^2_{A^2}$" is the area formula for injective holomorphic maps (real Jacobian
+$|a'|^2$). It is stated without reference, but it is part of the proof of Theorem 1.1's equality case, since it turns
+"$a'\in A^2$" into "$a(\mathbb D)$ has finite area". It needs only injectivity and differentiability.
+*Resolution:* `volume_image_eq`.
+
+### N38. `μ_d` is a probability measure (l. 245) — Clarification
+This is the case $s=0$ of `eq:binom`. The substitution $t=r^2$ in `eq:binom` must tolerate the singularity of $t^s$ at $0$
+for $-1<s<0$.
+
+### N39. Second Fatou application and its d-analogue (l. 237–238, 339) — Clarification
+Passing $r\to1$ needs three facts: $\mathcal L(f_r^{p/2})(z)=r\,\mathcal L(f^{p/2})(rz)$ for branches; $f(rz)\ne0$ for $r$ near 1 when
+$f(z)\ne0$; and the switch of region from $\{f_r\ne0\}$ to $\{f\ne0\}$. In Theorem 3.2, "By (3.5), $I_2\to\|f\|^p$" uses
+$\|D_df_r\|^p_{A^p_d}\to\|D_df\|^p_{A^p_d}$ together with the assumed equality.
+
+### N40. Correction to N10
+Only the "only if" direction of l. 233–234 is used. It needs $\int_{\mathbb T^2}|f_r|^p\le\|f\|^p$ and $\int|Df_r|^p\to\|Df\|^p$. That
+$\int_{\mathbb T^2}|f_r|^p\to\|f\|^p$ would require monotone means and is needed only for the unused "if" direction.
+
+### N41. Pairs in the propagation step (l. 348) — Simplification
+Propagating zeros along the pairs $(z_1,z_j)$, $j=2,\dots,d$, each time with the same $w$, also reaches $(w,\dots,w)$ and
+needs only transpositions.
+
+### N42. Corollary 4.3 and the README — Clarification (complements N16)
+The weakening of `eq:boundary` to $a$ holomorphic near $\overline{\mathbb D}$ cannot be removed by dilation either. The
+Lipschitz bound $|a(\zeta_1)-a(\zeta_2)|\lesssim|\zeta_1-\zeta_2|^{1-2/p}$ gives the integrand $|\zeta_1-\zeta_2|^{-2}$, which is not
+integrable on $\mathbb T^2$, so dominated convergence fails. The general case is formalized in Hardy-norm form.
+
+### N43. Unformalized claims missing from N21
+The following claims are not formalized:
+* "the restriction of $D^*$ to $A^2$ is the adjoint of $D$" and "$D^*D$ is the orthogonal projection …, contractive on
+  $H^\infty$" (l. 433, 456);
+* the sharp Khinchin inequality, the monotonicity of $B_{p,d}$ and the CLT limit (l. 391–397);
+* the sphere-averaging proof (l. 409–410);
+* Jackson, the Ibragimov–Timan bound and Instanes (l. 370–382);
+* "$\|D\|=1$" (l. 65);
+* the claimed equivalence in the AI disclosure (l. 103).
+
+The final remark of §4 ($D^*D$ not contractive) *is* now formalized (`diagAdjoint_diag_not_contractive`).
+
+### N44. Exact verification
+`scripts/checks/exact_green.py` and `exact_bidisc.py`, contributed by a reviewer, use exact rational arithmetic. They
+verify:
+* Lemma 2.1(a), identically in $(|w|,\arg w)$;
+* Lemmas 2.1(b) and 3.3 for $k=2,3,4$ and two boundary points;
+* Lemmas 1.2 and 3.4 for $k=2,\dots,5$.
+
+This upgrades the numerical checks, whose quadrature for 2.1(b) at $\zeta=1$ was only accurate to 3%. Swapping $\mu$ and
+$\mu_k$ in Lemma 3.4, or replacing $2/(k-1)^2$ by $2/(k-1)$, gives nonzero residuals, so the placement and the constant
+are essential.
 
 ## Part III — Implementation stage
 

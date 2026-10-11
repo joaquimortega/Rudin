@@ -68,10 +68,26 @@ $\nu_{k-1}=\mu_{k-1}$.
 * Lemma 3.4 is stated in the paper only for $k\ge3$; for $k=2$ the same formula is Lemma 1.2
   once $\mu_1$ is interpreted as $m$ (our $\nu_1$).
 
+## 4. Revisions after review (reviews/blueprint-review-05-06-green.md)
+
+* Step 2 should use `lap₁_normPow_mul_eq` (natural exponents, valid everywhere) rather than the
+  `zpow` form `Wk_eq_paper`.
+* Measurability: `u`, `W_k u`, `𝒬_k u` are defined via `fderiv` of slices; use
+  `ContinuousOn.aestronglyMeasurable` on `ball 0 R` (all measures live on the closed bidisc), and
+  `AEStronglyMeasurable.integral_prod_right'`; change of weight by
+  `integral_withDensity_eq_integral_smul`. Finite-measure instances now exist for `μ_k`.
+* `green_bidisc`: `integral_prod` puts the first coordinate outside, the chain form has `ζ` (second
+  coordinate) outside: use `integral_prod_symm`.
+
 ## Exact Lean declarations
 
 <!-- lean-source: RudinDiag/GreenBidisc.lean -->
 ```lean
+/-
+Copyright (c) 2026 Joaquim Ortega. All rights reserved.
+No project-wide license has been specified.
+Authors: Joaquim Ortega
+-/
 import RudinDiag.Operators
 import RudinDiag.GreenDisc
 

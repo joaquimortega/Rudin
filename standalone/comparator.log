@@ -1,0 +1,209 @@
+standalone outputs up to date
+56ed8128cd73fd8f6196ee84a7795e50d4505658904432d1230ccb4e2eb30c58  standalone/RudinDiagChallenge.lean
+b6c4a8cf95f27efef9167fde0e0c1bce591b8965a27b53edd19df955324f9df5  standalone/RudinDiagSolution.lean
+d2e8b6cbdf8e457760d91ca8e8387d692bfbd74edd398f431ebbb72fe4d147ad  scripts/export/comparator.json
+Running as unit: run-p314334-i314634.service; invocation ID: 45eaee5e03874d2cb520f420f90f7f6a
+Building RudinDiagChallenge
+⚠ [8706/8707] Built RudinDiagChallenge (7.3s)
+warning: standalone/RudinDiagChallenge.lean:280:8: declaration uses `sorry`
+warning: standalone/RudinDiagChallenge.lean:287:8: declaration uses `sorry`
+warning: standalone/RudinDiagChallenge.lean:295:8: declaration uses `sorry`
+warning: standalone/RudinDiagChallenge.lean:330:8: declaration uses `sorry`
+warning: standalone/RudinDiagChallenge.lean:337:8: declaration uses `sorry`
+warning: standalone/RudinDiagChallenge.lean:394:8: declaration uses `sorry`
+warning: standalone/RudinDiagChallenge.lean:400:8: declaration uses `sorry`
+warning: standalone/RudinDiagChallenge.lean:438:8: declaration uses `sorry`
+warning: standalone/RudinDiagChallenge.lean:506:8: declaration uses `sorry`
+warning: standalone/RudinDiagChallenge.lean:543:8: declaration uses `sorry`
+warning: standalone/RudinDiagChallenge.lean:646:8: declaration uses `sorry`
+warning: standalone/RudinDiagChallenge.lean:652:8: declaration uses `sorry`
+warning: standalone/RudinDiagChallenge.lean:660:8: declaration uses `sorry`
+warning: standalone/RudinDiagChallenge.lean:665:8: declaration uses `sorry`
+warning: standalone/RudinDiagChallenge.lean:753:8: declaration uses `sorry`
+warning: standalone/RudinDiagChallenge.lean:761:8: declaration uses `sorry`
+warning: standalone/RudinDiagChallenge.lean:774:8: declaration uses `sorry`
+warning: standalone/RudinDiagChallenge.lean:811:8: declaration uses `sorry`
+warning: standalone/RudinDiagChallenge.lean:817:8: declaration uses `sorry`
+warning: standalone/RudinDiagChallenge.lean:858:8: declaration uses `sorry`
+warning: standalone/RudinDiagChallenge.lean:864:8: declaration uses `sorry`
+warning: standalone/RudinDiagChallenge.lean:902:8: declaration uses `sorry`
+warning: standalone/RudinDiagChallenge.lean:937:8: declaration uses `sorry`
+warning: standalone/RudinDiagChallenge.lean:942:8: declaration uses `sorry`
+warning: standalone/RudinDiagChallenge.lean:950:8: declaration uses `sorry`
+warning: standalone/RudinDiagChallenge.lean:957:8: declaration uses `sorry`
+warning: standalone/RudinDiagChallenge.lean:965:8: declaration uses `sorry`
+warning: standalone/RudinDiagChallenge.lean:999:100: This line exceeds the 100 character limit, please shorten it!
+
+Note: This linter can be disabled with `set_option linter.style.longLine false`
+Build completed successfully (8707 jobs).
+Exporting #[RudinDiag.diag_bergman_le_hardy, RudinDiag.diag_bergman_eq_hardy_iff, RudinDiag.exists_log_divDiff₂, RudinDiag.green_bidisc, RudinDiag.green_bidisc_weighted, RudinDiag.green_representation, RudinDiag.green_boundary, RudinDiag.green_boundary_weighted, RudinDiag.rudin_bidisc_le, RudinDiag.rudin_bidisc_eq_iff, RudinDiag.positivity_bidisc, RudinDiag.positivity_weighted, RudinDiag.onevar, RudinDiag.rigidity_of_branches, RudinDiag.rudin_polydisc_le, RudinDiag.rudin_polydisc_eq_iff, RudinDiag.polydisc_bergman_le_hardy, RudinDiag.polydisc_bergman_eq_hardy_iff, RudinDiag.integral_norm_rpow_weightedDiskMeasure, RudinDiag.nikolskii, RudinDiag.nikolskii_trig, RudinDiag.khinchin_lower_bound, RudinDiag.douglas_le, RudinDiag.douglas_eq_iff, RudinDiag.douglas_boundary, RudinDiag.douglas_boundary_eq_iff, RudinDiag.douglas_formula, propext, Quot.sound, Classical.choice, Nat.add, Nat.sub, Nat.mul, Nat.pow, Nat.gcd, Nat.div, Nat.mod, Nat.beq, Nat.ble, Nat.land, Nat.lor, Nat.xor, Nat.shiftLeft, Nat.shiftRight, String.ofList, Char.ofNat, List, eagerReduce] from RudinDiagChallenge
+Building RudinDiagSolution
+⚠ [8706/8707] Built RudinDiagSolution (11s)
+warning: standalone/RudinDiagSolution.lean:160:8: declaration uses `sorry`
+warning: standalone/RudinDiagSolution.lean:163:8: declaration uses `sorry`
+warning: standalone/RudinDiagSolution.lean:168:8: declaration uses `sorry`
+warning: standalone/RudinDiagSolution.lean:173:8: declaration uses `sorry`
+warning: standalone/RudinDiagSolution.lean:177:8: declaration uses `sorry`
+warning: standalone/RudinDiagSolution.lean:181:8: declaration uses `sorry`
+warning: standalone/RudinDiagSolution.lean:185:8: declaration uses `sorry`
+warning: standalone/RudinDiagSolution.lean:189:8: declaration uses `sorry`
+warning: standalone/RudinDiagSolution.lean:194:8: declaration uses `sorry`
+warning: standalone/RudinDiagSolution.lean:198:8: declaration uses `sorry`
+warning: standalone/RudinDiagSolution.lean:203:8: declaration uses `sorry`
+warning: standalone/RudinDiagSolution.lean:209:8: declaration uses `sorry`
+warning: standalone/RudinDiagSolution.lean:215:8: declaration uses `sorry`
+warning: standalone/RudinDiagSolution.lean:220:8: declaration uses `sorry`
+warning: standalone/RudinDiagSolution.lean:226:8: declaration uses `sorry`
+warning: standalone/RudinDiagSolution.lean:231:8: declaration uses `sorry`
+warning: standalone/RudinDiagSolution.lean:237:8: declaration uses `sorry`
+warning: standalone/RudinDiagSolution.lean:242:8: declaration uses `sorry`
+warning: standalone/RudinDiagSolution.lean:246:8: declaration uses `sorry`
+warning: standalone/RudinDiagSolution.lean:250:8: declaration uses `sorry`
+warning: standalone/RudinDiagSolution.lean:275:8: declaration uses `sorry`
+warning: standalone/RudinDiagSolution.lean:279:8: declaration uses `sorry`
+warning: standalone/RudinDiagSolution.lean:283:8: declaration uses `sorry`
+warning: standalone/RudinDiagSolution.lean:287:8: declaration uses `sorry`
+warning: standalone/RudinDiagSolution.lean:291:8: declaration uses `sorry`
+warning: standalone/RudinDiagSolution.lean:295:8: declaration uses `sorry`
+warning: standalone/RudinDiagSolution.lean:299:8: declaration uses `sorry`
+warning: standalone/RudinDiagSolution.lean:303:8: declaration uses `sorry`
+warning: standalone/RudinDiagSolution.lean:309:8: declaration uses `sorry`
+warning: standalone/RudinDiagSolution.lean:313:8: declaration uses `sorry`
+warning: standalone/RudinDiagSolution.lean:317:8: declaration uses `sorry`
+warning: standalone/RudinDiagSolution.lean:321:8: declaration uses `sorry`
+warning: standalone/RudinDiagSolution.lean:325:8: declaration uses `sorry`
+warning: standalone/RudinDiagSolution.lean:329:8: declaration uses `sorry`
+warning: standalone/RudinDiagSolution.lean:333:8: declaration uses `sorry`
+warning: standalone/RudinDiagSolution.lean:337:8: declaration uses `sorry`
+warning: standalone/RudinDiagSolution.lean:343:8: declaration uses `sorry`
+warning: standalone/RudinDiagSolution.lean:347:8: declaration uses `sorry`
+warning: standalone/RudinDiagSolution.lean:351:8: declaration uses `sorry`
+warning: standalone/RudinDiagSolution.lean:355:8: declaration uses `sorry`
+warning: standalone/RudinDiagSolution.lean:406:8: declaration uses `sorry`
+warning: standalone/RudinDiagSolution.lean:412:8: declaration uses `sorry`
+warning: standalone/RudinDiagSolution.lean:415:100: This line exceeds the 100 character limit, please shorten it!
+
+Note: This linter can be disabled with `set_option linter.style.longLine false`
+warning: standalone/RudinDiagSolution.lean:419:8: declaration uses `sorry`
+warning: standalone/RudinDiagSolution.lean:432:8: declaration uses `sorry`
+warning: standalone/RudinDiagSolution.lean:439:8: declaration uses `sorry`
+warning: standalone/RudinDiagSolution.lean:444:8: declaration uses `sorry`
+warning: standalone/RudinDiagSolution.lean:449:8: declaration uses `sorry`
+warning: standalone/RudinDiagSolution.lean:455:8: declaration uses `sorry`
+warning: standalone/RudinDiagSolution.lean:460:8: declaration uses `sorry`
+warning: standalone/RudinDiagSolution.lean:466:8: declaration uses `sorry`
+warning: standalone/RudinDiagSolution.lean:479:8: declaration uses `sorry`
+warning: standalone/RudinDiagSolution.lean:485:8: declaration uses `sorry`
+warning: standalone/RudinDiagSolution.lean:492:8: declaration uses `sorry`
+warning: standalone/RudinDiagSolution.lean:497:8: declaration uses `sorry`
+warning: standalone/RudinDiagSolution.lean:537:8: declaration uses `sorry`
+warning: standalone/RudinDiagSolution.lean:540:8: declaration uses `sorry`
+warning: standalone/RudinDiagSolution.lean:544:8: declaration uses `sorry`
+warning: standalone/RudinDiagSolution.lean:547:8: declaration uses `sorry`
+warning: standalone/RudinDiagSolution.lean:551:8: declaration uses `sorry`
+warning: standalone/RudinDiagSolution.lean:556:8: declaration uses `sorry`
+warning: standalone/RudinDiagSolution.lean:560:8: declaration uses `sorry`
+warning: standalone/RudinDiagSolution.lean:564:8: declaration uses `sorry`
+warning: standalone/RudinDiagSolution.lean:571:8: declaration uses `sorry`
+warning: standalone/RudinDiagSolution.lean:578:8: declaration uses `sorry`
+warning: standalone/RudinDiagSolution.lean:586:8: declaration uses `sorry`
+warning: standalone/RudinDiagSolution.lean:594:8: declaration uses `sorry`
+warning: standalone/RudinDiagSolution.lean:629:8: declaration uses `sorry`
+warning: standalone/RudinDiagSolution.lean:638:8: declaration uses `sorry`
+warning: standalone/RudinDiagSolution.lean:645:8: declaration uses `sorry`
+warning: standalone/RudinDiagSolution.lean:695:8: declaration uses `sorry`
+warning: standalone/RudinDiagSolution.lean:699:8: declaration uses `sorry`
+warning: standalone/RudinDiagSolution.lean:703:8: declaration uses `sorry`
+warning: standalone/RudinDiagSolution.lean:709:8: declaration uses `sorry`
+warning: standalone/RudinDiagSolution.lean:724:8: declaration uses `sorry`
+warning: standalone/RudinDiagSolution.lean:734:8: declaration uses `sorry`
+warning: standalone/RudinDiagSolution.lean:756:8: declaration uses `sorry`
+warning: standalone/RudinDiagSolution.lean:761:8: declaration uses `sorry`
+warning: standalone/RudinDiagSolution.lean:794:9: declaration uses `sorry`
+warning: standalone/RudinDiagSolution.lean:797:9: declaration uses `sorry`
+warning: standalone/RudinDiagSolution.lean:800:8: declaration uses `sorry`
+warning: standalone/RudinDiagSolution.lean:804:8: declaration uses `sorry`
+warning: standalone/RudinDiagSolution.lean:808:9: declaration uses `sorry`
+warning: standalone/RudinDiagSolution.lean:811:9: declaration uses `sorry`
+warning: standalone/RudinDiagSolution.lean:814:8: declaration uses `sorry`
+warning: standalone/RudinDiagSolution.lean:824:8: declaration uses `sorry`
+warning: standalone/RudinDiagSolution.lean:828:8: declaration uses `sorry`
+warning: standalone/RudinDiagSolution.lean:832:8: declaration uses `sorry`
+warning: standalone/RudinDiagSolution.lean:837:8: declaration uses `sorry`
+warning: standalone/RudinDiagSolution.lean:843:8: declaration uses `sorry`
+warning: standalone/RudinDiagSolution.lean:848:8: declaration uses `sorry`
+warning: standalone/RudinDiagSolution.lean:853:8: declaration uses `sorry`
+warning: standalone/RudinDiagSolution.lean:859:8: declaration uses `sorry`
+warning: standalone/RudinDiagSolution.lean:865:8: declaration uses `sorry`
+warning: standalone/RudinDiagSolution.lean:870:8: declaration uses `sorry`
+warning: standalone/RudinDiagSolution.lean:876:8: declaration uses `sorry`
+warning: standalone/RudinDiagSolution.lean:919:8: declaration uses `sorry`
+warning: standalone/RudinDiagSolution.lean:926:8: declaration uses `sorry`
+warning: standalone/RudinDiagSolution.lean:960:8: declaration uses `sorry`
+warning: standalone/RudinDiagSolution.lean:996:8: declaration uses `sorry`
+warning: standalone/RudinDiagSolution.lean:1002:8: declaration uses `sorry`
+warning: standalone/RudinDiagSolution.lean:1009:8: declaration uses `sorry`
+warning: standalone/RudinDiagSolution.lean:1059:8: declaration uses `sorry`
+warning: standalone/RudinDiagSolution.lean:1066:8: declaration uses `sorry`
+warning: standalone/RudinDiagSolution.lean:1072:8: declaration uses `sorry`
+warning: standalone/RudinDiagSolution.lean:1080:8: declaration uses `sorry`
+warning: standalone/RudinDiagSolution.lean:1087:8: declaration uses `sorry`
+warning: standalone/RudinDiagSolution.lean:1093:8: declaration uses `sorry`
+warning: standalone/RudinDiagSolution.lean:1101:8: declaration uses `sorry`
+warning: standalone/RudinDiagSolution.lean:1109:8: declaration uses `sorry`
+warning: standalone/RudinDiagSolution.lean:1114:8: declaration uses `sorry`
+warning: standalone/RudinDiagSolution.lean:1120:8: declaration uses `sorry`
+warning: standalone/RudinDiagSolution.lean:1124:8: declaration uses `sorry`
+warning: standalone/RudinDiagSolution.lean:1130:8: declaration uses `sorry`
+warning: standalone/RudinDiagSolution.lean:1169:8: declaration uses `sorry`
+warning: standalone/RudinDiagSolution.lean:1176:8: declaration uses `sorry`
+warning: standalone/RudinDiagSolution.lean:1181:8: declaration uses `sorry`
+warning: standalone/RudinDiagSolution.lean:1187:8: declaration uses `sorry`
+warning: standalone/RudinDiagSolution.lean:1192:8: declaration uses `sorry`
+warning: standalone/RudinDiagSolution.lean:1197:8: declaration uses `sorry`
+warning: standalone/RudinDiagSolution.lean:1202:8: declaration uses `sorry`
+warning: standalone/RudinDiagSolution.lean:1210:8: declaration uses `sorry`
+warning: standalone/RudinDiagSolution.lean:1215:8: declaration uses `sorry`
+warning: standalone/RudinDiagSolution.lean:1248:8: declaration uses `sorry`
+warning: standalone/RudinDiagSolution.lean:1254:8: declaration uses `sorry`
+warning: standalone/RudinDiagSolution.lean:1262:8: declaration uses `sorry`
+warning: standalone/RudinDiagSolution.lean:1267:8: declaration uses `sorry`
+warning: standalone/RudinDiagSolution.lean:1275:8: declaration uses `sorry`
+warning: standalone/RudinDiagSolution.lean:1281:8: declaration uses `sorry`
+warning: standalone/RudinDiagSolution.lean:1313:8: declaration uses `sorry`
+warning: standalone/RudinDiagSolution.lean:1348:8: declaration uses `sorry`
+warning: standalone/RudinDiagSolution.lean:1354:8: declaration uses `sorry`
+warning: standalone/RudinDiagSolution.lean:1359:8: declaration uses `sorry`
+warning: standalone/RudinDiagSolution.lean:1364:8: declaration uses `sorry`
+warning: standalone/RudinDiagSolution.lean:1393:8: declaration uses `sorry`
+warning: standalone/RudinDiagSolution.lean:1401:8: declaration uses `sorry`
+warning: standalone/RudinDiagSolution.lean:1414:8: declaration uses `sorry`
+warning: standalone/RudinDiagSolution.lean:1420:8: declaration uses `sorry`
+warning: standalone/RudinDiagSolution.lean:1458:8: declaration uses `sorry`
+warning: standalone/RudinDiagSolution.lean:1460:100: This line exceeds the 100 character limit, please shorten it!
+
+Note: This linter can be disabled with `set_option linter.style.longLine false`
+warning: standalone/RudinDiagSolution.lean:1464:8: declaration uses `sorry`
+warning: standalone/RudinDiagSolution.lean:1470:8: declaration uses `sorry`
+warning: standalone/RudinDiagSolution.lean:1477:8: declaration uses `sorry`
+warning: standalone/RudinDiagSolution.lean:1518:8: declaration uses `sorry`
+warning: standalone/RudinDiagSolution.lean:1524:8: declaration uses `sorry`
+warning: standalone/RudinDiagSolution.lean:1563:8: declaration uses `sorry`
+warning: standalone/RudinDiagSolution.lean:1568:8: declaration uses `sorry`
+warning: standalone/RudinDiagSolution.lean:1574:8: declaration uses `sorry`
+warning: standalone/RudinDiagSolution.lean:1609:8: declaration uses `sorry`
+warning: standalone/RudinDiagSolution.lean:1614:8: declaration uses `sorry`
+warning: standalone/RudinDiagSolution.lean:1622:8: declaration uses `sorry`
+warning: standalone/RudinDiagSolution.lean:1629:8: declaration uses `sorry`
+warning: standalone/RudinDiagSolution.lean:1637:8: declaration uses `sorry`
+warning: standalone/RudinDiagSolution.lean:1671:100: This line exceeds the 100 character limit, please shorten it!
+
+Note: This linter can be disabled with `set_option linter.style.longLine false`
+Build completed successfully (8707 jobs).
+Exporting #[RudinDiag.diag_bergman_le_hardy, RudinDiag.diag_bergman_eq_hardy_iff, RudinDiag.exists_log_divDiff₂, RudinDiag.green_bidisc, RudinDiag.green_bidisc_weighted, RudinDiag.green_representation, RudinDiag.green_boundary, RudinDiag.green_boundary_weighted, RudinDiag.rudin_bidisc_le, RudinDiag.rudin_bidisc_eq_iff, RudinDiag.positivity_bidisc, RudinDiag.positivity_weighted, RudinDiag.onevar, RudinDiag.rigidity_of_branches, RudinDiag.rudin_polydisc_le, RudinDiag.rudin_polydisc_eq_iff, RudinDiag.polydisc_bergman_le_hardy, RudinDiag.polydisc_bergman_eq_hardy_iff, RudinDiag.integral_norm_rpow_weightedDiskMeasure, RudinDiag.nikolskii, RudinDiag.nikolskii_trig, RudinDiag.khinchin_lower_bound, RudinDiag.douglas_le, RudinDiag.douglas_eq_iff, RudinDiag.douglas_boundary, RudinDiag.douglas_boundary_eq_iff, RudinDiag.douglas_formula, propext, Quot.sound, Classical.choice, Nat.add, Nat.sub, Nat.mul, Nat.pow, Nat.gcd, Nat.div, Nat.mod, Nat.beq, Nat.ble, Nat.land, Nat.lor, Nat.xor, Nat.shiftLeft, Nat.shiftRight, String.ofList, Char.ofNat, List, eagerReduce] from RudinDiagSolution
+uncaught exception: Illegal axiom detected: 'sorryAx'
+Finished with result: exit-code
+Main processes terminated with: code=exited, status=1/FAILURE
+Service runtime: 1min 18.178s
+CPU time consumed: 1min 52.316s
+Memory peak: 1.8G (swap: 0B)

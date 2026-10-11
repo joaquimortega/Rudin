@@ -94,10 +94,25 @@ connected bidisc, `analyticOnNhd_hq`) vanishes on a nonempty open subset, hence 
 * In Step 5 the paper argues "the zero set of $f$ is discrete"; only isolatedness of each
   zero is needed.
 
+## 7. Revisions after review (reviews/blueprint-review-07-09-rigidity-p2.md)
+
+* `Rigidity.lean` now imports `RudinDiag.Basic.HolLog` (needed by `rigidity_of_branches`).
+* Implicit helpers made explicit in `Wirtinger`: `analyticOnNhd_d₁`, `analyticOnNhd_d₂`,
+  `deriv_slice₂`; `analyticOnNhd_diag₂` in `Basic.HardyBergman`.
+* Lemma 2.4: the factorization `(w−w₀)(φψ' + κφ'ψ) = (w−w₀)^{a+b}[(b+κa)φ₁ψ₁ + (w−w₀)(…)]` holds for
+  all `a, b ≥ 0` and avoids `b − 1`. Orders alone (`analyticOrderAt_*`) do not suffice: the
+  leading coefficients must be compared.
+* Sharpness: `κ > 0` and `q > 1` cannot be dropped (counterexamples in the review).
+
 ## Exact Lean declarations
 
 <!-- lean-source: RudinDiag/OneVar.lean -->
 ```lean
+/-
+Copyright (c) 2026 Joaquim Ortega. All rights reserved.
+No project-wide license has been specified.
+Authors: Joaquim Ortega
+-/
 import RudinDiag.Basic.Defs
 
 /-!
@@ -128,8 +143,14 @@ end RudinDiag
 
 <!-- lean-source: RudinDiag/Rigidity.lean -->
 ```lean
+/-
+Copyright (c) 2026 Joaquim Ortega. All rights reserved.
+No project-wide license has been specified.
+Authors: Joaquim Ortega
+-/
 import RudinDiag.Operators
 import RudinDiag.OneVar
+import RudinDiag.Basic.HolLog
 
 /-!
 # Rigidity (Lemma 2.5)

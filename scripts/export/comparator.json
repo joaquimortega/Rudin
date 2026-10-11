@@ -1,0 +1,43 @@
+{
+  "challenge_module": "RudinDiagChallenge",
+  "solution_module": "RudinDiagSolution",
+  "theorem_names": [
+    "RudinDiag.thm_1_1_le",
+    "RudinDiag.diag_bergman_le_hardy",
+    "RudinDiag.diag_bergman_eq_hardy_iff",
+    "RudinDiag.exists_log_divDiff\u2082",
+    "RudinDiag.green_bidisc",
+    "RudinDiag.green_bidisc_weighted",
+    "RudinDiag.green_representation",
+    "RudinDiag.green_boundary",
+    "RudinDiag.green_boundary_weighted",
+    "RudinDiag.rudin_bidisc_le",
+    "RudinDiag.rudin_bidisc_eq_iff",
+    "RudinDiag.positivity_bidisc",
+    "RudinDiag.positivity_weighted",
+    "RudinDiag.onevar",
+    "RudinDiag.rigidity_of_branches",
+    "RudinDiag.rudin_polydisc_le",
+    "RudinDiag.rudin_polydisc_eq_iff",
+    "RudinDiag.polydisc_bergman_le_hardy",
+    "RudinDiag.polydisc_bergman_eq_hardy_iff",
+    "RudinDiag.integral_norm_rpow_weightedDiskMeasure",
+    "RudinDiag.nikolskii",
+    "RudinDiag.nikolskii_trig",
+    "RudinDiag.khinchin_lower_bound",
+    "RudinDiag.douglas_le",
+    "RudinDiag.douglas_eq_iff",
+    "RudinDiag.douglas_boundary",
+    "RudinDiag.douglas_boundary_eq_iff",
+    "RudinDiag.douglas_formula",
+    "RudinDiag.douglas_formula_boundary",
+    "RudinDiag.bergmanNormPow_le_hardyNormPow\u2082_diagAdjoint",
+    "RudinDiag.diagAdjoint_diag_not_contractive"
+  ],
+  "permitted_axioms": [
+    "propext",
+    "Quot.sound",
+    "Classical.choice"
+  ],
+  "enable_nanoda": false
+}

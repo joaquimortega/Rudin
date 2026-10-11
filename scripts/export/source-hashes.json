@@ -1,0 +1,30 @@
+{
+  "sources": {
+    "RudinDiag.Basic.Defs": "8d1f1c1dce03b232104987fa7122f2140a3705ebd1bd8638f93cc0b61c73e98f",
+    "RudinDiag.Wirtinger": "5159fbbf40a7ce1de489292266ee6029371b73cdbe897e3174052d59d4096fd3",
+    "RudinDiag.Operators": "233a41d95db760b681e927114094b44ca29f93a42d7d87e6570acf53bf0c38d9",
+    "RudinDiag.Basic.Measures": "cec5c48b49bbc2e12c556aec4dae1a6e469f1e87ade7aeff707663a97cc72b2f",
+    "RudinDiag.GreenDisc": "ad505565a723cf8fe811692c464a2a068dd125e81e72158b93f6414589698ab0",
+    "RudinDiag.GreenBidisc": "e7bdcb3f2f9d3702ed37f1c109d967ee715ad9a41af6ec5f77e767893899cb12",
+    "RudinDiag.Positivity": "e5745256ac2899fc55e79e135c877b2dd41c19730be25d0f702ff566462856e6",
+    "RudinDiag.Defect": "cd341f7088cd743f57beedb4cf1ea60b5ae99c59eb3af60fc3428855b59a4e19",
+    "RudinDiag.OneVar": "ebe1f5973790b5e1d05acb7cc9aeece939d17825bb5cb69e65953a06d1927a92",
+    "RudinDiag.Basic.HolLog": "631af04f65aae6d12ade5c2b1d3c7e82638af3a2e548a874b0f645b6e16444ef",
+    "RudinDiag.Rigidity": "aff2d1b7da9cd8daf3b6e3e07662d053af42d62dcd99917b5bcaa6039656d21f",
+    "RudinDiag.Basic.HardyBergman": "a7f3ec12cfcf958c8885abe444bc81c91d9cc9dd74d672c2e7cdb71bb864335f",
+    "RudinDiag.DividedDifference": "e8f96663bb1ae490a6d2b03fbe1299249fae770774b5f867bc65245325980a46",
+    "RudinDiag.RudinPolydisc": "93f1ceb7790a91da99c640deeb702e93d887e9e3eb979ccfa4f6584d73947fed",
+    "RudinDiag.Basic.Area": "b362cdf117eda1310c6b49d739c4df17086364a2a1da1695b7907405425dc97e",
+    "RudinDiag.MainBidisc": "b5eb74ae614ba40446156a85c361dcf8e2dcbb4c7e4c6816c5094f2469df5c5f",
+    "RudinDiag.Polydisc": "a1e37dba4dee19d955eabc61ddb1dbb158ac4a45ab14dcd0dffeae43b97ccde6",
+    "RudinDiag.Applications.Nikolskii": "969743d272b618f06e8cb71078da858b52c4d3e169fa468c4baa75f9701e5d4a",
+    "RudinDiag.Applications.Khinchin": "2fc632a43810fd74f2c374a9cffab76ade3afc13efdc22413c0ec11a5daf4e2b",
+    "RudinDiag.Applications.Douglas": "ed40781abf1f233a0c63612cf7e5c71a1415c196caa2e50c8a3bad9a7ce3ed4b",
+    "RudinDiag.MainResults": "9849c87030296949acd7797e18afc6c1261e3e157048e03b68c688dc89b0bf13"
+  },
+  "outputs": {
+    "standalone/RudinDiagSolution.lean": "cd1e501057408b86ee6bc337bcdfbfd95a05800e3757c71ed960c2478537b82c",
+    "standalone/RudinDiagChallenge.lean": "3cf9a226cbae460ad92bae7c0729c54594766b3692fb6d362dc82583f4b50aab",
+    "scripts/export/comparator.json": "2835caa42c97f35b657a380ea803341a62a161690299017543d040069625d1c1"
+  }
+}

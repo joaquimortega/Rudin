@@ -1,0 +1,244 @@
+#!/usr/bin/env python3
+"""Generate the self-contained Comparator files from the modular development.
+
+* `standalone/RudinDiagSolution.lean` — every project module in the import closure of
+  `RudinDiag.MainResults`, concatenated in dependency order, with only Mathlib imports.
+  It contains all definitions and all proofs.
+* `standalone/RudinDiagChallenge.lean` — the same definitions, but only the selected main
+  results, each with its proof replaced by `sorry`.  This is the short, human-auditable
+  file of definitions and main statements.
+* `scripts/export/comparator.json` — the Comparator configuration.
+* `scripts/export/source-hashes.json` — SHA-256 of every inlined source and of the outputs.
+
+Comparator (https://github.com/leanprover/comparator) then checks that every selected
+theorem of the solution has exactly the statement (and transitive definitions) of the
+challenge, uses only the permitted axioms, and is accepted by the Lean kernel.
+
+Usage: `python3 scripts/export/build_standalone.py [--check]`.
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+from pathlib import Path
+import re
+import sys
+
+PROJECT = Path(__file__).resolve().parents[2]
+PREFIX = "RudinDiag."
+ROOT = "RudinDiag.MainResults"
+IMPORT = re.compile(r"^import ([^\s]+)\s*$", re.M)
+
+# Main results compared by Comparator (paper numbering in RudinDiag/MainResults.lean).
+THEOREMS = [
+    # Theorem 1.1
+    "RudinDiag.thm_1_1_le",
+    "RudinDiag.diag_bergman_le_hardy",
+    "RudinDiag.diag_bergman_eq_hardy_iff",
+    "RudinDiag.exists_log_divDiff₂",
+    # Lemma 1.2, Lemma 3.4
+    "RudinDiag.green_bidisc",
+    "RudinDiag.green_bidisc_weighted",
+    # Lemma 2.1, Lemma 3.3
+    "RudinDiag.green_representation",
+    "RudinDiag.green_boundary",
+    "RudinDiag.green_boundary_weighted",
+    # Theorem 2.2
+    "RudinDiag.rudin_bidisc_le",
+    "RudinDiag.rudin_bidisc_eq_iff",
+    # Lemmas 2.3, 3.5
+    "RudinDiag.positivity_bidisc",
+    "RudinDiag.positivity_weighted",
+    # Lemmas 2.4, 2.5
+    "RudinDiag.onevar",
+    "RudinDiag.rigidity_of_branches",
+    # Theorem 3.1
+    "RudinDiag.rudin_polydisc_le",
+    "RudinDiag.rudin_polydisc_eq_iff",
+    # Theorem 3.2
+    "RudinDiag.polydisc_bergman_le_hardy",
+    "RudinDiag.polydisc_bergman_eq_hardy_iff",
+    # eq:binom
+    "RudinDiag.integral_norm_rpow_weightedDiskMeasure",
+    # Corollaries 4.1-4.3
+    "RudinDiag.nikolskii",
+    "RudinDiag.nikolskii_trig",
+    "RudinDiag.khinchin_lower_bound",
+    "RudinDiag.douglas_le",
+    "RudinDiag.douglas_eq_iff",
+    "RudinDiag.douglas_boundary",
+    "RudinDiag.douglas_boundary_eq_iff",
+    "RudinDiag.douglas_formula",
+    "RudinDiag.douglas_formula_boundary",
+    "RudinDiag.bergmanNormPow_le_hardyNormPow₂_diagAdjoint",
+    "RudinDiag.diagAdjoint_diag_not_contractive",
+]
+PERMITTED_AXIOMS = ["propext", "Quot.sound", "Classical.choice"]
+
+DECL_START = re.compile(
+    r"^(?:@\[[^\]]*\]\s*)*(?:(?:private|protected|noncomputable|public)\s+)*"
+    r"(theorem|lemma|def|abbrev|instance|structure|class|inductive|irreducible_def|opaque)\b"
+)
+DOC_START = re.compile(r"^/--")
+HEADER_KEYWORDS = ("open ", "namespace ", "end", "section", "noncomputable section",
+                   "variable", "universe", "set_option", "attribute ", "local ", "scoped ")
+
+
+def module_path(module: str) -> Path:
+    return PROJECT / (module.replace(".", "/") + ".lean")
+
+
+def closure(root: str) -> tuple[list[tuple[str, str]], set[str]]:
+    ordered, done, active, external = [], set(), set(), set()
+
+    def visit(module: str) -> None:
+        if module in done:
+            return
+        if module in active:
+            raise ValueError(f"import cycle at {module}")
+        active.add(module)
+        text = module_path(module).read_text()
+        for dep in IMPORT.findall(text):
+            (visit if dep.startswith(PREFIX) else external.add)(dep)
+        active.discard(module)
+        done.add(module)
+        ordered.append((module, text))
+
+    visit(root)
+    return ordered, external
+
+
+def strip_header(text: str) -> str:
+    """Remove the copyright comment and the import lines."""
+    text = re.sub(r"\A/-\n(?:(?!-/)[\s\S])*?-/\n", "", text)  # copyright block
+    return IMPORT.sub("", text).strip() + "\n"
+
+
+def blocks(body: str) -> list[tuple[str, str | None, str]]:
+    """Split a module body into top-level chunks: (kind, declaration name or None, text).
+
+    A chunk starts at a column-0 declaration, doc comment, attribute line, module doc or
+    command (`open`, `namespace`, `end`, ...).  A declaration joins the preceding chunk when
+    that chunk consists only of its doc comment and attribute lines.
+    """
+    def is_prefix_only(chunk: list[str]) -> bool:
+        text = "".join(chunk)
+        text = re.sub(r"/--[\s\S]*?-/", "", text)
+        return all(not l.strip() or l.startswith("@[") for l in text.splitlines())
+
+    chunks: list[list[str]] = []
+    cur: list[str] = []
+    for line in body.splitlines(keepends=True):
+        is_decl = bool(DECL_START.match(line))
+        boundary = (is_decl or DOC_START.match(line) or line.startswith("@[")
+                    or line.startswith(HEADER_KEYWORDS) or line.startswith("/-!"))
+        joins = cur and is_prefix_only(cur) and (is_decl or line.startswith("@["))
+        if boundary and not joins:
+            if cur:
+                chunks.append(cur)
+            cur = []
+        cur.append(line)
+    if cur:
+        chunks.append(cur)
+    out = []
+    for chunk in chunks:
+        text = "".join(chunk)
+        code = re.sub(r"\A(?:\s*/--[\s\S]*?-/|\s*@\[[^\]]*\])*\s*", "", text)
+        m = DECL_START.match(code)
+        if m:
+            name = re.match(r"^(?:(?:private|protected|noncomputable|public)\s+)*\w+\s+([^\s:({\[]+)",
+                            code)
+            out.append((m.group(1), name.group(1) if name else None, text))
+        else:
+            out.append(("other", None, text))
+    return out
+
+
+def statement_head(text: str) -> str:
+    """The declaration up to (excluding) the `:=` that starts its proof (bracket depth 0)."""
+    depth, i = 0, 0
+    while i < len(text) - 1:
+        c = text[i]
+        if c in "([{⟨":
+            depth += 1
+        elif c in ")]}⟩":
+            depth -= 1
+        elif c == ":" and text[i + 1] == "=" and depth == 0:
+            return text[:i].rstrip()
+        i += 1
+    raise ValueError("no proof found in declaration:\n" + text[:200])
+
+
+def challenge_text(body: str, namespace: str, selected: set[str]) -> str:
+    out = []
+    for kind, name, text in blocks(body):
+        full = f"{namespace}.{name}" if name and namespace else name
+        if kind in ("def", "abbrev", "structure", "class", "inductive", "irreducible_def", "opaque"):
+            out.append(text)
+        elif kind in ("theorem", "lemma") and full in selected:
+            out.append(statement_head(text) + " := by\n  sorry\n\n")
+        elif kind == "other":
+            out.append(text)
+    return "".join(out)
+
+
+def namespace_of(body: str) -> str:
+    m = re.search(r"^namespace (\S+)", body, re.M)
+    return m.group(1) if m else ""
+
+
+def assemble(ordered, external, challenge: bool) -> str:
+    title = "challenge (definitions and main statements)" if challenge else "solution (all proofs)"
+    parts = ["\n".join(f"import {e}" for e in sorted(external)) + "\n",
+             f"\n/-!\n# RudinDiag — standalone {title}\n\n"
+             "Generated by `scripts/export/build_standalone.py` from the modular development\n"
+             "(`RudinDiag/*.lean`); do not edit by hand.  Only Mathlib is imported.\n-/\n"]
+    selected = set(THEOREMS)
+    for module, text in ordered:
+        body = strip_header(text)
+        if challenge:
+            body = challenge_text(body, namespace_of(body), selected)
+        digest = hashlib.sha256(text.encode()).hexdigest()
+        closes = len(re.findall(r"^noncomputable section\s*$", body, re.M))
+        parts.append(f"\n/-! ## Module `{module}` (SHA-256 `{digest[:16]}…`) -/\n\nsection\n\n{body}"
+                     + ("\nend -- noncomputable section\n" * closes) + "\nend -- module section\n")
+    return "".join(parts)
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--check", action="store_true", help="fail if the outputs are stale")
+    args = ap.parse_args()
+    ordered, external = closure(ROOT)
+    outputs = {
+        PROJECT / "standalone/RudinDiagSolution.lean": assemble(ordered, external, False),
+        PROJECT / "standalone/RudinDiagChallenge.lean": assemble(ordered, external, True),
+    }
+    config = {
+        "challenge_module": "RudinDiagChallenge",
+        "solution_module": "RudinDiagSolution",
+        "theorem_names": THEOREMS,
+        "permitted_axioms": PERMITTED_AXIOMS,
+        "enable_nanoda": False,
+    }
+    outputs[PROJECT / "scripts/export/comparator.json"] = json.dumps(config, indent=2) + "\n"
+    hashes = {"sources": {m: hashlib.sha256(t.encode()).hexdigest() for m, t in ordered}}
+    hashes["outputs"] = {str(p.relative_to(PROJECT)): hashlib.sha256(s.encode()).hexdigest()
+                         for p, s in outputs.items()}
+    outputs[PROJECT / "scripts/export/source-hashes.json"] = json.dumps(hashes, indent=2) + "\n"
+    stale = [str(p.relative_to(PROJECT)) for p, s in outputs.items()
+             if not p.exists() or p.read_text() != s]
+    if args.check:
+        if stale:
+            sys.exit("stale standalone outputs: " + ", ".join(stale))
+        print("standalone outputs up to date")
+        return
+    for p, s in outputs.items():
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(s)
+    print(f"wrote {len(outputs)} files ({len(ordered)} modules inlined)")
+
+
+if __name__ == "__main__":
+    main()

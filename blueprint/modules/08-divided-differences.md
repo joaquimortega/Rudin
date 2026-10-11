@@ -16,7 +16,7 @@ the proof of Theorem 3.1: "$\sum_{|\alpha|=n}z^\alpha$ is the divided difference
 | Lean | Statement | Uses |
 | --- | --- | --- |
 | `completeHom n z` | $h_n(z)=\sum_{|\alpha|=n}z^\alpha$ | — |
-| (helper) `divDiff_hasSum` | $a[z]=\sum_n a_{n+d-1}h_n(z)$, $a_m$ the Taylor coefficients of $a$ at $0$ | geometric series, Cauchy coefficients |
+| `hasSum_divDiff` | $a[z]=\sum_n a_{n+d-1}h_n(z)$, $a_m$ the Taylor coefficients of $a$ at $0$ | geometric series, Cauchy coefficients |
 | `divDiff_monomial` | $(w^{n+d-1})[z]=h_n(z)$ | `divDiff_hasSum` |
 | `divDiff_diag` | $a[w,\dots,w]=a^{(d-1)}(w)/(d-1)!$ | `divDiff_hasSum`, $h_n(w,\dots,w)=\binom{n+d-1}{n}w^n$ |
 | `divDiff_fin_two` | contour definition $=$ `divDiff₂` for $d=2$ | `divDiff_hasSum` or residues |
@@ -74,10 +74,32 @@ $a'(z_1)$. On the diagonal $(1-t)w+tw=w$, so $DD^*g=g$.
   diagonal values; §2 gives a uniform proof via the expansion $a[z]=\sum_na_{n+d-1}h_n(z)$,
   which is also exactly what the proof of Theorem 3.1 needs.
 
+## 6. Revisions after review (reviews/blueprint-review-07-09-rigidity-p2.md)
+
+* `completeHom` is now defined over `Finset.Nat.antidiagonalTuple d n` (exponents in `ℕ`), which
+  brings `sigmaAntidiagonalTupleEquivTuple` for regrouping; `card_antidiagonalTuple` (stars and
+  bars) is proved; `completeHom_cons` and `completeHom_const` are stated.
+* `hasSum_divDiff`: prove by induction on `d` through `Fin.cons`, using `completeHom_cons` and the
+  ℕ-Cauchy product `hasSum_sum_range_mul_of_summable_norm`, carrying the domination
+  `∑ h_n(|z|) ρ^{-n-d} = ∏ (ρ − |z_j|)⁻¹`; termwise integration with
+  `intervalIntegral.hasSum_integral_of_dominated_convergence`. The coefficient-agnostic form
+  `hasSum_divDiff_of_hasFPowerSeriesOnBall` is stated.
+* **New:** `analyticOnNhd_divDiff` for every `d` (needed for the converse of Theorem 3.2 through
+  `hardyNormPow_divDiff`): explicit power series `P_n = a_{n+d-1} ∑_{α∈T_n} mkPiAlgebraFin ∘ proj_{s_α}`,
+  `‖P_n‖ ≤ binom(n+d-1,n)|a_{n+d-1}|`, radius `≥ 1`; `analyticOnNhd_divDiff₂` follows via
+  `divDiff_fin_two`.
+* Diagonal: apply `Complex.hasSum_taylorSeries_on_ball` to `iteratedDeriv (d-1) a`.
+* `d = 2` via partial fractions is awkward (the contour radius depends on `z`); keep the series route.
+
 ## Exact Lean declarations
 
 <!-- lean-source: RudinDiag/DividedDifference.lean -->
 ```lean
+/-
+Copyright (c) 2026 Joaquim Ortega. All rights reserved.
+No project-wide license has been specified.
+Authors: Joaquim Ortega
+-/
 import RudinDiag.Basic.Defs
 
 /-!
@@ -100,8 +122,26 @@ namespace RudinDiag
 
 /-- The complete homogeneous symmetric polynomial `h_n(z) = ∑_{|α| = n} z^α`. -/
 def completeHom {d : ℕ} (n : ℕ) (z : Fin d → ℂ) : ℂ :=
-  ∑ α ∈ Finset.univ.filter (fun α : Fin d → Fin (n + 1) => ∑ j, (α j : ℕ) = n),
-    ∏ j, z j ^ (α j : ℕ)
+  ∑ α ∈ Finset.Nat.antidiagonalTuple d n, ∏ j, z j ^ α j
+
+/-- Stars and bars: `#{α ∈ ℕ^d : |α| = n} = binom(n+d-1, n)`. -/
+theorem card_antidiagonalTuple (d n : ℕ) :
+    (Finset.Nat.antidiagonalTuple d n).card = (n + d - 1).choose n := by
+  have h := Finset.card_finsuppAntidiag_nat_eq_choose (s := (Finset.univ : Finset (Fin d))) n
+  rw [Finset.finsuppAntidiag, Finset.card_map, Finset.card_attach,
+    Finset.piAntidiag_univ_fin_eq_antidiagonalTuple] at h
+  rw [h, Finset.card_univ, Fintype.card_fin, add_comm]
+
+/-- The recursion `h_n(z₀, z') = ∑_{k ≤ n} z₀^k h_{n-k}(z')`. -/
+theorem completeHom_cons {d : ℕ} (n : ℕ) (z₀ : ℂ) (z : Fin d → ℂ) :
+    completeHom n (Fin.cons z₀ z : Fin (d + 1) → ℂ) =
+      ∑ k ∈ Finset.range (n + 1), z₀ ^ k * completeHom (n - k) z := by
+  sorry
+
+/-- `h_n(w,…,w) = binom(n+d-1, n) wⁿ`. -/
+theorem completeHom_const {d : ℕ} (n : ℕ) (w : ℂ) :
+    completeHom n (fun _ : Fin d => w) = ((n + d - 1).choose n : ℂ) * w ^ n := by
+  sorry
 
 /-- The expansion `a[z] = ∑ₙ a_{n+d-1} hₙ(z)`, where `a_m = a^{(m)}(0)/m!` are the Taylor
 coefficients of `a` at `0`. -/
@@ -109,6 +149,18 @@ theorem hasSum_divDiff {d : ℕ} (hd : 1 ≤ d) {a : ℂ → ℂ} (ha : Analytic
     {z : Fin d → ℂ} (hz : z ∈ polydisc d) :
     HasSum (fun n => iteratedDeriv (n + d - 1) a 0 / ((n + d - 1)! : ℂ) * completeHom n z)
       (divDiff a z) := by
+  sorry
+
+/-- The expansion for an arbitrary power series of `a` at `0` with radius `≥ 1`. -/
+theorem hasSum_divDiff_of_hasFPowerSeriesOnBall {d : ℕ} (hd : 1 ≤ d) {a : ℂ → ℂ}
+    {P : FormalMultilinearSeries ℂ ℂ ℂ} (ha : HasFPowerSeriesOnBall a P 0 1)
+    {z : Fin d → ℂ} (hz : z ∈ polydisc d) :
+    HasSum (fun n => P.coeff (n + d - 1) * completeHom n z) (divDiff a z) := by
+  sorry
+
+/-- `a[z₁,…,z_d]` is holomorphic on the polydisc (paper, l. 253). -/
+theorem analyticOnNhd_divDiff {d : ℕ} {a : ℂ → ℂ} (ha : AnalyticOnNhd ℂ a unitDisc) :
+    AnalyticOnNhd ℂ (divDiff (d := d) a) (polydisc d) := by
   sorry
 
 /-- For `d = 2` the contour definition agrees with the difference quotient. -/
@@ -140,7 +192,7 @@ theorem analyticOnNhd_divDiff₂ {a : ℂ → ℂ} (ha : AnalyticOnNhd ℂ a uni
 /-- `(z₁ - z₂) a[z₁,z₂] = a(z₁) - a(z₂)`. -/
 theorem sub_mul_divDiff₂ (a : ℂ → ℂ) (z : ℂ × ℂ) :
     (z.1 - z.2) * divDiff₂ a z = a z.1 - a z.2 := by
-  sorry
+  simpa [divDiff₂, smul_eq_mul] using sub_smul_dslope a z.2 z.1
 
 theorem divDiff₂_diag (a : ℂ → ℂ) (w : ℂ) : divDiff₂ a (w, w) = deriv a w := by
   simp [divDiff₂]

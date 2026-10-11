@@ -1,3 +1,8 @@
+/-
+Copyright (c) 2026 Joaquim Ortega. All rights reserved.
+No project-wide license has been specified.
+Authors: Joaquim Ortega
+-/
 import RudinDiag.Basic.Measures
 
 /-!
@@ -31,6 +36,40 @@ theorem lintegral_le_hardyNormPow {d : ℕ} {p : ℝ} (f : (Fin d → ℂ) → �
     ∫⁻ z, ‖f (r • z)‖ₑ ^ p ∂torusMeasure d ≤ hardyNormPow d p f :=
   le_iSup₂ (f := fun r (_ : r ∈ Ioo (0 : ℝ) 1) => ∫⁻ z, ‖f (r • z)‖ₑ ^ p ∂torusMeasure d) r hr
 
+/-- The norms only see values in the (poly)disc. -/
+theorem hardyNormPow₂_congr {p : ℝ} {f g : ℂ × ℂ → ℂ} (h : Set.EqOn f g bidisc) :
+    hardyNormPow₂ p f = hardyNormPow₂ p g := by
+  sorry
+
+theorem hardyNormPow_congr {d : ℕ} {p : ℝ} {f g : (Fin d → ℂ) → ℂ}
+    (h : Set.EqOn f g (polydisc d)) : hardyNormPow d p f = hardyNormPow d p g := by
+  sorry
+
+theorem bergmanNormPow_congr {k : ℕ} {p : ℝ} {g₁ g₂ : ℂ → ℂ} (h : Set.EqOn g₁ g₂ unitDisc) :
+    bergmanNormPow k p g₁ = bergmanNormPow k p g₂ := by
+  sorry
+
+/-- Homogeneity of the Hardy norm. -/
+theorem hardyNormPow_smul {d : ℕ} {p : ℝ} (hp : 0 ≤ p) (c : ℂ) (f : (Fin d → ℂ) → ℂ) :
+    hardyNormPow d p (fun z => c * f z) = ‖c‖ₑ ^ p * hardyNormPow d p f := by
+  sorry
+
+/-- The diagonal restriction of a holomorphic function is holomorphic. -/
+theorem analyticOnNhd_diag₂ {f : ℂ × ℂ → ℂ} (hf : AnalyticOnNhd ℂ f bidisc) :
+    AnalyticOnNhd ℂ (diag₂ f) unitDisc := by
+  sorry
+
+theorem analyticOnNhd_diag {d : ℕ} {f : (Fin d → ℂ) → ℂ} (hf : AnalyticOnNhd ℂ f (polydisc d)) :
+    AnalyticOnNhd ℂ (diag f) unitDisc := by
+  sorry
+
+/-- A measurable extension used for Fatou's lemma in `r`. -/
+theorem measurable_indicator_unitDisc {g : ℂ → ℂ} (hg : ContinuousOn g unitDisc) :
+    Measurable (unitDisc.indicator g) := by
+  classical
+  rw [← Set.piecewise_eq_indicator]
+  exact hg.measurable_piecewise continuousOn_const measurableSet_ball
+
 /-- Dilation bound for the weighted Bergman integrals. -/
 theorem lintegral_dilation_le {k : ℕ} (hk : 2 ≤ k) (g : ℂ → ℂ) {p r : ℝ} (hr0 : 0 < r)
     (hr1 : r ≤ 1) :
@@ -55,8 +94,8 @@ theorem tendsto_bergman_dilation {k : ℕ} (hk : 2 ≤ k) {g : ℂ → ℂ}
 and `p ≥ 1`, `|g(w)|^p ≤ ∫_𝕋 P(w/t, ζ) |g(tζ)|^p dm(ζ)` for `|w| < t`. -/
 theorem norm_rpow_le_poisson {g : ℂ → ℂ} {t R : ℝ} (ht : 0 < t) (htR : t < R)
     (hg : AnalyticOnNhd ℂ g (ball 0 R)) {p : ℝ} (hp : 1 ≤ p) {w : ℂ} (hw : ‖w‖ < t) :
-    ENNReal.ofReal (‖g w‖ ^ p) ≤
-      ∫⁻ ζ, ENNReal.ofReal (poisson (w / t) ζ * ‖g (t * ζ)‖ ^ p) ∂circleMeasure := by
+    ‖g w‖ₑ ^ p ≤
+      ∫⁻ ζ, ENNReal.ofReal (poisson (w / t) ζ) * ‖g (t * ζ)‖ₑ ^ p ∂circleMeasure := by
   sorry
 
 /-- Integral means over the circle are nondecreasing in the radius (`p ≥ 1`). -/

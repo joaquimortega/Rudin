@@ -88,10 +88,21 @@ $f$ coincide with those of $F$.
   $\{f\ne0\}$": the passage from "a.e." to "everywhere" uses that $\mu\otimes\mu$ has full support on $\mathbb D^2$.
 * "$\|Df\|_{A^p}=\|f\|_{H^p}\ne0$": this uses $\|f\|_{H^p}=0\Rightarrow f\equiv0$ (module 01, §3.10).
 
+## 6. Revisions after review (reviews/blueprint-review-10-12-main.md)
+
+* §3 step 4: work on the open set `V \ Δ` (nonempty when `V` is, `−G > 0` there) and use
+  `diskMeasure_prod_pos_of_isOpen`; the null diagonal is not needed.
+* `ne_zero_of_diag_bergman_eq_hardy` was found correct in all steps.
+
 ## Exact Lean declarations
 
 <!-- lean-source: RudinDiag/MainBidisc.lean -->
 ```lean
+/-
+Copyright (c) 2026 Joaquim Ortega. All rights reserved.
+No project-wide license has been specified.
+Authors: Joaquim Ortega
+-/
 import RudinDiag.Defect
 import RudinDiag.Rigidity
 import RudinDiag.RudinPolydisc

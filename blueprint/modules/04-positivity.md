@@ -104,10 +104,31 @@ $$q^2x^{q-2}\big(x|X|^2+2(q-1)\Re(fX\bar E)+(q-1)^2|E|^2\big)=q^2x^{q-2}|fX+(q-1
 This replaces the paper's use of local branches $F_r$ of $f_r^{p/2}$: by `Lop_exp_mul_log`,
 $|\mathcal LF_r|^2=q^2|f_r|^{2q-4}|h_qf_r|^2$ for any branch.
 
+## 6. Revisions after review (reviews/blueprint-review-02-04-calculus.md)
+
+* **Simpler route (adopted):** for real-valued `u`, `𝓛̄u = conj(𝓛u)`, hence `𝒬u = 𝓛(conj(𝓛u))`
+  (`Qop_eq_Lop_conj_Lop_of_real`). Conjugating `eq:chainrule` (`Lop_regPow`) gives
+  `conj(𝓛u) = φ' f X̄ + φ'' f² Ē`, and the holomorphic mirror of Step 2,
+  `∂ⱼ(χ(x) f^m) = (xχ' + mχ) f^{m-1} ∂ⱼf`, gives `𝓛(φ'f) = AX + f̄BE`, `𝓛(φ''f²) = fBX + CE`. This yields
+  `eq:quadratic` without the commutation `𝓛𝓛̄ = 𝓛̄𝓛` (no fourth-order symmetry needed).
+* The chain rule needed has a **real** outer function (`wirt_ofReal_comp`); the earlier suggestion of a
+  holomorphic `Ψ(t) = (t+ε)^q` covered only `φ` itself.
+* `Qop_regPow` and `tendsto_Qop_regPow` hold for every real `q` (hypothesis `1 ≤ q` dropped).
+* New statements: `contDiffAt_regPow`, `contDiffOn_regPow` (needed by module 10 to feed `u_ε` into
+  `green_bidisc_chain`), `analyticOnNhd_crossTerm`, `Lop_regPow` (**eq:chainrule**), and
+  `tendsto_Qop_regPow_branch` (the paper's limit `|𝓛F_r|²` for branches).
+* Needed ingredients for §5: `(‖f‖²)^{q-2} = ‖f‖^{2q-4}` (`Real.rpow_natCast`, `Real.rpow_mul`) and
+  `Real.continuousAt_rpow_const` at the positive base.
+
 ## Exact Lean declarations
 
 <!-- lean-source: RudinDiag/Positivity.lean -->
 ```lean
+/-
+Copyright (c) 2026 Joaquim Ortega. All rights reserved.
+No project-wide license has been specified.
+Authors: Joaquim Ortega
+-/
 import RudinDiag.Operators
 
 /-!
@@ -169,9 +190,30 @@ def regPow (q ε : ℝ) (f : ℂ × ℂ → ℂ) (z : ℂ × ℂ) : ℂ :=
 /-- The analytic function `E = (z₁-z₂) ∂₁f ∂₂f`. -/
 def crossTerm (f : ℂ × ℂ → ℂ) (z : ℂ × ℂ) : ℂ := (z.1 - z.2) * d₁ f z * d₂ f z
 
+/-- `u_ε` is smooth (of every order, including `ω`) where `f` is holomorphic. -/
+theorem contDiffAt_regPow {n : WithTop ℕ∞} {q ε : ℝ} (hε : 0 < ε) {f : ℂ × ℂ → ℂ} {z : ℂ × ℂ}
+    (hf : AnalyticAt ℂ f z) : ContDiffAt ℝ n (regPow q ε f) z := by
+  sorry
+
+theorem contDiffOn_regPow {n : WithTop ℕ∞} {q ε : ℝ} (hε : 0 < ε) {f : ℂ × ℂ → ℂ}
+    {U : Set (ℂ × ℂ)} (hf : AnalyticOnNhd ℂ f U) : ContDiffOn ℝ n (regPow q ε f) U := by
+  sorry
+
+theorem analyticOnNhd_crossTerm {f : ℂ × ℂ → ℂ} {U : Set (ℂ × ℂ)} (hU : IsOpen U)
+    (hf : AnalyticOnNhd ℂ f U) : AnalyticOnNhd ℂ (crossTerm f) U := by
+  sorry
+
+/-- **(eq:chainrule)**: `𝓛 u_ε = φ'(|f|²) f̄ 𝓛f + φ''(|f|²) f̄² E`. -/
+theorem Lop_regPow {q ε : ℝ} (hε : 0 < ε) (c₁ c₂ : ℂ) {f : ℂ × ℂ → ℂ} {z : ℂ × ℂ}
+    (hf : AnalyticAt ℂ f z) :
+    Lop c₁ c₂ (regPow q ε f) z =
+      ((q * (‖f z‖ ^ 2 + ε) ^ (q - 1) : ℝ) : ℂ) * conj (f z) * Lop c₁ c₂ f z +
+        ((q * (q - 1) * (‖f z‖ ^ 2 + ε) ^ (q - 2) : ℝ) : ℂ) * conj (f z) ^ 2 * crossTerm f z := by
+  sorry
+
 /-- The explicit formula `(eq:quadratic)`:
 `𝒬 u_ε = A_ε |𝓛f|² + 2 Re(f B_ε 𝓛f Ē) + C_ε |E|²`, evaluated at `x = |f|²`. -/
-theorem Qop_regPow {q ε : ℝ} (hq : 1 ≤ q) (hε : 0 < ε) (c₁ c₂ : ℂ) {f : ℂ × ℂ → ℂ}
+theorem Qop_regPow {q ε : ℝ} (hε : 0 < ε) (c₁ c₂ : ℂ) {f : ℂ × ℂ → ℂ}
     {z : ℂ × ℂ} (hf : AnalyticAt ℂ f z) :
     Qop c₁ c₂ (regPow q ε f) z =
       ((coeffA q ε (‖f z‖ ^ 2) * ‖Lop c₁ c₂ f z‖ ^ 2 +
@@ -208,10 +250,19 @@ theorem hqc_neg_one_one (q : ℝ) (f : ℂ × ℂ → ℂ) (z : ℂ × ℂ) : hq
 
 /-- The limit `ε → 0⁺` at a point where `f ≠ 0`:
 `𝒬 (|f|²+ε)^q → q² |f|^{2q-4} |h_q f|²`. -/
-theorem tendsto_Qop_regPow {q : ℝ} (hq : 1 ≤ q) (c₁ c₂ : ℂ) {f : ℂ × ℂ → ℂ} {z : ℂ × ℂ}
+theorem tendsto_Qop_regPow (q : ℝ) (c₁ c₂ : ℂ) {f : ℂ × ℂ → ℂ} {z : ℂ × ℂ}
     (hf : AnalyticAt ℂ f z) (hz : f z ≠ 0) :
     Tendsto (fun ε => Qop c₁ c₂ (regPow q ε f) z) (𝓝[>] 0)
       (𝓝 (((q ^ 2 * ‖f z‖ ^ (2 * q - 4) * ‖hqc q c₁ c₂ f z‖ ^ 2 : ℝ) : ℂ))) := by
+  sorry
+
+/-- The limit in the paper's form `|𝓛 F|²` for a local branch `F = exp(q ℓ)` of `f^q`
+(proof of Theorem 1.1). -/
+theorem tendsto_Qop_regPow_branch {q : ℝ} {f ℓ : ℂ × ℂ → ℂ} {V : Set (ℂ × ℂ)} (hV : IsOpen V)
+    (hf : AnalyticOnNhd ℂ f V) (hℓ : AnalyticOnNhd ℂ ℓ V) (hexp : ∀ z ∈ V, exp (ℓ z) = f z)
+    {z : ℂ × ℂ} (hz : z ∈ V) :
+    Tendsto (fun ε => Qop (-1) 1 (regPow q ε f) z) (𝓝[>] 0)
+      (𝓝 ((‖Lop (-1) 1 (fun x => exp (q * ℓ x)) z‖ ^ 2 : ℝ) : ℂ)) := by
   sorry
 
 end RudinDiag

@@ -1,3 +1,8 @@
+/-
+Copyright (c) 2026 Joaquim Ortega. All rights reserved.
+No project-wide license has been specified.
+Authors: Joaquim Ortega
+-/
 import RudinDiag.Basic.Defs
 
 /-!
@@ -20,8 +25,26 @@ namespace RudinDiag
 
 /-- The complete homogeneous symmetric polynomial `h_n(z) = ∑_{|α| = n} z^α`. -/
 def completeHom {d : ℕ} (n : ℕ) (z : Fin d → ℂ) : ℂ :=
-  ∑ α ∈ Finset.univ.filter (fun α : Fin d → Fin (n + 1) => ∑ j, (α j : ℕ) = n),
-    ∏ j, z j ^ (α j : ℕ)
+  ∑ α ∈ Finset.Nat.antidiagonalTuple d n, ∏ j, z j ^ α j
+
+/-- Stars and bars: `#{α ∈ ℕ^d : |α| = n} = binom(n+d-1, n)`. -/
+theorem card_antidiagonalTuple (d n : ℕ) :
+    (Finset.Nat.antidiagonalTuple d n).card = (n + d - 1).choose n := by
+  have h := Finset.card_finsuppAntidiag_nat_eq_choose (s := (Finset.univ : Finset (Fin d))) n
+  rw [Finset.finsuppAntidiag, Finset.card_map, Finset.card_attach,
+    Finset.piAntidiag_univ_fin_eq_antidiagonalTuple] at h
+  rw [h, Finset.card_univ, Fintype.card_fin, add_comm]
+
+/-- The recursion `h_n(z₀, z') = ∑_{k ≤ n} z₀^k h_{n-k}(z')`. -/
+theorem completeHom_cons {d : ℕ} (n : ℕ) (z₀ : ℂ) (z : Fin d → ℂ) :
+    completeHom n (Fin.cons z₀ z : Fin (d + 1) → ℂ) =
+      ∑ k ∈ Finset.range (n + 1), z₀ ^ k * completeHom (n - k) z := by
+  sorry
+
+/-- `h_n(w,…,w) = binom(n+d-1, n) wⁿ`. -/
+theorem completeHom_const {d : ℕ} (n : ℕ) (w : ℂ) :
+    completeHom n (fun _ : Fin d => w) = ((n + d - 1).choose n : ℂ) * w ^ n := by
+  sorry
 
 /-- The expansion `a[z] = ∑ₙ a_{n+d-1} hₙ(z)`, where `a_m = a^{(m)}(0)/m!` are the Taylor
 coefficients of `a` at `0`. -/
@@ -29,6 +52,18 @@ theorem hasSum_divDiff {d : ℕ} (hd : 1 ≤ d) {a : ℂ → ℂ} (ha : Analytic
     {z : Fin d → ℂ} (hz : z ∈ polydisc d) :
     HasSum (fun n => iteratedDeriv (n + d - 1) a 0 / ((n + d - 1)! : ℂ) * completeHom n z)
       (divDiff a z) := by
+  sorry
+
+/-- The expansion for an arbitrary power series of `a` at `0` with radius `≥ 1`. -/
+theorem hasSum_divDiff_of_hasFPowerSeriesOnBall {d : ℕ} (hd : 1 ≤ d) {a : ℂ → ℂ}
+    {P : FormalMultilinearSeries ℂ ℂ ℂ} (ha : HasFPowerSeriesOnBall a P 0 1)
+    {z : Fin d → ℂ} (hz : z ∈ polydisc d) :
+    HasSum (fun n => P.coeff (n + d - 1) * completeHom n z) (divDiff a z) := by
+  sorry
+
+/-- `a[z₁,…,z_d]` is holomorphic on the polydisc (paper, l. 253). -/
+theorem analyticOnNhd_divDiff {d : ℕ} {a : ℂ → ℂ} (ha : AnalyticOnNhd ℂ a unitDisc) :
+    AnalyticOnNhd ℂ (divDiff (d := d) a) (polydisc d) := by
   sorry
 
 /-- For `d = 2` the contour definition agrees with the difference quotient. -/
@@ -60,7 +95,7 @@ theorem analyticOnNhd_divDiff₂ {a : ℂ → ℂ} (ha : AnalyticOnNhd ℂ a uni
 /-- `(z₁ - z₂) a[z₁,z₂] = a(z₁) - a(z₂)`. -/
 theorem sub_mul_divDiff₂ (a : ℂ → ℂ) (z : ℂ × ℂ) :
     (z.1 - z.2) * divDiff₂ a z = a z.1 - a z.2 := by
-  sorry
+  simpa [divDiff₂, smul_eq_mul] using sub_smul_dslope a z.2 z.1
 
 theorem divDiff₂_diag (a : ℂ → ℂ) (w : ℂ) : divDiff₂ a (w, w) = deriv a w := by
   simp [divDiff₂]

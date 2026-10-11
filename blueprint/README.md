@@ -15,7 +15,8 @@ verbatim by `scripts/sync_blueprint.py` — the exact Lean source of the module.
   `∃ R > 1, AnalyticOnNhd ℂ f (ball 0 R)`.
 * Norms are encoded by $p$-th powers in `ℝ≥0∞`: `hardyNormPow₂ p f`, `hardyNormPow d p f`,
   `bergmanNormPow k p g`. Inequalities hold for all holomorphic $f$ (both sides may be
-  $\infty$); equality statements assume $f\in H^p$, i.e. `hardyNormPow … < ⊤`.
+  $\infty$); equality statements carry the paper's finiteness hypothesis ($f\in H^p$, i.e.
+  `hardyNormPow … < ⊤`, or $a'\in A^p$ in Corollary 4.3).
 * Measures: $m$ (`circleMeasure`), $\mu$ (`diskMeasure`), $\mu_k$ (`weightedDiskMeasure k`),
   $\nu_1=m$, $\nu_k=\mu_k$ (`chainMeasure k`), $m_d$ (`torusMeasure d`), $m_2$ (`torusMeasure₂`).
 * Operators: Wirtinger derivatives `wirt`, `wirtBar`, partials `d₁ d₁b d₂ d₂b`; $\mathcal L_{c_1,c_2}$
@@ -46,7 +47,8 @@ verbatim by `scripts/sync_blueprint.py` — the exact Lean source of the module.
 | --- | --- | --- |
 | Theorem 1.1 (`thm:d2`), inequality `eq:mainbound` | `diag_bergman_le_hardy` (for $2\le p$) | 11 |
 | Theorem 1.1, equality | `diag_bergman_eq_hardy_iff`, `ne_zero_of_diag_bergman_eq_hardy`, `exists_log_divDiff₂` | 11 |
-| `eq:2defect`, `eq:p2ext` | proof of Theorem 3.1 with $d=2$ (`rudin_polydisc_eq_iff`) | 09 |
+| `eq:2defect` | no standalone statement: identity (D) in the proof of Theorem 3.1 | 09 |
+| `eq:p2ext` | equality case of `rudin_bidisc_eq_iff` | 09 |
 | Lemma 1.2 (`lem:green2`) | `green_bidisc` (uniform: `green_bidisc_chain`) | 06 |
 | $16\mathcal Qu=\Delta_1\Delta_2(|z_1-z_2|^2u)$ | `sixteen_Qop_eq_lap_lap` | 03 |
 | Lemma 2.1(a) (`lem:green1`) | `green_representation` | 05 |
@@ -65,13 +67,29 @@ verbatim by `scripts/sync_blueprint.py` — the exact Lean source of the module.
 | Lemma 3.5 (`lem:positivityd`) | `positivity_weighted` | 04 |
 | Corollary 4.1 (`cor:nikolskii`) and trigonometric version | `nikolskii`, `nikolskii_trig` | 13 |
 | Corollary 4.2 (`cor:khinchin`), lower bound | `khinchin_lower_bound`, `hardyNormPow_sum_gt`, `hardyNormPow_linear` | 13 |
-| `eq:adjoint`, Corollary 4.3 (`cor:boundary`), Douglas formula | `diagAdjoint_deriv`, `douglas_le`, `douglas_eq_iff`, `douglas_boundary(_eq_iff)`, `douglas_formula` | 13, 08 |
+| `eq:adjoint`, Corollary 4.3 (`cor:boundary`), Douglas formula | `diagAdjoint_deriv`, `douglas_le`, `douglas_eq_iff`, `bergmanNormPow_le_hardyNormPow₂_diagAdjoint` (Hardy-norm form); `douglas_boundary(_eq_iff)` (boundary form, **$a$ holomorphic near $\overline{\mathbb D}$**); `douglas_formula`, `douglas_formula_boundary` | 13, 08 |
+| `𝓛` annihilates `eq:p2ext` (l. 80) | `Lop_divDiff₂` | 13 |
+| Final remark of §4 ($D^*D$ not contractive on $H^p$) | `diagAdjoint_diag_not_contractive` | 13 |
+| Theorem 1.1, audit form with Mathlib primitives | `thm_1_1_le` | 13 |
 
-**Not formalized** (discussion or literature): the ratio for $z_1+z_2$ when $0<p<2$ (cited from
-[BBHOCP2019]); the power trick for $p=2k$; Duren–Shields / Horowitz–Oberlin boundedness for $0<p<\infty$;
-the Remark after Theorem 3.2 (Hermite interpolation); Levin–Lubinsky, Nessel–Wilmes and Stirling
-remarks; `eq:Bpd` and the upper bound in Corollary 4.2 (from [BC2002], [BOCS2023]); the Riesz
-projection remark; the duality equivalence $g\in A^p\iff D^*g\in H^p$; non-contractivity of $D^*D$.
+**Not formalized** (discussion or literature):
+* `eq:boundary` under the sole hypothesis $a'\in A^p$ (needs boundary values of $H^p(\mathbb D^2)$ and
+  the duality $a'\in A^p\Rightarrow D^*a'\in H^p$); it is formalized in Hardy-norm form for every
+  holomorphic $a$ and in boundary form for $a$ holomorphic near $\overline{\mathbb D}$;
+* the ratio for $z_1+z_2$ when $0<p<2$ (cited from [BBHOCP2019]) and the failure of `eq:boundary` for
+  $p<2$; "the norm of $D$ equals 1" (trivial from `diag_bergman_le_hardy` and $f\equiv1$, not stated);
+* the power trick for $p=2k$; Duren–Shields / Horowitz–Oberlin boundedness for $0<p<\infty$;
+* the Remark after Theorem 3.2 (Hermite interpolation);
+* Levin–Lubinsky; Jackson and the Ibragimov–Timan power-trick bound; Instanes' results;
+  Nessel–Wilmes (the box/simplex improvements are derivable from formalized results but not stated);
+* `eq:Bpd`, the sharp Khinchin inequality ([BC2002], [KK2001]), monotonicity of $B_{p,d}$ in $d$ and the
+  CLT limit, hence the upper bound in Corollary 4.2 ([BOCS2023]); the sphere-averaging proof of the
+  lower bound; the Stirling expansions;
+* the Riesz projection remark; the duality equivalence $g\in A^p\iff D^*g\in H^p$; that $D^*$ is the
+  adjoint of $D$ on $A^2$ and $D^*D$ the orthogonal projection onto divided differences; contractivity
+  of $D^*D$ on $H^\infty$;
+* the AI-disclosure claim that Corollary 4.1 is equivalent to `eq:mainbound` for homogeneous
+  polynomials (only the direction used is formalized).
 
 ## Dependency graph (generated from the Lean imports)
 
@@ -103,7 +121,8 @@ graph TD
   Operators --> GreenBidisc
   GreenDisc --> GreenBidisc
   GreenDisc["GreenDisc"]
-  Basic_Defs --> GreenDisc
+  Basic_Measures --> GreenDisc
+  Wirtinger --> GreenDisc
   MainBidisc["MainBidisc"]
   Defect --> MainBidisc
   Rigidity --> MainBidisc
@@ -127,6 +146,7 @@ graph TD
   Rigidity["Rigidity"]
   Operators --> Rigidity
   OneVar --> Rigidity
+  Basic_HolLog --> Rigidity
   RudinPolydisc["RudinPolydisc"]
   Basic_HardyBergman --> RudinPolydisc
   DividedDifference --> RudinPolydisc
