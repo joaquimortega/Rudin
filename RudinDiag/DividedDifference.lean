@@ -1,0 +1,69 @@
+import RudinDiag.Basic.Defs
+
+/-!
+# Divided differences
+
+Properties of `a[z₁,…,z_d]` (`eq:dd`): agreement with `(a(z₁)-a(z₂))/(z₁-z₂)` for `d = 2`,
+the diagonal value `a^{(d-1)}/(d-1)!`, the divided differences of monomials
+(complete homogeneous symmetric polynomials), analyticity of `a[z₁,z₂]` on the bidisc, and
+`D* a' = a[z₁,z₂]`.
+
+Blueprint: `blueprint/modules/08-divided-differences.md`.
+-/
+
+noncomputable section
+
+open Complex Set Filter Topology Metric
+open scoped BigOperators Nat
+
+namespace RudinDiag
+
+/-- The complete homogeneous symmetric polynomial `h_n(z) = ∑_{|α| = n} z^α`. -/
+def completeHom {d : ℕ} (n : ℕ) (z : Fin d → ℂ) : ℂ :=
+  ∑ α ∈ Finset.univ.filter (fun α : Fin d → Fin (n + 1) => ∑ j, (α j : ℕ) = n),
+    ∏ j, z j ^ (α j : ℕ)
+
+/-- For `d = 2` the contour definition agrees with the difference quotient. -/
+theorem divDiff_fin_two {a : ℂ → ℂ} (ha : AnalyticOnNhd ℂ a unitDisc) {z : Fin 2 → ℂ}
+    (hz : z ∈ polydisc 2) : divDiff a z = divDiff₂ a (z 0, z 1) := by
+  sorry
+
+/-- `a[w,…,w] = a^{(d-1)}(w)/(d-1)!`. -/
+theorem divDiff_diag {d : ℕ} (hd : 1 ≤ d) {a : ℂ → ℂ} (ha : AnalyticOnNhd ℂ a unitDisc)
+    {w : ℂ} (hw : w ∈ unitDisc) :
+    divDiff a (fun _ : Fin d => w) = iteratedDeriv (d - 1) a w / ((d - 1)! : ℂ) := by
+  sorry
+
+/-- The divided difference of the monomial `w^{n+d-1}` is `h_n`. -/
+theorem divDiff_monomial {d : ℕ} (hd : 1 ≤ d) (n : ℕ) {z : Fin d → ℂ} (hz : z ∈ polydisc d) :
+    divDiff (fun w => w ^ (n + d - 1)) z = completeHom n z := by
+  sorry
+
+/-- Divided differences are symmetric. -/
+theorem divDiff_perm {d : ℕ} (a : ℂ → ℂ) (σ : Equiv.Perm (Fin d)) (z : Fin d → ℂ) :
+    divDiff a (z ∘ σ) = divDiff a z := by
+  sorry
+
+/-- `a[z₁,z₂]` is holomorphic on the bidisc. -/
+theorem analyticOnNhd_divDiff₂ {a : ℂ → ℂ} (ha : AnalyticOnNhd ℂ a unitDisc) :
+    AnalyticOnNhd ℂ (divDiff₂ a) bidisc := by
+  sorry
+
+/-- `(z₁ - z₂) a[z₁,z₂] = a(z₁) - a(z₂)`. -/
+theorem sub_mul_divDiff₂ (a : ℂ → ℂ) (z : ℂ × ℂ) :
+    (z.1 - z.2) * divDiff₂ a z = a z.1 - a z.2 := by
+  sorry
+
+theorem divDiff₂_diag (a : ℂ → ℂ) (w : ℂ) : divDiff₂ a (w, w) = deriv a w := by
+  simp [divDiff₂]
+
+/-- `D* a' = a[z₁,z₂]` on the bidisc (`eq:adjoint`). -/
+theorem diagAdjoint_deriv {a : ℂ → ℂ} (ha : AnalyticOnNhd ℂ a unitDisc) {z : ℂ × ℂ}
+    (hz : z ∈ bidisc) : diagAdjoint (deriv a) z = divDiff₂ a z := by
+  sorry
+
+/-- `D D* g = g`. -/
+theorem diagAdjoint_diag (g : ℂ → ℂ) (w : ℂ) : diagAdjoint g (w, w) = g w := by
+  sorry
+
+end RudinDiag
