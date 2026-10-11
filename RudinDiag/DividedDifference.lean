@@ -23,6 +23,14 @@ def completeHom {d : ℕ} (n : ℕ) (z : Fin d → ℂ) : ℂ :=
   ∑ α ∈ Finset.univ.filter (fun α : Fin d → Fin (n + 1) => ∑ j, (α j : ℕ) = n),
     ∏ j, z j ^ (α j : ℕ)
 
+/-- The expansion `a[z] = ∑ₙ a_{n+d-1} hₙ(z)`, where `a_m = a^{(m)}(0)/m!` are the Taylor
+coefficients of `a` at `0`. -/
+theorem hasSum_divDiff {d : ℕ} (hd : 1 ≤ d) {a : ℂ → ℂ} (ha : AnalyticOnNhd ℂ a unitDisc)
+    {z : Fin d → ℂ} (hz : z ∈ polydisc d) :
+    HasSum (fun n => iteratedDeriv (n + d - 1) a 0 / ((n + d - 1)! : ℂ) * completeHom n z)
+      (divDiff a z) := by
+  sorry
+
 /-- For `d = 2` the contour definition agrees with the difference quotient. -/
 theorem divDiff_fin_two {a : ℂ → ℂ} (ha : AnalyticOnNhd ℂ a unitDisc) {z : Fin 2 → ℂ}
     (hz : z ∈ polydisc 2) : divDiff a z = divDiff₂ a (z 0, z 1) := by
