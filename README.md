@@ -1,4 +1,4 @@
-# RudinDiag: contractivity of Rudin's diagonal restriction operator, formalized in Lean
+# Contractivity of Rudin's diagonal restriction operator, formalized in Lean
 
 A Lean 4 / Mathlib formalization of
 
