@@ -35,7 +35,7 @@ sources:
       Corollaries 4.1, 4.2 (lower bound), 4.3; eq:binom, eq:dd, eq:adjoint, eq:chain
     relationship: "formalizes"
     note: >-
-      Manuscript snapshot of 2026-10-11 copied to paper/. One of the authors (J. Ortega-Cerdà)
+      Manuscript snapshot of 2026-10-11, not in the repository; the paper is arXiv:2610.16227. One of the authors (J. Ortega-Cerdà)
       directed the formalization. The notebook lists every gap, clarification and
       simplification found in the source (notebook/formalization-notebook.md).
     author_endorsement: "participated"

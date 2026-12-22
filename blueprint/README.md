@@ -1,6 +1,7 @@
 # Blueprint: *Contractivity of Rudin's diagonal restriction operator for $H^p$ of the polydisc*
 
-Source: [`paper/rudinfinal.tex`](../paper/rudinfinal.tex)
+Source: `rudinfinal.tex`, the authors' manuscript of 11 October 2026, not in the repository; the paper is
+[arXiv:2610.16227](https://arxiv.org/abs/2610.16227)
 (SHA-256 `0c1139e0365ea6a339dcd22c705d0660681f0f605d2887f56a0be9732af5f5f4`).
 
 **Implementation status: complete.** Every statement of every module is proved; see

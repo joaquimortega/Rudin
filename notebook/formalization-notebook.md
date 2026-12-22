@@ -1,7 +1,7 @@
 # Formalization notebook
 
 Mistakes, gaps, clarifications and possible simplifications found in
-[`paper/rudinfinal.tex`](../paper/rudinfinal.tex) (SHA-256 `0c1139e0…5f4`) while preparing and
+the manuscript `rudinfinal.tex` (not in the repository; SHA-256 `0c1139e0…5f4`) while preparing and
 implementing the Lean formalization. Line numbers refer to that file.
 
 Each entry has a **type**:

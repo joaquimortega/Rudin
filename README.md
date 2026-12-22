@@ -4,7 +4,8 @@ A Lean 4 / Mathlib formalization of
 
 > O. F. Brevig, J. Gómez-Serrano, J. Ortega-Cerdà, K. Seip,
 > *Contractivity of Rudin's diagonal restriction operator for `H^p` of the polydisc*
-> (source: [`paper/rudinfinal.tex`](paper/rudinfinal.tex), SHA-256 `0c1139e0…5f4`).
+> ([arXiv:2610.16227](https://arxiv.org/abs/2610.16227); the source used here is the authors' manuscript
+> `rudinfinal.tex` of 11 October 2026, SHA-256 `0c1139e0…5f4`, which is not in the repository).
 
 **Status: complete.** Every numbered result of the paper is formalized and proved, with no
 `sorry`. This covers Theorems 1.1, 2.2, 3.1 and 3.2, Lemmas 1.2, 2.1, 2.3, 2.4, 2.5, 3.3, 3.4
