@@ -113,7 +113,9 @@ Copyright (c) 2026 Joaquim Ortega. All rights reserved.
 No project-wide license has been specified.
 Authors: Joaquim Ortega
 -/
-import RudinDiag.Basic.Defs
+module
+
+public import RudinDiag.Basic.Defs
 
 /-!
 # A one-variable rigidity statement (Lemma 2.4)
@@ -129,7 +131,7 @@ so the bracket vanishes at `w₀`, which forces `a = b = 0`.
 Blueprint: `blueprint/modules/07-rigidity.md`.
 -/
 
-noncomputable section
+public noncomputable section
 
 open Complex Set Filter Topology
 
@@ -163,8 +165,8 @@ private lemma onevar_local {κ : ℝ} (hκ : 0 < κ) {φ ψ : ℂ → ℂ} {w₀
     (hφ0 : ¬∀ᶠ w in 𝓝 w₀, φ w = 0) (hψ0 : ¬∀ᶠ w in 𝓝 w₀, ψ w = 0)
     (h : ∀ᶠ w in 𝓝 w₀, φ w * deriv ψ w + κ * deriv φ w * ψ w = 0) :
     φ w₀ * ψ w₀ ≠ 0 := by
-  obtain ⟨a, g₁, hg₁, hg₁0, hφg⟩ := hφ.exists_eventuallyEq_pow_smul_nonzero_iff.2 hφ0
-  obtain ⟨b, g₂, hg₂, hg₂0, hψg⟩ := hψ.exists_eventuallyEq_pow_smul_nonzero_iff.2 hψ0
+  obtain ⟨a, g₁, hg₁, hg₁0, hφg⟩ := hφ.exists_eventuallyEq_pow_smul_ne_zero_iff.2 hφ0
+  obtain ⟨b, g₂, hg₂, hg₂0, hψg⟩ := hψ.exists_eventuallyEq_pow_smul_ne_zero_iff.2 hψ0
   simp only [smul_eq_mul] at hφg hψg
   -- the bracket of the factorization
   set B : ℂ → ℂ := fun w => ((b : ℂ) + κ * a) * (g₁ w * g₂ w) +
@@ -240,9 +242,11 @@ Copyright (c) 2026 Joaquim Ortega. All rights reserved.
 No project-wide license has been specified.
 Authors: Joaquim Ortega
 -/
-import RudinDiag.Operators
-import RudinDiag.OneVar
-import RudinDiag.Basic.HolLog
+module
+
+public import RudinDiag.Operators
+public import RudinDiag.OneVar
+public import RudinDiag.Basic.HolLog
 
 /-!
 # Rigidity (Lemma 2.5)
@@ -265,7 +269,7 @@ replaced by a minimum-modulus argument (`not_isolated_zero`).
 Blueprint: `blueprint/modules/07-rigidity.md`.
 -/
 
-noncomputable section
+public noncomputable section
 
 open Complex Set Filter Topology Metric
 

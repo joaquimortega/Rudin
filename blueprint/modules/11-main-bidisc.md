@@ -103,12 +103,14 @@ Copyright (c) 2026 Joaquim Ortega. All rights reserved.
 No project-wide license has been specified.
 Authors: Joaquim Ortega
 -/
-import RudinDiag.Defect
-import RudinDiag.Rigidity
-import RudinDiag.RudinPolydisc
-import RudinDiag.Basic.HardyBergman
-import RudinDiag.Basic.HolLog
-import RudinDiag.Basic.Area
+module
+
+public import RudinDiag.Defect
+public import RudinDiag.Rigidity
+public import RudinDiag.RudinPolydisc
+public import RudinDiag.Basic.HardyBergman
+public import RudinDiag.Basic.HolLog
+public import RudinDiag.Basic.Area
 
 /-!
 # Theorem 1.1: contractivity of `D : H^p(𝔻²) → A^p(𝔻)` for `p ≥ 2`, and its extremals
@@ -128,7 +130,7 @@ Blueprint: `blueprint/modules/11-main-bidisc.md`.
   and the equality cases of Rudin's Theorem 2.2 (`rudin_bidisc_eq_iff`).
 -/
 
-noncomputable section
+public noncomputable section
 
 open MeasureTheory Complex Metric Set Filter Topology
 open scoped ENNReal ComplexConjugate
@@ -186,7 +188,7 @@ private lemma aemeasurable_dilation_torus {f : ℂ × ℂ → ℂ} (hf : Analyti
     {r : ℝ} (hr : r ∈ Ioo (0 : ℝ) 1) (p : ℝ) :
     AEMeasurable (fun z => ‖f (r • z)‖ₑ ^ p) torusMeasure₂ := by
   refine aemeasurable_torusMeasure₂_of_continuousOn isOpen_ball (fun z h₁ h₂ => ?_)
-    ((ENNReal.continuous_rpow_const.comp continuous_enorm).comp_continuousOn
+    ((ENNReal.continuous_rpow_const.comp continuous_eNorm).comp_continuousOn
       (analyticOnNhd_dilation hf hr).continuousOn)
   rw [mem_ball_zero_iff, Prod.norm_def, h₁, h₂, max_self]
   exact (one_lt_inv₀ hr.1).2 hr.2
@@ -258,7 +260,8 @@ theorem diag_bergman_le_hardy {p : ℝ} (hp : 2 ≤ p) {f : ℂ × ℂ → ℂ}
       = ∫⁻ w, ‖(fun z => f (r • z)) (w, w)‖ₑ ^ p ∂weightedDiskMeasure 2 := by
         simp only [dilation_diag]
     _ ≤ ∫⁻ ζ, ∫⁻ w, ‖(fun z => f (r • z)) (w, ζ)‖ₑ ^ p ∂chainMeasure (2 - 1)
-          ∂circleMeasure := step_le le_rfl hp (exists_dilation hf hr)
+          ∂circleMeasure :=
+          step_le (k := 2) (g := fun z => f (r • z)) le_rfl hp (exists_dilation hf hr)
     _ = ∫⁻ z, ‖f (r • z)‖ₑ ^ p ∂torusMeasure₂ := by
         rw [show (2 : ℕ) - 1 = 1 from rfl, chainMeasure_one,
           lintegral_torusMeasure₂ (aemeasurable_dilation_torus hf hr p)]
@@ -341,7 +344,7 @@ private lemma tendsto_defectIntegrand {p : ℝ} {f : ℂ × ℂ → ℂ} (hf : A
     (hf1.eventually_ne (by simpa using h0)).filter_mono nhdsWithin_le_nhds
   filter_upwards [hne, Ioo_mem_nhdsLT zero_lt_one] with r hr0 hr
   have hrz : r • z ∈ bidisc := smul_mem_bidisc_of_le hr (mem_ball_zero_iff.1 hz).le
-  simp only [defectIntegrand, defectDensity, if_neg hr0, hq_dilation (hf _ hrz), ψ, q]
+  simp only [defectIntegrand, defectDensity, ite_eq_right hr0, hq_dilation (hf _ hrz), ψ, q]
 
 /-- For an extremal, the defect integral of `f` itself vanishes (Fatou's lemma in `r`). -/
 private lemma lintegral_defectIntegrand_eq_zero {p : ℝ} (hp : 2 ≤ p) {f : ℂ × ℂ → ℂ}
@@ -353,16 +356,16 @@ private lemma lintegral_defectIntegrand_eq_zero {p : ℝ} (hp : 2 ≤ p) {f : �
     if r ∈ Ioo (0 : ℝ) 1 then defectIntegrand p (fun x => f (r • x)) else 0
   have hFr : ∀ᶠ r in 𝓝[<] (1 : ℝ), F r = defectIntegrand p (fun x => f (r • x)) := by
     filter_upwards [Ioo_mem_nhdsLT zero_lt_one] with r hr
-    simp only [F, if_pos hr]
+    simp only [F, ite_eq_left hr]
   have hmeas : ∀ r, AEMeasurable (F r) ν := by
     intro r
     by_cases hr : r ∈ Ioo (0 : ℝ) 1
-    · simp only [F, if_pos hr]
+    · simp only [F, ite_eq_left hr]
       have hg := (analyticOnNhd_dilation hf hr).mono
         (ball_subset_ball ((one_lt_inv₀ hr.1).2 hr.2).le)
       exact aemeasurable_defectIntegrand p hg.continuousOn
         (analyticOnNhd_hq isOpen_ball hg).continuousOn
-    · simp only [F, if_neg hr]
+    · simp only [F, ite_eq_right hr]
       exact aemeasurable_const
   have hpt : ∀ᵐ z ∂ν, defectIntegrand p f z ≤ liminf (fun r => F r z) (𝓝[<] 1) := by
     filter_upwards [ae_diskMeasure_prod_mem] with z hz
@@ -433,7 +436,7 @@ private lemma hq_eq_zero_of_defect {p : ℝ} (hp : 2 < p) {f : ℂ × ℂ → �
     by_cases hzU : z ∈ U
     · obtain ⟨-, hfz, hφz⟩ := hUp z hzU
       rw [indicator_of_mem hzU]
-      simp only [defectIntegrand, defectDensity, if_neg hfz]
+      simp only [defectIntegrand, defectDensity, ite_eq_right hfz]
       exact ENNReal.ofReal_le_ofReal hφz.le
     · rw [indicator_of_notMem hzU]
       exact zero_le

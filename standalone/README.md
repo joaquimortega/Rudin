@@ -19,36 +19,23 @@ every inlined source and of the outputs.
 [Comparator](https://github.com/leanprover/comparator) checks, for each listed theorem, that
 the solution states exactly the same proposition as the challenge (including the transitive
 closure of definitions), that it uses only the permitted axioms, and that the Lean kernel
-accepts its proof (replayed from a `lean4export` export).
+accepts its proof (replayed from an export of the environment).
 
 ## Tools
 
-Lean `v4.33.0`, Mathlib `v4.33.0` (`db584cd6`).
+Lean `v4.37.0-rc2`, Mathlib `a7bad5ae`. Comparator is the one distributed with this toolchain
+(`lake comparator`). It runs on Linux and needs `bubblewrap`.
 
-* Comparator: official repository, commit
-  [`c0c5a52`](https://github.com/leanprover/comparator/tree/c0c5a52d2aff92b457c3e5ed4a68c1ebc5795809).
-  This is the last commit on the Lean `v4.33.0` toolchain; it already passes `--` to Landrun.
-* `lean4export`: commit `15f6055e299ad5b89345e533cc2192f4cc00f659` (pinned by Comparator's
-  manifest).
-* Landrun `0.1.18`.
-
-Build them once (requires Git, Go, elan/Lake and network access):
-
-```sh
-mkdir -p .local
-git clone https://github.com/leanprover/comparator .local/comparator
-git -C .local/comparator checkout --detach c0c5a52d2aff92b457c3e5ed4a68c1ebc5795809
-(cd .local/comparator && lake build comparator && cd .lake/packages/lean4export && lake build)
-git clone https://github.com/Zouuup/landrun .local/landrun
-(cd .local/landrun && go build -o landrun ./cmd/landrun)
-```
-
-Run (Linux with Landlock and a user systemd session):
+Run (with a user systemd session, which the script uses to cap the memory at 12 GB; it waits
+until 14 GB are available):
 
 ```sh
 python3 scripts/export/build_standalone.py
 bash scripts/export/run_comparator.sh
 ```
+
+[`../scripts/export/bwrap-pkgs`](../scripts/export/bwrap-pkgs) calls `/usr/bin/bwrap` and also
+makes readable, inside the sandbox, the packages that are symbolic links in `.lake/packages`.
 
 A successful run ends with `Lean default kernel accepts the solution` and
 `Your solution is okay!`.

@@ -115,7 +115,9 @@ Copyright (c) 2026 Joaquim Ortega. All rights reserved.
 No project-wide license has been specified.
 Authors: Joaquim Ortega
 -/
-import RudinDiag.MainBidisc
+module
+
+public import RudinDiag.MainBidisc
 
 /-!
 # Corollary 4.1: a sharp Nikolskii-type estimate for polynomials
@@ -128,7 +130,7 @@ For `2 < p` and a polynomial `P` of degree at most `n`,
 Blueprint: `blueprint/modules/13-applications.md`.
 -/
 
-noncomputable section
+public noncomputable section
 
 open MeasureTheory Complex Metric Set
 open scoped ENNReal
@@ -173,18 +175,18 @@ private theorem lintegral_nikHom {P : Polynomial ℂ} {n : ℕ} (hP : P.natDegre
   have hPc : Continuous fun ξ => P.eval ξ := P.continuous
   have hmeas : Measurable fun z => ‖nikHom P n ζ z‖ₑ ^ p := by
     have : Continuous (nikHom P n ζ) := by unfold nikHom; fun_prop
-    exact (this.measurable.enorm).pow_const _
+    exact (this.measurable.eNorm).pow_const _
   rw [lintegral_torusMeasure₂ hmeas.aemeasurable]
   have hin : ∀ᵐ ξ ∂circleMeasure, ∫⁻ w, ‖nikHom P n ζ (w, ξ)‖ₑ ^ p ∂circleMeasure =
       ∫⁻ ξ, ‖P.eval ξ‖ₑ ^ p ∂circleMeasure := by
     filter_upwards [ae_circleMeasure_norm_eq_one] with ξ hξ
     have hξ0 : ξ ≠ 0 := by rintro rfl; simp at hξ
     have hc : ‖ζ * ξ⁻¹‖ = 1 := by rw [norm_mul, norm_inv, hζ, hξ]; norm_num
-    have hm : Measurable fun w => ‖P.eval w‖ₑ ^ p := (hPc.measurable.enorm).pow_const _
+    have hm : Measurable fun w => ‖P.eval w‖ₑ ^ p := (hPc.measurable.eNorm).pow_const _
     calc ∫⁻ w, ‖nikHom P n ζ (w, ξ)‖ₑ ^ p ∂circleMeasure
         = ∫⁻ w, ‖P.eval (ζ * ξ⁻¹ * w)‖ₑ ^ p ∂circleMeasure := by
           refine lintegral_congr fun w => ?_
-          rw [nikHom_slice hP ζ hξ0, enorm_mul, enorm_pow, ← ofReal_norm, hξ]
+          rw [nikHom_slice hP ζ hξ0, eNorm_mul, eNorm_pow, ← ofReal_norm, hξ]
           simp
       _ = ∫⁻ w, ‖P.eval w‖ₑ ^ p ∂(circleMeasure.map fun w => ζ * ξ⁻¹ * w) :=
           (lintegral_map hm (measurable_const_mul _)).symm
@@ -208,9 +210,9 @@ private theorem bergmanNormPow_nikHom {p : ℝ} (hp : 0 ≤ p) {n : ℕ} {P : Po
     ring
   rw [hG, show 2 * ((n : ℝ) * p / 2) = n * p by ring] at hbin
   unfold bergmanNormPow
-  simp_rw [diag₂_nikHom hP, enorm_mul, ENNReal.mul_rpow_of_nonneg _ _ hp, enorm_pow,
+  simp_rw [diag₂_nikHom hP, eNorm_mul, ENNReal.mul_rpow_of_nonneg _ _ hp, eNorm_pow,
     ← ENNReal.rpow_natCast, ← ENNReal.rpow_mul]
-  rw [lintegral_const_mul' _ _ (ENNReal.rpow_ne_top_of_nonneg hp enorm_ne_top)]
+  rw [lintegral_const_mul' _ _ (ENNReal.rpow_ne_top_of_nonneg hp eNorm_ne_top)]
   rw [hbin]
 
 /-- `∫_𝕋 |P|^p dm < ∞`. -/
@@ -296,7 +298,9 @@ Copyright (c) 2026 Joaquim Ortega. All rights reserved.
 No project-wide license has been specified.
 Authors: Joaquim Ortega
 -/
-import RudinDiag.Polydisc
+module
+
+public import RudinDiag.Polydisc
 
 /-!
 # Corollary 4.2: a lower bound in Khinchin's inequality for Steinhaus variables
@@ -309,7 +313,7 @@ bound `d^{p/2} Γ(d) Γ(1+p/2)/Γ(d+p/2) < B_{p,d}^p` of Corollary 4.2.  The upp
 Blueprint: `blueprint/modules/13-applications.md`.
 -/
 
-noncomputable section
+@[expose] public noncomputable section
 
 open MeasureTheory Complex Metric Set Topology
 open scoped ENNReal
@@ -333,8 +337,8 @@ theorem hardyNormPow_linear {d : ℕ} {p : ℝ} (hp : 0 < p) (a : Fin d → ℂ)
       refine Finset.sum_congr rfl fun j _ => ?_
       rw [Pi.smul_apply, Complex.real_smul]
       ring
-    simp_rw [hlin, enorm_mul, ENNReal.mul_rpow_of_nonneg _ _ hp.le]
-    exact lintegral_const_mul' _ _ (ENNReal.rpow_ne_top_of_nonneg hp.le enorm_ne_top)
+    simp_rw [hlin, eNorm_mul, ENNReal.mul_rpow_of_nonneg _ _ hp.le]
+    exact lintegral_const_mul' _ _ (ENNReal.rpow_ne_top_of_nonneg hp.le eNorm_ne_top)
   unfold hardyNormPow
   simp_rw [hr]
   refine le_antisymm (iSup₂_le fun r hr => ?_) ?_
@@ -345,10 +349,10 @@ theorem hardyNormPow_linear {d : ℕ} {p : ℝ} (hp : 0 < p) (a : Fin d → ℂ)
     calc ‖(r : ℂ)‖ₑ ^ p * I ≤ 1 * I := by gcongr
       _ = I := one_mul I
   · have hc : Continuous fun r : ℝ => ‖(r : ℂ)‖ₑ ^ p :=
-      ENNReal.continuous_rpow_const.comp (continuous_enorm.comp Complex.continuous_ofReal)
+      ENNReal.continuous_rpow_const.comp (continuous_eNorm.comp Complex.continuous_ofReal)
     have ht : Filter.Tendsto (fun r : ℝ => ‖(r : ℂ)‖ₑ ^ p * I) (𝓝[<] 1) (𝓝 I) := by
       have h0 := (hc.tendsto 1).mono_left (nhdsWithin_le_nhds (s := Iio 1))
-      simp only [Complex.ofReal_one, enorm_one, ENNReal.one_rpow] at h0
+      simp only [Complex.ofReal_one, eNorm_one, ENNReal.one_rpow] at h0
       simpa using ENNReal.Tendsto.mul_const h0 (Or.inl one_ne_zero)
     refine le_of_tendsto ht ?_
     filter_upwards [Ioo_mem_nhdsLT zero_lt_one] with r hr
@@ -369,8 +373,8 @@ theorem hardyNormPow_sum_gt {p : ℝ} (hp : 2 < p) {d : ℕ} (hd : 2 ≤ d) :
     rw [show 2 * (p / 2) = p by ring] at hbin
     have hdiag : ∀ w, diag f w = (d : ℂ) * w := fun w => by simp [hfdef, diag]
     unfold bergmanNormPow
-    simp_rw [hdiag, enorm_mul, ENNReal.mul_rpow_of_nonneg _ _ hp0.le]
-    rw [lintegral_const_mul' _ _ (ENNReal.rpow_ne_top_of_nonneg hp0.le enorm_ne_top), hbin,
+    simp_rw [hdiag, eNorm_mul, ENNReal.mul_rpow_of_nonneg _ _ hp0.le]
+    rw [lintegral_const_mul' _ _ (ENNReal.rpow_ne_top_of_nonneg hp0.le eNorm_ne_top), hbin,
       ← ofReal_norm, Complex.norm_natCast, ENNReal.ofReal_rpow_of_nonneg (Nat.cast_nonneg d)
         hp0.le, ← ENNReal.ofReal_mul (by positivity)]
     congr 1
@@ -460,7 +464,9 @@ Copyright (c) 2026 Joaquim Ortega. All rights reserved.
 No project-wide license has been specified.
 Authors: Joaquim Ortega
 -/
-import RudinDiag.MainBidisc
+module
+
+public import RudinDiag.MainBidisc
 
 /-!
 # Corollary 4.3: an `L^p` Douglas inequality
@@ -476,7 +482,7 @@ elementary.  The form for every `a` with `a' ∈ A^p`, with radial limits, is in
 Blueprint: `blueprint/modules/13-applications.md`.
 -/
 
-noncomputable section
+public noncomputable section
 
 open MeasureTheory Complex Metric Set Filter Topology
 open scoped ENNReal
@@ -975,12 +981,14 @@ Copyright (c) 2026 Joaquim Ortega. All rights reserved.
 No project-wide license has been specified.
 Authors: Joaquim Ortega
 -/
-import RudinDiag.Polydisc
-import RudinDiag.Applications.Nikolskii
-import RudinDiag.Applications.Khinchin
-import RudinDiag.Applications.Douglas
-import RudinDiag.Applications.KhinchinUpper
-import RudinDiag.Applications.DouglasBoundary
+module
+
+public import RudinDiag.Polydisc
+public import RudinDiag.Applications.Nikolskii
+public import RudinDiag.Applications.Khinchin
+public import RudinDiag.Applications.Douglas
+public import RudinDiag.Applications.KhinchinUpper
+public import RudinDiag.Applications.DouglasBoundary
 
 /-!
 # Main results, indexed by the numbering of `paper/rudinfinal.tex`
@@ -1033,6 +1041,8 @@ The `example`s below check at compile time that every declaration of the table e
 
 Blueprint: `blueprint/README.md`.
 -/
+
+public section
 
 open MeasureTheory
 

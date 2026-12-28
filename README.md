@@ -16,8 +16,10 @@ standard linter set. Official [Comparator](https://github.com/leanprover/compara
 self-contained solution file against the statement file
 ([`standalone/`](standalone/README.md)).
 
-* Toolchain: Lean `v4.33.0`, Mathlib tag `v4.33.0` (`db584cd6`).
-* Size: 32 Lean files, about 14,100 lines, 687 public and 269 private theorems.
+* Toolchain: Lean `v4.37.0-rc2`, Mathlib commit `a7bad5ae`. The library uses the Lean module system.
+  It was written on Lean `v4.33.0` and then ported
+  ([`reviews/port-lean-4.37.md`](reviews/port-lean-4.37.md)).
+* Size: 32 Lean files, about 14,300 lines, 687 public and 269 private theorems.
 
 ## Where to look
 
@@ -75,7 +77,8 @@ lake build                             # warningAsError, Mathlib standard linter
 lake env lean scripts/AxiomAudit.lean  # every RudinDiag declaration: only the 3 standard axioms
 python3 scripts/sync_blueprint.py --check
 python3 scripts/export/build_standalone.py --check
-bash scripts/export/run_comparator.sh  # needs the tools of standalone/README.md
+python3 scripts/compare_statements.py  # public statements against the branch main
+bash scripts/export/run_comparator.sh  # lake comparator; see standalone/README.md
 ```
 
 `scripts/check_file.sh RudinDiag/Foo.lean` elaborates one module with the project's linter options.

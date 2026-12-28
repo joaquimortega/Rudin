@@ -288,7 +288,9 @@ Copyright (c) 2026 Joaquim Ortega. All rights reserved.
 No project-wide license has been specified.
 Authors: Joaquim Ortega
 -/
-import Mathlib
+module
+
+public import Mathlib
 
 /-!
 # Basic definitions
@@ -303,7 +305,7 @@ statements make sense without a priori finiteness assumptions.
 Blueprint: `blueprint/modules/01-basic.md`.
 -/
 
-noncomputable section
+@[expose] public noncomputable section
 
 open MeasureTheory Complex Metric Set Filter Topology
 open scoped ENNReal NNReal Real ComplexConjugate
@@ -407,7 +409,9 @@ Copyright (c) 2026 Joaquim Ortega. All rights reserved.
 No project-wide license has been specified.
 Authors: Joaquim Ortega
 -/
-import RudinDiag.Basic.Defs
+module
+
+public import RudinDiag.Basic.Defs
 
 /-!
 # Basic properties of the measures `m`, `μ`, `μ_k`, `ν_k`, `m_d`
@@ -419,7 +423,7 @@ Probability, support, the link with Mathlib's `Real.circleAverage`, polar coordi
 Blueprint: `blueprint/modules/01-basic.md`.
 -/
 
-noncomputable section
+@[expose] public noncomputable section
 
 open MeasureTheory Complex Metric Set Filter Topology
 open scoped ENNReal NNReal Real
@@ -428,7 +432,7 @@ namespace RudinDiag
 
 instance isProbabilityMeasure_circleMeasure : IsProbabilityMeasure circleMeasure := by
   constructor
-  rw [circleMeasure, Measure.smul_apply, Measure.map_apply (continuous_circleMap 0 1).measurable
+  rw [circleMeasure, smul_apply, Measure.map_apply (continuous_circleMap 0 1).measurable
     MeasurableSet.univ]
   simp only [preimage_univ, Measure.restrict_apply MeasurableSet.univ, univ_inter,
     Real.volume_Ioc, sub_zero, smul_eq_mul]
@@ -436,7 +440,7 @@ instance isProbabilityMeasure_circleMeasure : IsProbabilityMeasure circleMeasure
 
 instance isProbabilityMeasure_diskMeasure : IsProbabilityMeasure diskMeasure := by
   constructor
-  rw [diskMeasure, Measure.smul_apply, Measure.restrict_apply MeasurableSet.univ, univ_inter,
+  rw [diskMeasure, smul_apply, Measure.restrict_apply MeasurableSet.univ, univ_inter,
     Complex.volume_ball]
   simp only [ENNReal.ofReal_one, one_pow, one_mul, smul_eq_mul]
   rw [← ENNReal.ofReal_coe_nnreal, NNReal.coe_real_pi]
@@ -483,7 +487,7 @@ theorem chainMeasure_one : chainMeasure 1 = circleMeasure := by
   simp [chainMeasure]
 
 theorem chainMeasure_of_two_le {k : ℕ} (hk : 2 ≤ k) : chainMeasure k = weightedDiskMeasure k := by
-  rw [chainMeasure, if_neg (by omega)]
+  rw [chainMeasure, ite_eq_right (by omega)]
 
 /-- `m` is concentrated on the unit circle. -/
 theorem ae_circleMeasure_norm_eq_one : ∀ᵐ ζ ∂circleMeasure, ‖ζ‖ = 1 := by
@@ -497,7 +501,7 @@ theorem ae_circleMeasure_norm_eq_one : ∀ᵐ ζ ∂circleMeasure, ‖ζ‖ = 1 
 instance nullSingletonClass_circleMeasure : NullSingletonClass circleMeasure := by
   constructor
   intro x
-  rw [circleMeasure, Measure.smul_apply, Measure.map_apply (continuous_circleMap 0 1).measurable
+  rw [circleMeasure, smul_apply, Measure.map_apply (continuous_circleMap 0 1).measurable
     (measurableSet_singleton x), Measure.restrict_apply' measurableSet_Ioc, smul_eq_mul]
   have : (circleMap 0 1 ⁻¹' {x} ∩ Ioc 0 (2 * π)).Subsingleton := by
     intro a ha b hb
@@ -670,7 +674,7 @@ theorem diskMeasure_prod_pos_of_isOpen {U : Set (ℂ × ℂ)} (hU : IsOpen U) (h
   rw [Measure.prod_prod]
   have key : ∀ w ∈ unitDisc, 0 < diskMeasure (ball w ε) := by
     intro w hw
-    rw [diskMeasure, Measure.smul_apply, Measure.restrict_apply measurableSet_ball, smul_eq_mul]
+    rw [diskMeasure, smul_apply, Measure.restrict_apply measurableSet_ball, smul_eq_mul]
     refine ENNReal.mul_pos (ENNReal.inv_ne_zero.2 ENNReal.ofReal_ne_top) (ne_of_gt ?_)
     exact (isOpen_ball.inter isOpen_ball).measure_pos volume ⟨w, mem_ball_self hε, hw⟩
   exact ENNReal.mul_pos (key z₁ (mem_ball_zero_iff.2 hz.1)).ne'
@@ -795,7 +799,7 @@ theorem lintegral_torusMeasure_succ {n : ℕ} {f : (Fin (n + 1) → ℂ) → ℝ
     hf.comp_quasiMeasurePreserving e'.quasiMeasurePreserving
   rw [lintegral_prod_symm _ hf']
   congr 1; ext ζ; congr 1; ext w
-  simp [MeasurableEquiv.piFinSuccAbove_symm_apply]; rfl
+  simp [MeasurableEquiv.piFinSuccAbove_symm_apply]
 
 theorem lintegral_torusMeasure₂ {f : ℂ × ℂ → ℝ≥0∞} (hf : AEMeasurable f torusMeasure₂) :
     ∫⁻ z, f z ∂torusMeasure₂ = ∫⁻ ζ, ∫⁻ w, f (w, ζ) ∂circleMeasure ∂circleMeasure :=
@@ -852,7 +856,7 @@ theorem lintegral_enorm_rpow_weightedDiskMeasure {d : ℕ} (hd : 2 ≤ d) {s : �
   set g : ℝ → ℝ≥0∞ := fun t => ENNReal.ofReal ((d - 1) * (t ^ s * (1 - t) ^ (d - 2)))
   have hmeasF : Measurable fun w : ℂ => ENNReal.ofReal (diskWeight d w) * ‖w‖ₑ ^ (2 * s) :=
     (ENNReal.measurable_ofReal.comp (by unfold diskWeight; fun_prop)).mul
-      (measurable_enorm.pow_const _)
+      (measurable_eNorm.pow_const _)
   rw [lintegral_weightedDiskMeasure, lintegral_diskMeasure_polar hmeasF]
   have h1 : ∀ r ∈ Ioo (0 : ℝ) 1, ENNReal.ofReal (2 * r) * ∫⁻ ζ, ENNReal.ofReal
       (diskWeight d (r * ζ)) * ‖(r : ℂ) * ζ‖ₑ ^ (2 * s) ∂circleMeasure =
@@ -981,7 +985,9 @@ Copyright (c) 2026 Joaquim Ortega. All rights reserved.
 No project-wide license has been specified.
 Authors: Joaquim Ortega
 -/
-import RudinDiag.Basic.Measures
+module
+
+public import RudinDiag.Basic.Measures
 
 /-!
 # Hardy and Bergman norms: dilations, Fatou, Poisson majorization
@@ -998,7 +1004,7 @@ import RudinDiag.Basic.Measures
 Blueprint: `blueprint/modules/01-basic.md`.
 -/
 
-noncomputable section
+public noncomputable section
 
 open MeasureTheory Complex Metric Set Filter Topology
 open scoped ENNReal NNReal Real
@@ -1045,8 +1051,8 @@ theorem bergmanNormPow_congr {k : ℕ} {p : ℝ} {g₁ g₂ : ℂ → ℂ} (h : 
 /-- Homogeneity of the Hardy norm. -/
 theorem hardyNormPow_smul {d : ℕ} {p : ℝ} (hp : 0 ≤ p) (c : ℂ) (f : (Fin d → ℂ) → ℂ) :
     hardyNormPow d p (fun z => c * f z) = ‖c‖ₑ ^ p * hardyNormPow d p f := by
-  have hne : ‖c‖ₑ ^ p ≠ ⊤ := ENNReal.rpow_ne_top_of_nonneg hp enorm_ne_top
-  simp_rw [hardyNormPow, enorm_mul, ENNReal.mul_rpow_of_nonneg _ _ hp,
+  have hne : ‖c‖ₑ ^ p ≠ ⊤ := ENNReal.rpow_ne_top_of_nonneg hp eNorm_ne_top
+  simp_rw [hardyNormPow, eNorm_mul, ENNReal.mul_rpow_of_nonneg _ _ hp,
     lintegral_const_mul' _ _ hne, ENNReal.mul_iSup]
 
 /-- The diagonal restriction of a holomorphic function is holomorphic. -/
@@ -1160,7 +1166,7 @@ theorem bergmanNormPow_le_liminf {k : ℕ} {g : ℂ → ℂ} (hg : ContinuousOn 
   set G := unitDisc.indicator g
   have hG : Measurable G := measurable_indicator_unitDisc hg
   have hmeas : ∀ r : ℝ, AEMeasurable (fun w => ‖G (r * w)‖ₑ ^ p) (weightedDiskMeasure k) :=
-    fun r => ((hG.comp (measurable_const_mul _)).enorm.pow_const p).aemeasurable
+    fun r => ((hG.comp (measurable_const_mul _)).eNorm.pow_const p).aemeasurable
   have hev := eventually_mem_Ioo_nhdsLT_one
   have hlim : ∀ᵐ w ∂weightedDiskMeasure k,
       liminf (fun r : ℝ => ‖G (r * w)‖ₑ ^ p) (𝓝[<] 1) = ‖g w‖ₑ ^ p := by
@@ -1176,7 +1182,7 @@ theorem bergmanNormPow_le_liminf {k : ℕ} {g : ℂ → ℂ} (hg : ContinuousOn 
       simp only [G]
       rw [Set.indicator_of_mem (ofReal_mul_mem_unitDisc (abs_le_one_of_mem_Ioo hr) hw)]
     exact Tendsto.congr' h3.symm
-      ((ENNReal.continuous_rpow_const.tendsto _).comp (continuous_enorm.tendsto _ |>.comp h2))
+      ((ENNReal.continuous_rpow_const.tendsto _).comp (continuous_eNorm.tendsto _ |>.comp h2))
   have hint : (fun r : ℝ => ∫⁻ w, ‖G (r * w)‖ₑ ^ p ∂weightedDiskMeasure k) =ᶠ[𝓝[<] 1]
       fun r => ∫⁻ w, ‖g (r * w)‖ₑ ^ p ∂weightedDiskMeasure k := by
     filter_upwards [hev] with r hr
@@ -1225,7 +1231,7 @@ private theorem aestronglyMeasurable_circleMeasure_of_continuousOn {E : Type*} [
 /-- Mathlib's Poisson kernel centred at `0` agrees with `poisson` on the unit circle. -/
 private theorem poissonKernel_zero_eq_poisson {w ζ : ℂ} (hζ : ‖ζ‖ = 1) :
     poissonKernel 0 w ζ = poisson w ζ := by
-  simp [poissonKernel, poisson, hζ]
+  simp [poissonKernel_def, poisson, hζ]
 
 private theorem poisson_nonneg {w : ℂ} (hw : ‖w‖ ≤ 1) (ζ : ℂ) : 0 ≤ poisson w ζ := by
   unfold poisson
@@ -1248,8 +1254,13 @@ private theorem continuousOn_poissonKernel_zero (w : ℂ) :
     simp only [sub_zero, sub_eq_zero] at h
     rw [h] at hζ
     exact lt_irrefl ‖w‖ hζ
-  unfold poissonKernel
-  exact (ContinuousAt.div (by fun_prop) (by fun_prop) (by positivity)).continuousWithinAt
+  have hnum : ContinuousAt (fun z : ℂ => ‖z - 0‖ ^ 2 - ‖w - 0‖ ^ 2) ζ := by fun_prop
+  have hden : ContinuousAt (fun z : ℂ => ‖z - 0 - (w - 0)‖ ^ 2) ζ := by fun_prop
+  have h : poissonKernel 0 w =
+      fun z => (‖z - 0‖ ^ 2 - ‖w - 0‖ ^ 2) / ‖z - 0 - (w - 0)‖ ^ 2 :=
+    funext (poissonKernel_def 0 w)
+  rw [h]
+  exact (hnum.div hden (pow_ne_zero 2 (norm_ne_zero_iff.2 hne))).continuousWithinAt
 
 /-- The Poisson kernel has total mass one. -/
 private theorem integral_poisson_circleMeasure {w : ℂ} (hw : ‖w‖ < 1) :
@@ -1327,16 +1338,16 @@ theorem norm_rpow_le_poisson {g : ℂ → ℂ} {t R : ℝ} (ht : 0 < t) (htR : t
       (withDensity_absolutelyContinuous _ _)
   have h1 : ‖g w‖ₑ ≤ ∫⁻ ζ, ‖G ζ‖ₑ ∂ν := by
     rw [← hP, lintegral_withDensity_eq_lintegral_mul_non_measurable _ hρ hρfin]
-    refine (enorm_integral_le_lintegral_enorm _).trans (le_of_eq (lintegral_congr_ae ?_))
+    refine (eNorm_integral_le_lintegral_eNorm _).trans (le_of_eq (lintegral_congr_ae ?_))
     filter_upwards [ae_circleMeasure_norm_eq_one] with ζ hζ
-    rw [Pi.smul_apply', enorm_smul, poissonKernel_zero_eq_poisson hζ,
-      Real.enorm_of_nonneg (poisson_nonneg hw'.le ζ)]
+    rw [Pi.smul_apply', eNorm_smul, poissonKernel_zero_eq_poisson hζ,
+      Real.eNorm_of_nonneg (poisson_nonneg hw'.le ζ)]
     rfl
   have hp0 : p ≠ 0 := by positivity
   have h2 : ∫⁻ ζ, ‖G ζ‖ₑ ∂ν ≤ (∫⁻ ζ, ‖G ζ‖ₑ ^ p ∂ν) ^ p⁻¹ := by
-    have := eLpNorm_le_eLpNorm_of_exponent_le (μ := ν) (p := 1) (q := ENNReal.ofReal p)
-      (by simpa using hp) hGν
-    rwa [eLpNorm_one_eq_lintegral_enorm, eLpNorm_eq_lintegral_rpow_enorm_toReal
+    have := eLpNorm_le_eLpNorm_of_exponent_le (f := G) (μ := ν) (p := 1) (q := ENNReal.ofReal p)
+      (by simpa using hp)
+    rwa [eLpNorm_one_eq_lintegral_eNorm, eLpNorm_eq_lintegral_rpow_eNorm_toReal
       (by simp; linarith) ENNReal.ofReal_ne_top, ENNReal.toReal_ofReal (by linarith),
       one_div] at this
   calc ‖g w‖ₑ ^ p ≤ ((∫⁻ ζ, ‖G ζ‖ₑ ^ p ∂ν) ^ p⁻¹) ^ p :=
@@ -1389,7 +1400,7 @@ private theorem aemeasurable_circle_dilation {g : ℂ → ℂ} {R t : ℝ} (ht :
   aemeasurable_circleMeasure_of_continuousOn (isOpen_setOf_mul_norm_lt t R)
     (fun z hz => by simpa [hz] using htR)
     (ENNReal.continuous_rpow_const.comp_continuousOn
-      (continuousOn_comp_ofReal_mul ht hg).enorm)
+      (continuousOn_comp_ofReal_mul ht hg).eNorm)
 
 /-- Integral means over the circle are nondecreasing in the radius (`p ≥ 1`). -/
 theorem circle_mean_mono {g : ℂ → ℂ} {R : ℝ} (hg : AnalyticOnNhd ℂ g (ball 0 R)) {p : ℝ}
@@ -1470,11 +1481,13 @@ private theorem aemeasurable_torus_dilation {d : ℕ} {f : (Fin d → ℂ) → �
     (hf : ContinuousOn f (ball 0 R)) {s : Fin d → ℝ} (hs : ∀ j, 0 ≤ s j) (hsR : ∀ j, s j < R)
     (p : ℝ) : AEMeasurable (fun z => ‖f (fun j => (s j : ℂ) * z j)‖ₑ ^ p) (torusMeasure d) := by
   have hc : Continuous fun z : Fin d → ℂ => fun j => (s j : ℂ) * z j := by fun_prop
-  refine aemeasurable_torusMeasure_of_continuousOn
-    (hU := (isOpen_ball (x := 0) (ε := R)).preimage hc)
-    (fun z hz => mem_ball_zero_iff.2 (norm_ofReal_mul_lt_of_torus hR hs hsR hz)) ?_
-  exact ENNReal.continuous_rpow_const.comp_continuousOn
-    (hf.comp hc.continuousOn fun z hz => hz).enorm
+  have hF : ContinuousOn (fun z : Fin d → ℂ => ‖f (fun j => (s j : ℂ) * z j)‖ₑ ^ p)
+      ((fun z : Fin d → ℂ => fun j => (s j : ℂ) * z j) ⁻¹' ball 0 R) :=
+    ENNReal.continuous_rpow_const.comp_continuousOn
+      (hf.comp hc.continuousOn fun z hz => hz).eNorm
+  exact aemeasurable_torusMeasure_of_continuousOn
+    ((isOpen_ball (x := (0 : Fin d → ℂ)) (ε := R)).preimage hc)
+    (fun z hz => mem_ball_zero_iff.2 (norm_ofReal_mul_lt_of_torus hR hs hsR hz)) hF
 
 private theorem ofReal_mul_finCons {n : ℕ} (s : Fin (n + 1) → ℝ) (w : ℂ) (ζ : Fin n → ℂ) :
     (fun j => (s j : ℂ) * (Fin.cons w ζ : Fin (n + 1) → ℂ) j) =
@@ -1520,7 +1533,7 @@ theorem torus_mean_mono {d : ℕ} {f : (Fin d → ℂ) → ℂ} {R : ℝ}
         · simp only [Fin.cons_succ]; fun_prop
       refine aemeasurable_of_continuousOn_of_ae ((isOpen_ball (x := 0) (ε := R)).preimage hc)
         ?_ (ENNReal.continuous_rpow_const.comp_continuousOn
-          (hf.continuousOn.comp hc.continuousOn fun x hx => hx).enorm)
+          (hf.continuousOn.comp hc.continuousOn fun x hx => hx).eNorm)
       have h1 := (Measure.quasiMeasurePreserving_fst (μ := torusMeasure n)
         (ν := circleMeasure)).ae (ae_torusMeasure_norm_eq_one n)
       have h2 := (Measure.quasiMeasurePreserving_snd (μ := torusMeasure n)
@@ -1651,7 +1664,7 @@ theorem hardyNormPow_eq_lintegral {d : ℕ} {f : (Fin d → ℂ) → ℂ}
         (((pi_norm_le_iff_of_nonneg zero_le_one).2 fun j => (hz j).le).trans_lt hR1)
       have h1 : Tendsto (fun n => r n • z) atTop (𝓝 z) := by
         simpa using hrlim.smul_const z
-      exact (ENNReal.continuous_rpow_const.tendsto _).comp ((continuous_enorm.tendsto _).comp
+      exact (ENNReal.continuous_rpow_const.tendsto _).comp ((continuous_eNorm.tendsto _).comp
         ((hf.continuousOn.continuousAt (isOpen_ball.mem_nhds hz1)).tendsto.comp h1))
     calc ∫⁻ z, ‖f z‖ₑ ^ p ∂torusMeasure d
         = ∫⁻ z, liminf (fun n => ‖f (r n • z)‖ₑ ^ p) atTop ∂torusMeasure d :=
@@ -1710,7 +1723,7 @@ theorem eqOn_zero_of_hardyNormPow_eq_zero {d : ℕ} {f : (Fin d → ℂ) → ℂ
     by_cases hj : z j = 0
     · simp [s, ζ₀, hj]
     · have : (‖z j‖ : ℂ) ≠ 0 := by exact_mod_cast norm_ne_zero_iff.2 hj
-      simp only [s, ζ₀, hj, if_false]
+      simp only [s, ζ₀, hj, ite_false]
       field_simp
   by_contra hne
   have hc : Continuous fun ζ : Fin d → ℂ => fun j => (s j : ℂ) * ζ j := by fun_prop
@@ -1755,7 +1768,9 @@ Copyright (c) 2026 Joaquim Ortega. All rights reserved.
 No project-wide license has been specified.
 Authors: Joaquim Ortega
 -/
-import RudinDiag.Basic.Defs
+module
+
+public import RudinDiag.Basic.Defs
 
 /-!
 # Holomorphic logarithms on convex domains
@@ -1769,7 +1784,7 @@ by a constant in `2πiℤ`.  This is used to define `f^{p/2}` for zero-free extr
 Blueprint: `blueprint/modules/01-basic.md`.
 -/
 
-noncomputable section
+public noncomputable section
 
 open Complex Set Filter Topology
 open scoped Real
@@ -1839,7 +1854,9 @@ Copyright (c) 2026 Joaquim Ortega. All rights reserved.
 No project-wide license has been specified.
 Authors: Joaquim Ortega
 -/
-import RudinDiag.Basic.Defs
+module
+
+public import RudinDiag.Basic.Defs
 
 /-!
 # Area of the image of a univalent function
@@ -1852,7 +1869,7 @@ analytic branch).
 Blueprint: `blueprint/modules/01-basic.md`.
 -/
 
-noncomputable section
+public noncomputable section
 
 open MeasureTheory Complex Metric Set Filter Topology
 open scoped ENNReal Real
@@ -1912,7 +1929,7 @@ theorem deriv_ne_zero_of_injOn {a : ℂ → ℂ} {U : Set ℂ} (hU : IsOpen U)
     obtain ⟨z, ⟨hz0, hzU⟩, hzne⟩ := this.exists
     exact hzne (hinj hzU hw (sub_eq_zero.1 hz0))
   obtain ⟨m, G, hG, hG0, hGeq⟩ :=
-    (haw.sub analyticAt_const).exists_eventuallyEq_pow_smul_nonzero_iff.2 hnz
+    (haw.sub analyticAt_const).exists_eventuallyEq_pow_smul_ne_zero_iff.2 hnz
   simp only [Pi.sub_apply, smul_eq_mul] at hGeq
   -- the order of the zero is at least two
   have hm2 : 2 ≤ m := by

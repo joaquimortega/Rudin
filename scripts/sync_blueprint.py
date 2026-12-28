@@ -26,7 +26,7 @@ def module_name(path):
 
 def imports(path):
     text = (ROOT / path).read_text()
-    return [m.group(1) for m in re.finditer(r'^import (RudinDiag\.[\w.]+)', text, re.M)]
+    return [m.group(1) for m in re.finditer(r'^(?:public )?import (RudinDiag\.[\w.]+)', text, re.M)]
 
 
 def dep_graph():

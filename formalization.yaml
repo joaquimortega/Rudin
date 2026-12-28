@@ -80,7 +80,7 @@ status:
     for Steinhaus variables with the optimal constant, eq:Bpd and the monotonicity of B_{p,d} in d.
     Not formalized: the remarks (Levin–Lubinsky, Nessel–Wilmes, Hermite interpolation, the Riesz
     projection, the Stirling expansions, the duality equivalence for D*). The development
-    has 32 Lean files and about 14,100 lines. Every one of its 868 public declarations depends only
+    has 32 Lean files and about 14,300 lines. Every one of its 867 audited declarations depends only
     on propext, Classical.choice and Quot.sound. The 42 main results below are checked by the
     official Comparator against the statement file standalone/RudinDiagChallenge.lean.
   sorry_count: 0
@@ -358,6 +358,8 @@ automation:
           and Landrun 0.1.18.
         It also ran the final integration: the build with warningAsError and Mathlib's standard
         linter set, the axiom audit (scripts/AxiomAudit.lean) and Comparator.
+        The project was later ported to Lean v4.37.0-rc2 and Mathlib a7bad5ae, on which it is now
+        built and checked with `lake comparator` (reviews/port-lean-4.37.md).
       prompting_notes: >-
         The user asked for a modular blueprint with detailed proofs, Lean statements and
         explicit dependencies; a git repository; independent agent reviews; a notebook of
@@ -412,9 +414,9 @@ automation:
         strong as the paper's, without changes to the existing ones.
   spend_usd: "subscription-based usage"
   notes: |-
-    Techniques. Since Mathlib (v4.33) has no Wirtinger calculus, no Green identities on discs,
-    no Hardy or Bergman spaces and no several-variable Hartogs/Osgood theorems, the project
-    builds the following:
+    Techniques. Since Mathlib (v4.33, on which the development was written) had no Wirtinger
+    calculus, no Green identities on discs, no Hardy or Bergman spaces and no several-variable
+    Hartogs/Osgood theorems, the project builds the following:
     * a Wirtinger calculus on ℂ and ℂ × ℂ through the real Fréchet derivative, where one generic
       first-order operator gives all commutation rules from the symmetry of second derivatives
       and the fourth-order identities are proved by reordering second-order commutations;
@@ -652,5 +654,5 @@ alignment:
       status: "proved"
 
 acknowledgements: >-
-  Built on Lean 4 and Mathlib (v4.33.0), and checked with leanprover/comparator, lean4export
-  and Landrun.
+  Built on Lean 4 (v4.37.0-rc2) and Mathlib (a7bad5ae), and checked with leanprover/comparator
+  (`lake comparator`).

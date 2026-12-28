@@ -178,7 +178,9 @@ Copyright (c) 2026 Joaquim Ortega. All rights reserved.
 No project-wide license has been specified.
 Authors: Joaquim Ortega
 -/
-import RudinDiag.Basic.Measures
+module
+
+public import RudinDiag.Basic.Measures
 
 /-!
 # Convexity of the circle moments `x ↦ ∫_𝕋 |b + √x ζ|^p dm(ζ)`
@@ -195,7 +197,7 @@ of the first derivative test for convexity give the result.
 Blueprint: `blueprint/modules/14-khinchin-upper-douglas-boundary.md`, §2.
 -/
 
-noncomputable section
+public noncomputable section
 
 open MeasureTheory Complex Metric Set Filter Topology
 open scoped Real
@@ -651,8 +653,10 @@ Copyright (c) 2026 Joaquim Ortega. All rights reserved.
 No project-wide license has been specified.
 Authors: Joaquim Ortega
 -/
-import RudinDiag.Applications.CircleConvexity
-import RudinDiag.Applications.Khinchin
+module
+
+public import RudinDiag.Applications.CircleConvexity
+public import RudinDiag.Applications.Khinchin
 
 /-!
 # Corollary 4.2: the upper bound in Khinchin's inequality for Steinhaus variables
@@ -674,7 +678,7 @@ not decrease it, by Jensen's inequality.
 Blueprint: `blueprint/modules/14-khinchin-upper-douglas-boundary.md`, §3.
 -/
 
-noncomputable section
+public noncomputable section
 
 open MeasureTheory Complex Metric Set Filter Topology
 open scoped ENNReal Real
@@ -1159,7 +1163,7 @@ private theorem lintegral_enorm_rpow_gaussC {q : ℝ} (hq : 0 ≤ q) :
   have hΓ : 0 < Real.Gamma (1 + q / 2) := Real.Gamma_pos_of_pos (by linarith)
   have hi : Integrable fun z : ℂ => ‖z‖ ^ q * Real.exp (-‖z‖ ^ (2 : ℝ)) :=
     Integrable.of_integral_ne_zero (by rw [hint]; positivity)
-  rw [lintegral_gaussC (measurable_enorm.pow_const q)]
+  rw [lintegral_gaussC (measurable_eNorm.pow_const q)]
   calc ∫⁻ z, gaussDensity z * ‖z‖ₑ ^ q
       = ∫⁻ z : ℂ, ENNReal.ofReal (π⁻¹ * (‖z‖ ^ q * Real.exp (-‖z‖ ^ (2 : ℝ)))) := by
         refine lintegral_congr fun z => ?_
@@ -1281,7 +1285,7 @@ private theorem lintegral_gaussC_stable_aux {f : ℂ → ℝ≥0∞} (hf : Measu
     intro z u
     simp only [gaussDensity]
     rw [← ENNReal.ofReal_mul (by positivity), ← ENNReal.ofReal_mul (by positivity)]
-    congr 1
+    refine congrArg ENNReal.ofReal ?_
     have e : ∀ x y : ℂ, π⁻¹ * Real.exp (-‖x‖ ^ 2) * (π⁻¹ * Real.exp (-‖y‖ ^ 2)) =
         π⁻¹ * π⁻¹ * Real.exp (-(‖x‖ ^ 2 + ‖y‖ ^ 2)) := by
       intro x y
@@ -1410,8 +1414,8 @@ theorem khinchin_inequality {p : ℝ} (hp : 2 < p) {d : ℕ} (a : Fin d → ℂ)
   have hS : 0 ≤ ∑ j, ‖a j‖ ^ 2 := by positivity
   rw [hardyNormPow_eq_torusMoment hp0]
   refine (torusMoment_le_gauss hp d 0 a).trans_eq ?_
-  simp only [zero_add, enorm_mul, ENNReal.mul_rpow_of_nonneg _ _ hp0.le]
-  rw [lintegral_const_mul' _ _ (ENNReal.rpow_ne_top_of_nonneg hp0.le enorm_ne_top),
+  simp only [zero_add, eNorm_mul, ENNReal.mul_rpow_of_nonneg _ _ hp0.le]
+  rw [lintegral_const_mul' _ _ (ENNReal.rpow_ne_top_of_nonneg hp0.le eNorm_ne_top),
     lintegral_enorm_rpow_gaussC hp0.le, ← ofReal_norm, Complex.norm_real,
     Real.norm_of_nonneg (Real.sqrt_nonneg _),
     ENNReal.ofReal_rpow_of_nonneg (Real.sqrt_nonneg _) hp0.le, mul_comm,
@@ -1498,7 +1502,9 @@ Copyright (c) 2026 Joaquim Ortega. All rights reserved.
 No project-wide license has been specified.
 Authors: Joaquim Ortega
 -/
-import RudinDiag.Applications.Douglas
+module
+
+public import RudinDiag.Applications.Douglas
 
 /-!
 # Corollary 4.3 in the boundary form, for every `a` with `a' ∈ A^p`
@@ -1516,7 +1522,7 @@ The proof uses only monotonicity of circle means in one variable, applied to the
 Blueprint: `blueprint/modules/14-khinchin-upper-douglas-boundary.md`, §4.
 -/
 
-noncomputable section
+@[expose] public noncomputable section
 
 open MeasureTheory Complex Metric Set Filter Topology
 open scoped ENNReal
@@ -1537,7 +1543,7 @@ private def radialVariation (a : ℂ → ℂ) (ζ : ℂ) : ℝ≥0∞ :=
 private theorem measurable_enorm_deriv_mul (a : ℂ → ℂ) :
     Measurable fun x : ℂ × ℝ => ‖deriv a (x.2 * x.1)‖ₑ :=
   ((measurable_deriv a).comp
-    ((Complex.measurable_ofReal.comp measurable_snd).mul measurable_fst)).enorm
+    ((Complex.measurable_ofReal.comp measurable_snd).mul measurable_fst)).eNorm
 
 private theorem measurable_radialVariation (a : ℂ → ℂ) : Measurable (radialVariation a) :=
   (measurable_enorm_deriv_mul a).lintegral_prod_right
@@ -1557,10 +1563,11 @@ private theorem radialVariation_rpow_le {p : ℝ} (hp : 1 ≤ p) (a : ℂ → �
     ((measurable_deriv a).comp
       (Complex.measurable_ofReal.mul_const ζ)).aestronglyMeasurable
   have h := eLpNorm_le_eLpNorm_of_exponent_le
+    (f := fun t : ℝ => deriv a (t * ζ)) (μ := volume.restrict (Ioo (0 : ℝ) 1))
     (by rw [← ENNReal.ofReal_one]; exact ENNReal.ofReal_le_ofReal hp :
-      (1 : ℝ≥0∞) ≤ ENNReal.ofReal p) hm
-  rw [eLpNorm_one_eq_lintegral_enorm, eLpNorm_eq_lintegral_rpow_enorm_toReal (by simpa using hp0)
-    ENNReal.ofReal_ne_top, ENNReal.toReal_ofReal hp0.le] at h
+      (1 : ℝ≥0∞) ≤ ENNReal.ofReal p)
+  rw [eLpNorm_one_eq_lintegral_eNorm hm, eLpNorm_eq_lintegral_rpow_eNorm_toReal (by simpa using hp0)
+    ENNReal.ofReal_ne_top hm, ENNReal.toReal_ofReal hp0.le] at h
   calc radialVariation a ζ ^ p
       ≤ ((∫⁻ t in Ioo (0 : ℝ) 1, ‖deriv a (t * ζ)‖ₑ ^ p) ^ (1 / p)) ^ p :=
         ENNReal.rpow_le_rpow h hp0.le
@@ -1578,7 +1585,7 @@ private theorem lintegral_radialVariation_lt_top {p : ℝ} (hp : 1 ≤ p) {a : �
   obtain ⟨K, hK⟩ := (isCompact_closedBall (0 : ℂ) (1 / 2)).exists_bound_of_continuousOn hcont
   have hmeas : Measurable fun x : ℂ × ℝ => ‖deriv a (x.2 * x.1)‖ₑ ^ p :=
     (measurable_enorm_deriv_mul a).pow_const p
-  have hg : Measurable fun w : ℂ => ‖deriv a w‖ₑ ^ p := (measurable_deriv a).enorm.pow_const p
+  have hg : Measurable fun w : ℂ => ‖deriv a w‖ₑ ^ p := (measurable_deriv a).eNorm.pow_const p
   set J : ℝ → ℝ≥0∞ := fun t => ∫⁻ ζ, ‖deriv a (t * ζ)‖ₑ ^ p ∂circleMeasure with hJ
   have hJle : ∀ t ∈ Ioo (0 : ℝ) 1, J t ≤ ENNReal.ofReal K ^ p + ENNReal.ofReal (2 * t) * J t := by
     intro t ht
@@ -1661,12 +1668,12 @@ private theorem enorm_le_add_radialVariation {a : ℂ → ℂ} (ha : AnalyticOnN
     {ζ : ℂ} (hζ : ‖ζ‖ = 1) {r : ℝ} (hr0 : 0 ≤ r) (hr1 : r < 1) :
     ‖a (r * ζ)‖ₑ ≤ ‖a 0‖ₑ + radialVariation a ζ := by
   rw [eq_add_integral_deriv ha hζ hr0 hr1]
-  refine (enorm_add_le _ _).trans ?_
+  refine (eNorm_add_le _ _).trans ?_
   gcongr
   rw [intervalIntegral.integral_of_le hr0]
-  refine (enorm_integral_le_lintegral_enorm _).trans ?_
+  refine (eNorm_integral_le_lintegral_eNorm _).trans ?_
   have hζ' : ‖ζ‖ₑ = 1 := by rw [← ofReal_norm, hζ, ENNReal.ofReal_one]
-  simp only [enorm_mul, hζ', mul_one]
+  simp only [eNorm_mul, hζ', mul_one]
   exact lintegral_mono_set (Ioc_subset_Ioo_right hr1)
 
 /-- If `V(ζ) < ∞`, then `a(rζ)` has a limit as `r → 1⁻`. -/
@@ -1679,7 +1686,7 @@ private theorem tendsto_radialLimit_of_ne_top {a : ℂ → ℂ} (ha : AnalyticOn
   have hint : IntegrableOn (fun t : ℝ => deriv a (t * ζ) * ζ) (uIcc 0 1) := by
     rw [uIcc_of_le zero_le_one, integrableOn_Icc_iff_integrableOn_Ioo]
     refine ⟨hmeas.aestronglyMeasurable, ?_⟩
-    simp only [HasFiniteIntegral, enorm_mul, hζ', mul_one]
+    simp only [HasFiniteIntegral, eNorm_mul, hζ', mul_one]
     exact lt_top_iff_ne_top.2 hV
   have hcont := (intervalIntegral.continuousOn_primitive_interval hint) 1 right_mem_uIcc
   refine tendsto_nhds_limUnder ⟨a 0 + ∫ t in (0 : ℝ)..1, deriv a (t * ζ) * ζ, ?_⟩
@@ -1742,9 +1749,9 @@ private theorem lintegral_mean_le_boundary {h H : ℂ → ℂ} (hh : AnalyticOnN
       (𝓝 (∫⁻ ζ, ‖H ζ‖ₑ ^ p ∂circleMeasure)) := by
     refine tendsto_lintegral_filter_of_dominated_convergence' M ?_ hbound hM ?_
     · filter_upwards [Ioo_mem_nhdsLT zero_lt_one] with ρ hρ
-      exact (aemeasurable_dilation hh.continuousOn hρ.1.le hρ.2).enorm.pow_const p
+      exact (aemeasurable_dilation hh.continuousOn hρ.1.le hρ.2).eNorm.pow_const p
     · filter_upwards [hlim] with ζ hζ
-      exact (ENNReal.continuous_rpow_const.tendsto _).comp hζ.enorm
+      exact (ENNReal.continuous_rpow_const.tendsto _).comp hζ.eNorm
   refine ge_of_tendsto ht ?_
   filter_upwards [Ioo_mem_nhdsLT hr1] with ρ hρ
   exact circle_mean_mono hh hp hr0 hρ.1.le hρ.2
@@ -1752,7 +1759,7 @@ private theorem lintegral_mean_le_boundary {h H : ℂ → ℂ} (hh : AnalyticOnN
 /-- `|x / y| ≤ K |x|` if `K⁻¹ ≤ |y|`. -/
 private theorem enorm_div_le_mul {x y : ℂ} {δ : ℝ} (hδ : 0 < δ) (hy : δ ≤ ‖y‖) {X : ℝ≥0∞}
     (hx : ‖x‖ₑ ≤ X) : ‖x / y‖ₑ ≤ X * ENNReal.ofReal δ⁻¹ := by
-  rw [div_eq_mul_inv, enorm_mul]
+  rw [div_eq_mul_inv, eNorm_mul]
   gcongr
   rw [← ofReal_norm, norm_inv]
   exact ENNReal.ofReal_le_ofReal (inv_anti₀ hδ hy)
@@ -1800,14 +1807,14 @@ private theorem lintegral_slice_fst_aux (hp : 1 ≤ p) (ha : AnalyticOnNhd ℂ a
       (hne z (mem_ball_zero_iff.1 hz).le)
   have hM := lintegral_add_radialVariation_ne_top hp ha hfin
     (C := ‖a 0‖ₑ + ‖c‖ₑ) (K := ENNReal.ofReal ε⁻¹)
-    (ENNReal.add_ne_top.2 ⟨enorm_ne_top, enorm_ne_top⟩) ENNReal.ofReal_ne_top
+    (ENNReal.add_ne_top.2 ⟨eNorm_ne_top, eNorm_ne_top⟩) ENNReal.ofReal_ne_top
   refine (lintegral_mean_le_boundary (H := fun ζ => (radialLimit a ζ - c) / (ζ - l)) hh hp hM
     ?_ ?_ hr0 hr1).trans ?_
   · filter_upwards [Ioo_mem_nhdsLT zero_lt_one] with ρ hρ
     filter_upwards [ae_circleMeasure_norm_eq_one] with ζ hζ
     refine ENNReal.rpow_le_rpow (enorm_div_le_mul hε (hdist _
       (mem_ball_zero_iff.1 (ofReal_mul_mem_unitDisc' hρ.1.le hρ.2 hζ)).le) ?_) hp0
-    calc ‖a (ρ * ζ) - c‖ₑ ≤ ‖a (ρ * ζ)‖ₑ + ‖c‖ₑ := enorm_sub_le
+    calc ‖a (ρ * ζ) - c‖ₑ ≤ ‖a (ρ * ζ)‖ₑ + ‖c‖ₑ := eNorm_sub_le
       _ ≤ ‖a 0‖ₑ + radialVariation a ζ + ‖c‖ₑ := by
           gcongr
           exact enorm_le_add_radialVariation ha hζ hρ.1.le hρ.2
@@ -1838,7 +1845,7 @@ private theorem lintegral_slice_fst_le (hp : 1 ≤ p) (ha : AnalyticOnNhd ℂ a 
     ‖(a (r * ζ) - c) / (r * ζ - ((1 + ε n : ℝ) : ℂ) * ξ)‖ₑ ^ p with hF
   have hmeas : ∀ n, AEMeasurable (F n) circleMeasure := fun n =>
     (((aemeasurable_dilation ha.continuousOn hr0 hr1).sub_const c).div
-      ((measurable_const_mul _).sub_const _).aemeasurable).enorm.pow_const p
+      ((measurable_const_mul _).sub_const _).aemeasurable).eNorm.pow_const p
   have hlim : ∀ᵐ ζ ∂circleMeasure, ‖(a (r * ζ) - c) / (r * ζ - ξ)‖ₑ ^ p =
       liminf (fun n => F n ζ) atTop := by
     filter_upwards [ae_circleMeasure_norm_eq_one] with ζ hζ
@@ -1853,7 +1860,7 @@ private theorem lintegral_slice_fst_le (hp : 1 ≤ p) (ha : AnalyticOnNhd ℂ a 
       rw [add_zero, Complex.ofReal_one, one_mul] at h2
       exact h2.const_sub _
     exact (((ENNReal.continuous_rpow_const.tendsto _).comp
-      ((tendsto_const_nhds.div h1 hne).enorm)).liminf_eq).symm
+      ((tendsto_const_nhds.div h1 hne).eNorm)).liminf_eq).symm
   rw [lintegral_congr_ae hlim]
   refine (lintegral_liminf_le' hmeas).trans ?_
   refine liminf_le_of_frequently_le' (Eventually.of_forall fun n => ?_).frequently
@@ -1896,7 +1903,7 @@ private theorem lintegral_slice_snd_le (hp : 1 ≤ p) (ha : AnalyticOnNhd ℂ a 
     linarith
   have hM := lintegral_add_radialVariation_ne_top hp ha hfin
     (C := ‖a w‖ₑ + ‖a 0‖ₑ) (K := ENNReal.ofReal δ⁻¹)
-    (ENNReal.add_ne_top.2 ⟨enorm_ne_top, enorm_ne_top⟩) ENNReal.ofReal_ne_top
+    (ENNReal.add_ne_top.2 ⟨eNorm_ne_top, eNorm_ne_top⟩) ENNReal.ofReal_ne_top
   have hev : ∀ᶠ ρ : ℝ in 𝓝[<] 1, ρ ∈ Ioo ((1 + ‖w‖) / 2) 1 :=
     Ioo_mem_nhdsLT (by linarith)
   refine lintegral_mean_le_boundary hh hp hM ?_ ?_ hr0 hr1
@@ -1905,7 +1912,7 @@ private theorem lintegral_slice_snd_le (hp : 1 ≤ p) (ha : AnalyticOnNhd ℂ a 
     filter_upwards [ae_circleMeasure_norm_eq_one] with ζ hζ
     rw [divDiff₂_mk_of_ne a (hne ρ hρ.1 ζ hζ)]
     refine ENNReal.rpow_le_rpow (enorm_div_le_mul hδ (hdist ρ hρ.1 ζ hζ) ?_) hp0
-    calc ‖a w - a (ρ * ζ)‖ₑ ≤ ‖a w‖ₑ + ‖a (ρ * ζ)‖ₑ := enorm_sub_le
+    calc ‖a w - a (ρ * ζ)‖ₑ ≤ ‖a w‖ₑ + ‖a (ρ * ζ)‖ₑ := eNorm_sub_le
       _ ≤ ‖a w‖ₑ + (‖a 0‖ₑ + radialVariation a ζ) := by
           gcongr
           exact enorm_le_add_radialVariation ha hζ hρ0 hρ.2
@@ -1936,7 +1943,7 @@ private theorem aemeasurable_divDiff₂_smul {a : ℂ → ℂ} (ha : AnalyticOnN
     exact hr1
   · exact ENNReal.continuous_rpow_const.comp_continuousOn
       (((analyticOnNhd_divDiff₂ ha).continuousOn.comp (continuous_const_smul r).continuousOn
-        fun z hz => hz).enorm)
+        fun z hz => hz).eNorm)
 
 /-- The boundary difference quotient is a.e. measurable. -/
 private theorem aemeasurable_boundary_quotient {p : ℝ} (hp : 1 ≤ p) {a : ℂ → ℂ}
@@ -1948,7 +1955,7 @@ private theorem aemeasurable_boundary_quotient {p : ℝ} (hp : 1 ≤ p) {a : ℂ
     hR.comp_quasiMeasurePreserving Measure.quasiMeasurePreserving_fst
   have h2 : AEMeasurable (fun ζ : ℂ × ℂ => radialLimit a ζ.2) torusMeasure₂ :=
     hR.comp_quasiMeasurePreserving Measure.quasiMeasurePreserving_snd
-  exact ((h1.sub h2).div (measurable_fst.sub measurable_snd).aemeasurable).enorm.pow_const p
+  exact ((h1.sub h2).div (measurable_fst.sub measurable_snd).aemeasurable).eNorm.pow_const p
 
 /-- The mixed quotient `(a(rζ₁)-a(ζ₂))/(rζ₁-ζ₂)` is a.e. measurable. -/
 private theorem aemeasurable_mixed_quotient {p : ℝ} (hp : 1 ≤ p) {a : ℂ → ℂ}
@@ -1964,7 +1971,7 @@ private theorem aemeasurable_mixed_quotient {p : ℝ} (hp : 1 ≤ p) {a : ℂ �
       Measure.quasiMeasurePreserving_snd
   have h3 : Measurable fun ζ : ℂ × ℂ => (r : ℂ) * ζ.1 - ζ.2 :=
     (measurable_fst.const_mul (r : ℂ)).sub measurable_snd
-  exact ((h1.sub h2).div h3.aemeasurable).enorm.pow_const p
+  exact ((h1.sub h2).div h3.aemeasurable).eNorm.pow_const p
 
 /-- Every torus mean of `|a[z₁,z₂]|^p` is at most the boundary integral. -/
 private theorem lintegral_divDiff₂_smul_le {p : ℝ} (hp : 1 ≤ p) {a : ℂ → ℂ}
@@ -2027,7 +2034,7 @@ theorem hardyNormPow₂_divDiff₂_eq_radialLimit {p : ℝ} (hp : 1 ≤ p) {a : 
         liminf (fun n => ‖divDiff₂ a (u n • ζ)‖ₑ ^ p) atTop := by
     filter_upwards [ae_tendsto_divDiff₂_smul hp ha hfin] with ζ hζ
     exact (((ENNReal.continuous_rpow_const.tendsto _).comp
-      (hζ.comp hlim').enorm).liminf_eq).symm
+      (hζ.comp hlim').eNorm).liminf_eq).symm
   rw [lintegral_congr_ae hFatou]
   refine (lintegral_liminf_le' fun n =>
     aemeasurable_divDiff₂_smul ha p (hu n).1.le (hu n).2).trans ?_

@@ -129,7 +129,9 @@ Copyright (c) 2026 Joaquim Ortega. All rights reserved.
 No project-wide license has been specified.
 Authors: Joaquim Ortega
 -/
-import RudinDiag.Operators
+module
+
+public import RudinDiag.Operators
 
 /-!
 # Positivity of `𝒬 (|f|² + ε)^{p/2}` (Lemmas 2.3 and 3.5)
@@ -151,7 +153,7 @@ factors `conj X`, `conj E` behave as constants (`Lop_mul_conj`), and
 Blueprint: `blueprint/modules/04-positivity.md`.
 -/
 
-noncomputable section
+@[expose] public noncomputable section
 
 open Complex Filter Topology
 open scoped ComplexConjugate ComplexOrder
@@ -607,17 +609,32 @@ theorem tendsto_Qop_regPow (q : ℝ) (c₁ c₂ : ℂ) {f : ℂ × ℂ → ℂ} 
     2 * (f z * coeffB q ε (‖f z‖ ^ 2) * Lop c₁ c₂ f z * conj (crossTerm f z)).re +
     coeffC q ε (‖f z‖ ^ 2) * ‖crossTerm f z‖ ^ 2
   have hcont : ContinuousAt F 0 := by
-    have hb : ∀ a : ℝ, ContinuousAt (fun ε : ℝ => (‖f z‖ ^ 2 + ε) ^ a) 0 := fun a =>
-      (continuousAt_const.add continuousAt_id).rpow_const (Or.inl (by simp [hz]))
-    have hb2 := hb (q - 2)
-    have hb3 := hb (q - 3)
-    have hb4 := hb (q - 4)
-    simp only [F, coeffA, coeffB, coeffC]
-    fun_prop
+    have hcoeff : ∀ X : ℝ, 0 < X → ContinuousAt (fun ε => coeffA q ε X) 0 ∧
+        ContinuousAt (fun ε => coeffB q ε X) 0 ∧ ContinuousAt (fun ε => coeffC q ε X) 0 := by
+      intro X hX
+      have hsum : ContinuousAt (fun ε : ℝ => X + ε) 0 := by fun_prop
+      have hb : ∀ a : ℝ, ContinuousAt (fun ε : ℝ => (X + ε) ^ a) 0 := fun a =>
+        hsum.rpow_const (Or.inl (by rw [add_zero]; exact hX.ne'))
+      have hA : ContinuousAt (fun ε : ℝ => q * X + ε) 0 := by fun_prop
+      have hB : ContinuousAt (fun ε : ℝ => q * X + 2 * ε) 0 := by fun_prop
+      have hC : ContinuousAt (fun ε : ℝ =>
+          q * (q - 1) * X ^ 2 + 4 * (q - 1) * ε * X + 2 * ε ^ 2) 0 := by fun_prop
+      exact ⟨(continuousAt_const.mul (hb (q - 2))).mul hA,
+        (continuousAt_const.mul (hb (q - 3))).mul hB,
+        (continuousAt_const.mul (hb (q - 4))).mul hC⟩
+    obtain ⟨hA, hB, hC⟩ := hcoeff _ (pow_pos (norm_pos_iff.2 hz) 2)
+    have hcross := Complex.continuous_re.continuousAt.comp
+      (((continuousAt_const (y := f z)).mul
+        (Complex.continuous_ofReal.continuousAt.comp hB)).mul
+          (continuousAt_const (y := Lop c₁ c₂ f z)) |>.mul
+            (continuousAt_const (y := conj (crossTerm f z))))
+    exact ((hA.mul continuousAt_const).add (continuousAt_const.mul hcross)).add
+      (hC.mul continuousAt_const)
   have hlim : Tendsto (fun ε => (F ε : ℂ)) (𝓝[>] 0) (𝓝 (F 0 : ℂ)) :=
     (Complex.continuous_ofReal.continuousAt.comp hcont).tendsto.mono_left nhdsWithin_le_nhds
-  have hF0 : F 0 = q ^ 2 * ‖f z‖ ^ (2 * q - 4) * ‖hqc q c₁ c₂ f z‖ ^ 2 :=
-    limit_identity q (f z) _ _ hz
+  have hF0 : F 0 = q ^ 2 * ‖f z‖ ^ (2 * q - 4) * ‖hqc q c₁ c₂ f z‖ ^ 2 := by
+    simp only [F, hqc]
+    exact limit_identity q (f z) (Lop c₁ c₂ f z) (crossTerm f z) hz
   rw [← hF0]
   refine hlim.congr' ?_
   filter_upwards [self_mem_nhdsWithin] with ε hε
@@ -641,7 +658,7 @@ theorem tendsto_Qop_regPow_branch {q : ℝ} {f ℓ : ℂ × ℂ → ℂ} {V : Se
       simp [Complex.mul_re]
     rw [hre]
     have hsq : Real.exp ((q - 2) * (ℓ z).re) ^ 2 = Real.exp ((ℓ z).re * (2 * q - 4)) := by
-      rw [← Real.exp_nat_mul]
+      rw [← Real.exp_natCast_mul]
       congr 1
       push_cast
       ring

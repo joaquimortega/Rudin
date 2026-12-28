@@ -183,13 +183,15 @@ Copyright (c) 2026 Joaquim Ortega. All rights reserved.
 No project-wide license has been specified.
 Authors: Joaquim Ortega
 -/
-import RudinDiag.Basic.Measures
-import RudinDiag.Wirtinger
-import RudinDiag.WP2.LemmaG
-import RudinDiag.WP2.Mollifier
-import RudinDiag.WP2.Kernels
-import RudinDiag.WP2.Radial
-import RudinDiag.WP2.Boundary
+module
+
+public import RudinDiag.Basic.Measures
+public import RudinDiag.Wirtinger
+public import RudinDiag.WP2.LemmaG
+public import RudinDiag.WP2.Mollifier
+public import RudinDiag.WP2.Kernels
+public import RudinDiag.WP2.Radial
+public import RudinDiag.WP2.Boundary
 
 /-!
 # Green's formulas on the unit disc (Lemmas 2.1 and 3.3)
@@ -212,7 +214,7 @@ coordinates for `μ`, the link between `m` and circle averages) and the Wirtinge
 the Laplacians involved.
 -/
 
-noncomputable section
+@[expose] public noncomputable section
 
 open MeasureTheory Complex Metric Set Filter Topology InnerProductSpace
 open scoped ComplexConjugate Laplacian ENNReal Real
@@ -669,8 +671,8 @@ theorem laplacian_poisson_pow {ζ v : ℂ} (hζ : ‖ζ‖ = 1) (hv : v ≠ ζ) 
   have hdP1 : DifferentiableAt ℝ (fun u => Pc u ^ (m - 1)) v := hdP.pow _
   have hH'd : DifferentiableAt ℂ H' v := by
     have hne : (ζ - v) ^ 2 ≠ 0 := pow_ne_zero 2 (sub_ne_zero.2 (Ne.symm hv))
-    exact (differentiableAt_const _).div
-      ((differentiableAt_const _).sub differentiableAt_id |>.pow 2) hne
+    have hden : DifferentiableAt ℂ (fun u : ℂ => (ζ - u) ^ 2) v := by fun_prop
+    exact (differentiableAt_const (2 * ζ)).div hden hne
   have hH'c : DifferentiableAt ℝ (fun u => conj (H' u)) v := (hH'd.restrictScalars ℝ).star
   rw [wirt_congr h1, wirt_mul ((hdP1.const_mul _)) (hH'c.const_mul _),
     wirt_const_mul _ hdP1, wirt_const_mul _ hH'c, wirt_conj, wirtBar_of_differentiableAt hH'd]
@@ -904,13 +906,14 @@ theorem continuous_molRay {w : ℂ} (hw : ‖w‖ < 1) {η : ℝ} (hη : 0 ≤ �
     rw [norm_circleMap_one] at h
     linarith
   unfold molRay
-  refine Continuous.sub ?_ ?_
-  · exact Continuous.div (by fun_prop) (by fun_prop) (fun θ => by
-      have := hpos θ
-      positivity)
-  · exact Continuous.div (by fun_prop) (by fun_prop) (fun θ => by
-      have := hpos θ
-      positivity)
+  have hnum₁ : Continuous fun θ => 1 - (w * conj (circleMap 0 1 θ)).re := by fun_prop
+  have hden₁ : Continuous fun θ => ‖circleMap 0 1 θ - w‖ ^ 2 + η := by fun_prop
+  have hnum₂ : Continuous fun θ => ‖w‖ ^ 2 - (w * conj (circleMap 0 1 θ)).re := by fun_prop
+  have hden₂ : Continuous fun θ => ‖circleMap 0 1 θ - w‖ ^ 2 := by fun_prop
+  refine Continuous.sub (hnum₁.div hden₁ fun θ => ?_) (hnum₂.div hden₂ fun θ => ?_)
+  · exact (add_pos_of_pos_of_nonneg (pow_pos (hpos θ) 2) hη).ne'
+  · exact (pow_pos (hpos θ) 2).ne'
+
 
 /-- The boundary term converges to `-∫ P(w,·) φ`. -/
 theorem tendsto_green_repr_boundary {φ : ℂ → ℂ} {w : ℂ} (hw : ‖w‖ < 1) {ρ' : ℝ} (h1 : 1 < ρ')
@@ -990,13 +993,14 @@ theorem green_representation {φ : ℂ → ℂ} (hφ : ∃ R > 1, ContDiffOn ℝ
   rw [intervalIntegral.integral_neg] at key
   have hP0 : ContinuousOn (fun ζ => poisson w ζ) (sphere 0 1) := by
     unfold poisson
-    refine continuousOn_const.div (Continuous.continuousOn (by fun_prop)) (fun ζ hζ => ?_)
+    have hden : Continuous fun ζ : ℂ => ‖ζ - w‖ ^ 2 := by fun_prop
+    refine continuousOn_const.div hden.continuousOn (fun ζ hζ => ?_)
     have hζ' : ‖ζ‖ = 1 := by simpa using hζ
     have : ζ - w ≠ 0 := fun h => by
       rw [sub_eq_zero] at h
       rw [h] at hζ'
       linarith
-    positivity
+    exact pow_ne_zero 2 (norm_ne_zero_iff.2 this)
   have hP : ContinuousOn (fun ζ => (poisson w ζ : ℂ) * φ ζ) (sphere 0 1) :=
     (continuous_ofReal.comp_continuousOn hP0).mul (hψ.mono sphere_subset_closedBall)
   rw [integral_circleMeasure (WP2.aestronglyMeasurable_circleMeasure_of_continuousOn hP),
@@ -1270,7 +1274,9 @@ Copyright (c) 2026 Joaquim Ortega. All rights reserved.
 No project-wide license has been specified.
 Authors: Joaquim Ortega
 -/
-import Mathlib
+module
+
+public import Mathlib
 
 /-!
 # Green's second identity on centred discs (Lemma G)
@@ -1287,7 +1293,7 @@ using `2π`-periodicity) then gives the formula.
 Blueprint: `blueprint/modules/05-green-disc.md`, §2.
 -/
 
-noncomputable section
+@[expose] public noncomputable section
 
 open MeasureTheory Complex Metric Set Filter Topology InnerProductSpace
 open scoped Laplacian Real
@@ -1657,7 +1663,9 @@ Copyright (c) 2026 Joaquim Ortega. All rights reserved.
 No project-wide license has been specified.
 Authors: Joaquim Ortega
 -/
-import Mathlib
+module
+
+public import Mathlib
 
 /-!
 # The approximate identity `2η / (|v - w|² + η)²`
@@ -1671,7 +1679,7 @@ Blueprint: `blueprint/modules/05-green-disc.md`, §3.6, and the review
 `reviews/blueprint-review-05-06-green.md`, Minor 3.
 -/
 
-noncomputable section
+@[expose] public noncomputable section
 
 open MeasureTheory Complex Metric Set Filter Topology
 open scoped Real
@@ -1701,9 +1709,9 @@ theorem integral_Ioi_mul_inv_one_add_sq_sq :
       (tendsto_atTop_add_const_left _ 1 (tendsto_pow_atTop two_ne_zero)).const_mul_atTop
         two_pos
     simpa using (tendsto_inv_atTop_zero.comp this).neg
+  have hpoly : Continuous fun y : ℝ => 2 * (1 + y ^ 2) := by fun_prop
   have hcont : ContinuousWithinAt (fun y : ℝ => -(2 * (1 + y ^ 2))⁻¹) (Ici 0) 0 :=
-    (Continuous.continuousWithinAt (by
-      refine (Continuous.inv₀ (by fun_prop) (fun y => by positivity)).neg))
+    (hpoly.inv₀ fun y => by positivity).neg.continuousWithinAt
   rw [integral_Ioi_of_hasDerivAt_of_nonneg hcont hderiv
     (fun x hx => by have : (0 : ℝ) < x := hx; positivity) hlim]
   norm_num
@@ -1801,7 +1809,9 @@ Copyright (c) 2026 Joaquim Ortega. All rights reserved.
 No project-wide license has been specified.
 Authors: Joaquim Ortega
 -/
-import RudinDiag.Basic.Defs
+module
+
+public import RudinDiag.Basic.Defs
 
 /-!
 # Circle means of the Poisson kernel and of the Green function
@@ -1816,7 +1826,7 @@ import RudinDiag.Basic.Defs
 Blueprint: `blueprint/modules/05-green-disc.md`, §3 and §6.
 -/
 
-noncomputable section
+public noncomputable section
 
 open MeasureTheory Complex Metric Set Filter Topology InnerProductSpace
 open scoped ComplexConjugate Real
@@ -1827,12 +1837,12 @@ namespace RudinDiag.WP2
 
 theorem poisson_eq_poissonKernel {ζ : ℂ} (hζ : ‖ζ‖ = 1) (v : ℂ) :
     poisson v ζ = poissonKernel 0 v ζ := by
-  simp [poisson, poissonKernel, hζ]
+  simp [poisson, poissonKernel_def, hζ]
 
 theorem poisson_eq_re {ζ : ℂ} (hζ : ‖ζ‖ = 1) (v : ℂ) :
     poisson v ζ = ((ζ + v) / (ζ - v)).re := by
   rw [poisson_eq_poissonKernel hζ, poissonKernel_eq_re_herglotzRieszKernel]
-  simp [herglotzRieszKernel]
+  simp [herglotzRieszKernel_def]
 
 theorem harmonicAt_poisson_left {ζ v : ℂ} (hζ : ‖ζ‖ = 1) (hv : v ≠ ζ) :
     HarmonicAt (fun u => poisson u ζ) v := by
@@ -1944,7 +1954,7 @@ theorem circleAverage_greenFn {w : ℂ} (hw : ‖w‖ < 1) {r : ℝ} (hr0 : 0 < 
       linarith
     exact greenFn_eq_log_sub hv (one_sub_conj_mul_ne_zero hw hv')
   rw [Real.circleAverage_congr_codiscreteWithin heq hr0.ne',
-    Real.circleAverage_sub (circleIntegrable_log_norm_sub_const r)
+    Real.circleAverage_sub (show CircleIntegrable (fun z => Real.log ‖z - w‖) 0 r by fun_prop)
       (circleIntegrable_log_norm_one_sub hw habs),
     circleAverage_log_norm_one_sub hw habs,
     circleAverage_log_norm_sub_const_eq_log_radius_add_posLog hr0.ne', sub_zero, zero_sub,
@@ -2023,8 +2033,10 @@ Copyright (c) 2026 Joaquim Ortega. All rights reserved.
 No project-wide license has been specified.
 Authors: Joaquim Ortega
 -/
-import RudinDiag.WP2.LemmaG
-import RudinDiag.WP2.Kernels
+module
+
+public import RudinDiag.WP2.LemmaG
+public import RudinDiag.WP2.Kernels
 
 /-!
 # Radial derivatives and boundary estimates
@@ -2040,7 +2052,7 @@ together with the elementary estimates on `|v| = ρ < 1` used in the limits `ρ 
 Blueprint: `blueprint/modules/05-green-disc.md`.
 -/
 
-noncomputable section
+@[expose] public noncomputable section
 
 open MeasureTheory Complex Metric Set Filter Topology InnerProductSpace
 open scoped ComplexConjugate Real
@@ -2282,10 +2294,10 @@ theorem tendsto_molRay {w : ℂ} (hw : ‖w‖ < 1) (θ : ℝ) :
     linarith
   have hc : ContinuousAt (fun η : ℝ => molRay w η θ) 0 := by
     unfold molRay
-    refine (continuousAt_const.div (continuousAt_const.add continuousAt_id) ?_).sub
-      continuousAt_const
-    have : ‖circleMap 0 1 θ - w‖ ^ 2 ≠ 0 := by positivity
-    simpa using this
+    have hden : ContinuousAt (fun η : ℝ => ‖circleMap 0 1 θ - w‖ ^ 2 + η) 0 := by fun_prop
+    refine (continuousAt_const.div hden ?_).sub continuousAt_const
+    rw [add_zero]
+    positivity
   have h0 : Tendsto (fun c : ℝ => (c ^ 2)⁻¹) atTop (𝓝 0) :=
     tendsto_inv_atTop_zero.comp (tendsto_pow_atTop two_ne_zero)
   have := hc.tendsto.comp h0
@@ -2332,10 +2344,10 @@ theorem tendsto_molKernel {w v : ℂ} (hv : v ≠ w) (h1 : 1 - conj w * v ≠ 0)
   have hd : 0 < ‖v - w‖ := norm_pos_iff.2 (sub_ne_zero.2 hv)
   have hc : ContinuousAt (fun η : ℝ => molKernel w η v) 0 := by
     unfold molKernel
-    refine (continuousAt_const.mul ((continuousAt_const.add continuousAt_id).log ?_)).sub
-      continuousAt_const
-    have : ‖v - w‖ ^ 2 ≠ 0 := by positivity
-    simpa using this
+    have harg : ContinuousAt (fun η : ℝ => ‖v - w‖ ^ 2 + η) 0 := by fun_prop
+    refine (continuousAt_const.mul (harg.log ?_)).sub continuousAt_const
+    rw [add_zero]
+    positivity
   have h0 : Tendsto (fun c : ℝ => (c ^ 2)⁻¹) atTop (𝓝 0) :=
     tendsto_inv_atTop_zero.comp (tendsto_pow_atTop two_ne_zero)
   have := hc.tendsto.comp h0
@@ -2456,7 +2468,9 @@ Copyright (c) 2026 Joaquim Ortega. All rights reserved.
 No project-wide license has been specified.
 Authors: Joaquim Ortega
 -/
-import RudinDiag.WP2.Radial
+module
+
+public import RudinDiag.WP2.Radial
 
 /-!
 # Boundary terms of Green's identity for `P(·,ζ)^m` and `|v-ζ|^{2m} φ`
@@ -2473,7 +2487,7 @@ We also record the exhaustion `∫_{|v|<ρ} f → ∫_𝔻 f`.
 Blueprint: `blueprint/modules/05-green-disc.md`, §4.
 -/
 
-noncomputable section
+@[expose] public noncomputable section
 
 open MeasureTheory Complex Metric Set Filter Topology InnerProductSpace
 open scoped ComplexConjugate Real Laplacian
@@ -2915,7 +2929,7 @@ theorem tendsto_setIntegral_ball {f : ℂ → ℂ} (hf : IntegrableOn f (ball (0
       ∫ v in ball (0 : ℂ) ρ, f v := by
     filter_upwards [self_mem_nhdsWithin] with ρ hρ
     rw [setIntegral_indicator measurableSet_ball,
-      inter_eq_right.2 (ball_subset_ball (le_of_lt hρ))]
+      inter_eq_right.2 (ball_subset_ball (show ρ ≤ (1 : ℝ) from le_of_lt hρ))]
   refine Tendsto.congr' e ?_
   refine tendsto_integral_filter_of_dominated_convergence (fun v => ‖f v‖) ?_ ?_ hf.norm ?_
   · exact Eventually.of_forall fun ρ => hf.aestronglyMeasurable.indicator measurableSet_ball
