@@ -633,7 +633,7 @@ private theorem lintegral_gaussC_stable_aux {f : ℂ → ℝ≥0∞} (hf : Measu
     intro z u
     simp only [gaussDensity]
     rw [← ENNReal.ofReal_mul (by positivity), ← ENNReal.ofReal_mul (by positivity)]
-    congr 1
+    refine congrArg ENNReal.ofReal ?_
     have e : ∀ x y : ℂ, π⁻¹ * Real.exp (-‖x‖ ^ 2) * (π⁻¹ * Real.exp (-‖y‖ ^ 2)) =
         π⁻¹ * π⁻¹ * Real.exp (-(‖x‖ ^ 2 + ‖y‖ ^ 2)) := by
       intro x y

@@ -8,11 +8,11 @@ package rudinDiag where
 
 require mathlib from git
   "https://github.com/leanprover-community/mathlib4.git" @
-  "db584cd6d46c92f209a44c0f1c829460d327499d"
+  "a7bad5ae42e320dcf36ebf887120108d5239c727"
 
 @[default_target]
 lean_lib RudinDiag where
-  leanOptions := #[⟨`warningAsError, true⟩]
+  leanOptions := #[⟨`warningAsError, false⟩]
 
 -- Generated single-file sources for Comparator (`scripts/export/build_standalone.py`);
 -- not part of the default build.

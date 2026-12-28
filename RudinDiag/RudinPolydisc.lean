@@ -330,9 +330,10 @@ private theorem lintegral_torusMeasure_dilation {d : ℕ} {f : (Fin d → ℂ) �
   have hmeas : AEMeasurable (Function.uncurry fun x ζ => F (x • ζ))
       (circleMeasure.prod (torusMeasure d)) := by
     set U : Set (ℂ × (Fin d → ℂ)) := {q | s • (q.1 • q.2) ∈ polydisc d}
-    have hU : IsOpen U := isOpen_ball.preimage (by fun_prop)
+    have hmap : Continuous fun q : ℂ × (Fin d → ℂ) => s • (q.1 • q.2) := by fun_prop
+    have hU : IsOpen U := isOpen_ball.preimage hmap
     have hcont : ContinuousOn (fun q : ℂ × (Fin d → ℂ) => f (s • (q.1 • q.2))) U :=
-      hf.continuousOn.comp (by fun_prop) fun q hq => hq
+      hf.continuousOn.comp hmap.continuousOn fun q hq => hq
     have hae : ∀ᵐ q ∂circleMeasure.prod (torusMeasure d), q ∈ U := by
       have h1 := (Measure.quasiMeasurePreserving_fst (μ := circleMeasure)
         (ν := torusMeasure d)).ae ae_circleMeasure_norm_eq_one

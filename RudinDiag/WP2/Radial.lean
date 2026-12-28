@@ -262,10 +262,10 @@ theorem tendsto_molRay {w : ℂ} (hw : ‖w‖ < 1) (θ : ℝ) :
     linarith
   have hc : ContinuousAt (fun η : ℝ => molRay w η θ) 0 := by
     unfold molRay
-    refine (continuousAt_const.div (continuousAt_const.add continuousAt_id) ?_).sub
-      continuousAt_const
-    have : ‖circleMap 0 1 θ - w‖ ^ 2 ≠ 0 := by positivity
-    simpa using this
+    have hden : ContinuousAt (fun η : ℝ => ‖circleMap 0 1 θ - w‖ ^ 2 + η) 0 := by fun_prop
+    refine (continuousAt_const.div hden ?_).sub continuousAt_const
+    rw [add_zero]
+    positivity
   have h0 : Tendsto (fun c : ℝ => (c ^ 2)⁻¹) atTop (𝓝 0) :=
     tendsto_inv_atTop_zero.comp (tendsto_pow_atTop two_ne_zero)
   have := hc.tendsto.comp h0
@@ -312,10 +312,10 @@ theorem tendsto_molKernel {w v : ℂ} (hv : v ≠ w) (h1 : 1 - conj w * v ≠ 0)
   have hd : 0 < ‖v - w‖ := norm_pos_iff.2 (sub_ne_zero.2 hv)
   have hc : ContinuousAt (fun η : ℝ => molKernel w η v) 0 := by
     unfold molKernel
-    refine (continuousAt_const.mul ((continuousAt_const.add continuousAt_id).log ?_)).sub
-      continuousAt_const
-    have : ‖v - w‖ ^ 2 ≠ 0 := by positivity
-    simpa using this
+    have harg : ContinuousAt (fun η : ℝ => ‖v - w‖ ^ 2 + η) 0 := by fun_prop
+    refine (continuousAt_const.mul (harg.log ?_)).sub continuousAt_const
+    rw [add_zero]
+    positivity
   have h0 : Tendsto (fun c : ℝ => (c ^ 2)⁻¹) atTop (𝓝 0) :=
     tendsto_inv_atTop_zero.comp (tendsto_pow_atTop two_ne_zero)
   have := hc.tendsto.comp h0

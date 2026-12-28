@@ -462,7 +462,7 @@ theorem tendsto_setIntegral_ball {f : ℂ → ℂ} (hf : IntegrableOn f (ball (0
       ∫ v in ball (0 : ℂ) ρ, f v := by
     filter_upwards [self_mem_nhdsWithin] with ρ hρ
     rw [setIntegral_indicator measurableSet_ball,
-      inter_eq_right.2 (ball_subset_ball (le_of_lt hρ))]
+      inter_eq_right.2 (ball_subset_ball (show ρ ≤ (1 : ℝ) from le_of_lt hρ))]
   refine Tendsto.congr' e ?_
   refine tendsto_integral_filter_of_dominated_convergence (fun v => ‖f v‖) ?_ ?_ hf.norm ?_
   · exact Eventually.of_forall fun ρ => hf.aestronglyMeasurable.indicator measurableSet_ball

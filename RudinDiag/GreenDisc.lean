@@ -489,8 +489,8 @@ theorem laplacian_poisson_pow {ζ v : ℂ} (hζ : ‖ζ‖ = 1) (hv : v ≠ ζ) 
   have hdP1 : DifferentiableAt ℝ (fun u => Pc u ^ (m - 1)) v := hdP.pow _
   have hH'd : DifferentiableAt ℂ H' v := by
     have hne : (ζ - v) ^ 2 ≠ 0 := pow_ne_zero 2 (sub_ne_zero.2 (Ne.symm hv))
-    exact (differentiableAt_const _).div
-      ((differentiableAt_const _).sub differentiableAt_id |>.pow 2) hne
+    have hden : DifferentiableAt ℂ (fun u : ℂ => (ζ - u) ^ 2) v := by fun_prop
+    exact (differentiableAt_const (2 * ζ)).div hden hne
   have hH'c : DifferentiableAt ℝ (fun u => conj (H' u)) v := (hH'd.restrictScalars ℝ).star
   rw [wirt_congr h1, wirt_mul ((hdP1.const_mul _)) (hH'c.const_mul _),
     wirt_const_mul _ hdP1, wirt_const_mul _ hH'c, wirt_conj, wirtBar_of_differentiableAt hH'd]
@@ -724,13 +724,14 @@ theorem continuous_molRay {w : ℂ} (hw : ‖w‖ < 1) {η : ℝ} (hη : 0 ≤ �
     rw [norm_circleMap_one] at h
     linarith
   unfold molRay
-  refine Continuous.sub ?_ ?_
-  · exact Continuous.div (by fun_prop) (by fun_prop) (fun θ => by
-      have := hpos θ
-      positivity)
-  · exact Continuous.div (by fun_prop) (by fun_prop) (fun θ => by
-      have := hpos θ
-      positivity)
+  have hnum₁ : Continuous fun θ => 1 - (w * conj (circleMap 0 1 θ)).re := by fun_prop
+  have hden₁ : Continuous fun θ => ‖circleMap 0 1 θ - w‖ ^ 2 + η := by fun_prop
+  have hnum₂ : Continuous fun θ => ‖w‖ ^ 2 - (w * conj (circleMap 0 1 θ)).re := by fun_prop
+  have hden₂ : Continuous fun θ => ‖circleMap 0 1 θ - w‖ ^ 2 := by fun_prop
+  refine Continuous.sub (hnum₁.div hden₁ fun θ => ?_) (hnum₂.div hden₂ fun θ => ?_)
+  · exact (add_pos_of_pos_of_nonneg (pow_pos (hpos θ) 2) hη).ne'
+  · exact (pow_pos (hpos θ) 2).ne'
+
 
 /-- The boundary term converges to `-∫ P(w,·) φ`. -/
 theorem tendsto_green_repr_boundary {φ : ℂ → ℂ} {w : ℂ} (hw : ‖w‖ < 1) {ρ' : ℝ} (h1 : 1 < ρ')
@@ -810,13 +811,14 @@ theorem green_representation {φ : ℂ → ℂ} (hφ : ∃ R > 1, ContDiffOn ℝ
   rw [intervalIntegral.integral_neg] at key
   have hP0 : ContinuousOn (fun ζ => poisson w ζ) (sphere 0 1) := by
     unfold poisson
-    refine continuousOn_const.div (Continuous.continuousOn (by fun_prop)) (fun ζ hζ => ?_)
+    have hden : Continuous fun ζ : ℂ => ‖ζ - w‖ ^ 2 := by fun_prop
+    refine continuousOn_const.div hden.continuousOn (fun ζ hζ => ?_)
     have hζ' : ‖ζ‖ = 1 := by simpa using hζ
     have : ζ - w ≠ 0 := fun h => by
       rw [sub_eq_zero] at h
       rw [h] at hζ'
       linarith
-    positivity
+    exact pow_ne_zero 2 (norm_ne_zero_iff.2 this)
   have hP : ContinuousOn (fun ζ => (poisson w ζ : ℂ) * φ ζ) (sphere 0 1) :=
     (continuous_ofReal.comp_continuousOn hP0).mul (hψ.mono sphere_subset_closedBall)
   rw [integral_circleMeasure (WP2.aestronglyMeasurable_circleMeasure_of_continuousOn hP),

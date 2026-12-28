@@ -391,7 +391,7 @@ theorem lintegral_torusMeasure_succ {n : ℕ} {f : (Fin (n + 1) → ℂ) → ℝ
     hf.comp_quasiMeasurePreserving e'.quasiMeasurePreserving
   rw [lintegral_prod_symm _ hf']
   congr 1; ext ζ; congr 1; ext w
-  simp [MeasurableEquiv.piFinSuccAbove_symm_apply]; rfl
+  simp [MeasurableEquiv.piFinSuccAbove_symm_apply]
 
 theorem lintegral_torusMeasure₂ {f : ℂ × ℂ → ℝ≥0∞} (hf : AEMeasurable f torusMeasure₂) :
     ∫⁻ z, f z ∂torusMeasure₂ = ∫⁻ ζ, ∫⁻ w, f (w, ζ) ∂circleMeasure ∂circleMeasure :=

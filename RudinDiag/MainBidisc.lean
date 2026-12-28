@@ -158,7 +158,7 @@ theorem diag_bergman_le_hardy {p : ℝ} (hp : 2 ≤ p) {f : ℂ × ℂ → ℂ}
       = ∫⁻ w, ‖(fun z => f (r • z)) (w, w)‖ₑ ^ p ∂weightedDiskMeasure 2 := by
         simp only [dilation_diag]
     _ ≤ ∫⁻ ζ, ∫⁻ w, ‖(fun z => f (r • z)) (w, ζ)‖ₑ ^ p ∂chainMeasure (2 - 1)
-          ∂circleMeasure := step_le le_rfl hp (exists_dilation hf hr)
+          ∂circleMeasure := step_le (k := 2) (g := fun z => f (r • z)) le_rfl hp (exists_dilation hf hr)
     _ = ∫⁻ z, ‖f (r • z)‖ₑ ^ p ∂torusMeasure₂ := by
         rw [show (2 : ℕ) - 1 = 1 from rfl, chainMeasure_one,
           lintegral_torusMeasure₂ (aemeasurable_dilation_torus hf hr p)]

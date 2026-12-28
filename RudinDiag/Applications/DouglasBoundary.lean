@@ -62,10 +62,11 @@ private theorem radialVariation_rpow_le {p : ℝ} (hp : 1 ≤ p) (a : ℂ → �
     ((measurable_deriv a).comp
       (Complex.measurable_ofReal.mul_const ζ)).aestronglyMeasurable
   have h := eLpNorm_le_eLpNorm_of_exponent_le
+    (f := fun t : ℝ => deriv a (t * ζ)) (μ := volume.restrict (Ioo (0 : ℝ) 1))
     (by rw [← ENNReal.ofReal_one]; exact ENNReal.ofReal_le_ofReal hp :
-      (1 : ℝ≥0∞) ≤ ENNReal.ofReal p) hm
-  rw [eLpNorm_one_eq_lintegral_enorm, eLpNorm_eq_lintegral_rpow_enorm_toReal (by simpa using hp0)
-    ENNReal.ofReal_ne_top, ENNReal.toReal_ofReal hp0.le] at h
+      (1 : ℝ≥0∞) ≤ ENNReal.ofReal p)
+  rw [eLpNorm_one_eq_lintegral_eNorm hm, eLpNorm_eq_lintegral_rpow_eNorm_toReal (by simpa using hp0)
+    ENNReal.ofReal_ne_top hm, ENNReal.toReal_ofReal hp0.le] at h
   calc radialVariation a ζ ^ p
       ≤ ((∫⁻ t in Ioo (0 : ℝ) 1, ‖deriv a (t * ζ)‖ₑ ^ p) ^ (1 / p)) ^ p :=
         ENNReal.rpow_le_rpow h hp0.le

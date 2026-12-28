@@ -396,7 +396,7 @@ theorem WP8.stepA_le {n : ℕ} {p : ℝ} (hp : 2 ≤ p) {f : (Fin (n + 2) → �
         defectDensity (p / 2) (WP8.dilSlice f r ξ) z) ∂(diskMeasure.prod diskMeasure) ≤
       ∫⁻ x, ‖f (r • WP8.ins x ξ)‖ₑ ^ p ∂torusMeasure₂ := by
     filter_upwards [WP8.ae_torusMeasure_norm_le n] with ξ hξ
-    exact defect_lower_bound hp ⟨1 / r, h1r, WP8.analyticOnNhd_dilSlice hf hr hξ⟩
+    exact defect_lower_bound (g := WP8.dilSlice f r ξ) hp ⟨1 / r, h1r, WP8.analyticOnNhd_dilSlice hf hr hξ⟩
   have hsplit : ∫⁻ z, ‖f (r • z)‖ₑ ^ p ∂torusMeasure (n + 2) =
       ∫⁻ ξ, ∫⁻ x, ‖f (r • WP8.ins x ξ)‖ₑ ^ p ∂torusMeasure₂ ∂torusMeasure n :=
     WP8.lintegral_pi_ins circleMeasure (WP8.aemeasurable_dilate hf hr p)

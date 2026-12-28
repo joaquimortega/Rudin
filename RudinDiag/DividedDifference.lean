@@ -264,7 +264,7 @@ private theorem monomialML_apply {d n : ℕ} (s : Fin n → Fin d) (v : Fin n �
 private theorem norm_monomialML_le {d n : ℕ} (s : Fin n → Fin d) : ‖monomialML s‖ ≤ 1 := by
   refine ContinuousMultilinearMap.opNorm_le_bound zero_le_one fun v => ?_
   rw [monomialML_apply, norm_prod, one_mul]
-  exact Finset.prod_le_prod (fun _ _ => norm_nonneg _) fun l _ => norm_le_pi_norm (v l) (s l)
+  exact Finset.prod_le_prod₀ (fun _ _ => norm_nonneg _) fun l _ => norm_le_pi_norm (v l) (s l)
 
 /-- Every multi-index `α` with `|α| = n` is the counting function of some `s : Fin n → Fin d`. -/
 private theorem exists_tuple_of_mem_antidiagonalTuple {d n : ℕ} {α : Fin d → ℕ}

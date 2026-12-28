@@ -182,7 +182,7 @@ theorem bergmanNormPow_le_liminf {k : ℕ} {g : ℂ → ℂ} (hg : ContinuousOn 
   set G := unitDisc.indicator g
   have hG : Measurable G := measurable_indicator_unitDisc hg
   have hmeas : ∀ r : ℝ, AEMeasurable (fun w => ‖G (r * w)‖ₑ ^ p) (weightedDiskMeasure k) :=
-    fun r => ((hG.comp (measurable_const_mul _)).enorm.pow_const p).aemeasurable
+    fun r => ((hG.comp (measurable_const_mul _)).eNorm.pow_const p).aemeasurable
   have hev := eventually_mem_Ioo_nhdsLT_one
   have hlim : ∀ᵐ w ∂weightedDiskMeasure k,
       liminf (fun r : ℝ => ‖G (r * w)‖ₑ ^ p) (𝓝[<] 1) = ‖g w‖ₑ ^ p := by
@@ -198,7 +198,7 @@ theorem bergmanNormPow_le_liminf {k : ℕ} {g : ℂ → ℂ} (hg : ContinuousOn 
       simp only [G]
       rw [Set.indicator_of_mem (ofReal_mul_mem_unitDisc (abs_le_one_of_mem_Ioo hr) hw)]
     exact Tendsto.congr' h3.symm
-      ((ENNReal.continuous_rpow_const.tendsto _).comp (continuous_enorm.tendsto _ |>.comp h2))
+      ((ENNReal.continuous_rpow_const.tendsto _).comp (continuous_eNorm.tendsto _ |>.comp h2))
   have hint : (fun r : ℝ => ∫⁻ w, ‖G (r * w)‖ₑ ^ p ∂weightedDiskMeasure k) =ᶠ[𝓝[<] 1]
       fun r => ∫⁻ w, ‖g (r * w)‖ₑ ^ p ∂weightedDiskMeasure k := by
     filter_upwards [hev] with r hr
@@ -270,8 +270,9 @@ private theorem continuousOn_poissonKernel_zero (w : ℂ) :
     simp only [sub_zero, sub_eq_zero] at h
     rw [h] at hζ
     exact lt_irrefl ‖w‖ hζ
-  unfold poissonKernel
-  exact (ContinuousAt.div (by fun_prop) (by fun_prop) (by positivity)).continuousWithinAt
+  have hnum : ContinuousAt (fun z : ℂ => ‖z - 0‖ ^ 2 - ‖w - 0‖ ^ 2) ζ := by fun_prop
+  have hden : ContinuousAt (fun z : ℂ => ‖z - 0 - (w - 0)‖ ^ 2) ζ := by fun_prop
+  exact (hnum.div hden (pow_ne_zero 2 (norm_ne_zero_iff.2 hne))).continuousWithinAt
 
 /-- The Poisson kernel has total mass one. -/
 private theorem integral_poisson_circleMeasure {w : ℂ} (hw : ‖w‖ < 1) :
@@ -349,15 +350,15 @@ theorem norm_rpow_le_poisson {g : ℂ → ℂ} {t R : ℝ} (ht : 0 < t) (htR : t
       (withDensity_absolutelyContinuous _ _)
   have h1 : ‖g w‖ₑ ≤ ∫⁻ ζ, ‖G ζ‖ₑ ∂ν := by
     rw [← hP, lintegral_withDensity_eq_lintegral_mul_non_measurable _ hρ hρfin]
-    refine (enorm_integral_le_lintegral_enorm _).trans (le_of_eq (lintegral_congr_ae ?_))
+    refine (eNorm_integral_le_lintegral_eNorm _).trans (le_of_eq (lintegral_congr_ae ?_))
     filter_upwards [ae_circleMeasure_norm_eq_one] with ζ hζ
-    rw [Pi.smul_apply', enorm_smul, poissonKernel_zero_eq_poisson hζ,
-      Real.enorm_of_nonneg (poisson_nonneg hw'.le ζ)]
+    rw [Pi.smul_apply', eNorm_smul, poissonKernel_zero_eq_poisson hζ,
+      Real.eNorm_of_nonneg (poisson_nonneg hw'.le ζ)]
     rfl
   have hp0 : p ≠ 0 := by positivity
   have h2 : ∫⁻ ζ, ‖G ζ‖ₑ ∂ν ≤ (∫⁻ ζ, ‖G ζ‖ₑ ^ p ∂ν) ^ p⁻¹ := by
-    have := eLpNorm_le_eLpNorm_of_exponent_le (μ := ν) (p := 1) (q := ENNReal.ofReal p)
-      (by simpa using hp) hGν
+    have := eLpNorm_le_eLpNorm_of_exponent_le (f := G) (μ := ν) (p := 1) (q := ENNReal.ofReal p)
+      (by simpa using hp)
     rwa [eLpNorm_one_eq_lintegral_enorm, eLpNorm_eq_lintegral_rpow_enorm_toReal
       (by simp; linarith) ENNReal.ofReal_ne_top, ENNReal.toReal_ofReal (by linarith),
       one_div] at this
@@ -411,7 +412,7 @@ private theorem aemeasurable_circle_dilation {g : ℂ → ℂ} {R t : ℝ} (ht :
   aemeasurable_circleMeasure_of_continuousOn (isOpen_setOf_mul_norm_lt t R)
     (fun z hz => by simpa [hz] using htR)
     (ENNReal.continuous_rpow_const.comp_continuousOn
-      (continuousOn_comp_ofReal_mul ht hg).enorm)
+      (continuousOn_comp_ofReal_mul ht hg).eNorm)
 
 /-- Integral means over the circle are nondecreasing in the radius (`p ≥ 1`). -/
 theorem circle_mean_mono {g : ℂ → ℂ} {R : ℝ} (hg : AnalyticOnNhd ℂ g (ball 0 R)) {p : ℝ}
@@ -492,11 +493,13 @@ private theorem aemeasurable_torus_dilation {d : ℕ} {f : (Fin d → ℂ) → �
     (hf : ContinuousOn f (ball 0 R)) {s : Fin d → ℝ} (hs : ∀ j, 0 ≤ s j) (hsR : ∀ j, s j < R)
     (p : ℝ) : AEMeasurable (fun z => ‖f (fun j => (s j : ℂ) * z j)‖ₑ ^ p) (torusMeasure d) := by
   have hc : Continuous fun z : Fin d → ℂ => fun j => (s j : ℂ) * z j := by fun_prop
-  refine aemeasurable_torusMeasure_of_continuousOn
-    (hU := (isOpen_ball (x := 0) (ε := R)).preimage hc)
-    (fun z hz => mem_ball_zero_iff.2 (norm_ofReal_mul_lt_of_torus hR hs hsR hz)) ?_
-  exact ENNReal.continuous_rpow_const.comp_continuousOn
-    (hf.comp hc.continuousOn fun z hz => hz).enorm
+  have hF : ContinuousOn (fun z : Fin d → ℂ => ‖f (fun j => (s j : ℂ) * z j)‖ₑ ^ p)
+      ((fun z : Fin d → ℂ => fun j => (s j : ℂ) * z j) ⁻¹' ball 0 R) :=
+    ENNReal.continuous_rpow_const.comp_continuousOn
+      (hf.comp hc.continuousOn fun z hz => hz).eNorm
+  exact aemeasurable_torusMeasure_of_continuousOn
+    ((isOpen_ball (x := (0 : Fin d → ℂ)) (ε := R)).preimage hc)
+    (fun z hz => mem_ball_zero_iff.2 (norm_ofReal_mul_lt_of_torus hR hs hsR hz)) hF
 
 private theorem ofReal_mul_finCons {n : ℕ} (s : Fin (n + 1) → ℝ) (w : ℂ) (ζ : Fin n → ℂ) :
     (fun j => (s j : ℂ) * (Fin.cons w ζ : Fin (n + 1) → ℂ) j) =
@@ -542,7 +545,7 @@ theorem torus_mean_mono {d : ℕ} {f : (Fin d → ℂ) → ℂ} {R : ℝ}
         · simp only [Fin.cons_succ]; fun_prop
       refine aemeasurable_of_continuousOn_of_ae ((isOpen_ball (x := 0) (ε := R)).preimage hc)
         ?_ (ENNReal.continuous_rpow_const.comp_continuousOn
-          (hf.continuousOn.comp hc.continuousOn fun x hx => hx).enorm)
+          (hf.continuousOn.comp hc.continuousOn fun x hx => hx).eNorm)
       have h1 := (Measure.quasiMeasurePreserving_fst (μ := torusMeasure n)
         (ν := circleMeasure)).ae (ae_torusMeasure_norm_eq_one n)
       have h2 := (Measure.quasiMeasurePreserving_snd (μ := torusMeasure n)
@@ -673,7 +676,7 @@ theorem hardyNormPow_eq_lintegral {d : ℕ} {f : (Fin d → ℂ) → ℂ}
         (((pi_norm_le_iff_of_nonneg zero_le_one).2 fun j => (hz j).le).trans_lt hR1)
       have h1 : Tendsto (fun n => r n • z) atTop (𝓝 z) := by
         simpa using hrlim.smul_const z
-      exact (ENNReal.continuous_rpow_const.tendsto _).comp ((continuous_enorm.tendsto _).comp
+      exact (ENNReal.continuous_rpow_const.tendsto _).comp ((continuous_eNorm.tendsto _).comp
         ((hf.continuousOn.continuousAt (isOpen_ball.mem_nhds hz1)).tendsto.comp h1))
     calc ∫⁻ z, ‖f z‖ₑ ^ p ∂torusMeasure d
         = ∫⁻ z, liminf (fun n => ‖f (r n • z)‖ₑ ^ p) atTop ∂torusMeasure d :=

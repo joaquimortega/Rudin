@@ -47,9 +47,9 @@ theorem integral_Ioi_mul_inv_one_add_sq_sq :
       (tendsto_atTop_add_const_left _ 1 (tendsto_pow_atTop two_ne_zero)).const_mul_atTop
         two_pos
     simpa using (tendsto_inv_atTop_zero.comp this).neg
+  have hpoly : Continuous fun y : ℝ => 2 * (1 + y ^ 2) := by fun_prop
   have hcont : ContinuousWithinAt (fun y : ℝ => -(2 * (1 + y ^ 2))⁻¹) (Ici 0) 0 :=
-    (Continuous.continuousWithinAt (by
-      refine (Continuous.inv₀ (by fun_prop) (fun y => by positivity)).neg))
+    (hpoly.inv₀ fun y => by positivity).neg.continuousWithinAt
   rw [integral_Ioi_of_hasDerivAt_of_nonneg hcont hderiv
     (fun x hx => by have : (0 : ℝ) < x := hx; positivity) hlim]
   norm_num
