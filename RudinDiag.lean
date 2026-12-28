@@ -23,4 +23,7 @@ import RudinDiag.Polydisc
 import RudinDiag.Applications.Nikolskii
 import RudinDiag.Applications.Khinchin
 import RudinDiag.Applications.Douglas
+import RudinDiag.Applications.CircleConvexity
+import RudinDiag.Applications.KhinchinUpper
+import RudinDiag.Applications.DouglasBoundary
 import RudinDiag.MainResults

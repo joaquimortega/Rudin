@@ -7,6 +7,8 @@ import RudinDiag.Polydisc
 import RudinDiag.Applications.Nikolskii
 import RudinDiag.Applications.Khinchin
 import RudinDiag.Applications.Douglas
+import RudinDiag.Applications.KhinchinUpper
+import RudinDiag.Applications.DouglasBoundary
 
 /-!
 # Main results, indexed by the numbering of `paper/rudinfinal.tex`
@@ -37,14 +39,22 @@ import RudinDiag.Applications.Douglas
 * Lemma 3.4: `green_bidisc_weighted`.
 * Lemma 3.5: `positivity_weighted`.
 * Corollary 4.1, `(eq:nikolskii)` and the trigonometric version: `nikolskii`, `nikolskii_trig`.
-* Corollary 4.2 (lower bound): `khinchin_lower_bound`, `hardyNormPow_sum_gt`,
-  `hardyNormPow_linear`.
+* Corollary 4.2: `khinchin_bounds` (both bounds, as printed); lower bound
+  `khinchin_lower_bound`, `hardyNormPow_sum_gt`, `hardyNormPow_linear`; upper bound
+  `khinchin_upper_bound`.
+* The facts quoted in §4.2: Khinchin's inequality for Steinhaus variables
+  `khinchin_inequality`, `(eq:Bpd)` `khinchinConstPow_eq`, strict monotonicity in `d`
+  `strictMono_khinchinConstPow`, optimality of the constant `tendsto_khinchinConstPow`.
 * `(eq:adjoint)`: `diagAdjoint`, `diagAdjoint_deriv`, `diagAdjoint_diag`.
-* Corollary 4.3, `(eq:boundary)`: `douglas_le`, `douglas_eq_iff`,
-  `bergmanNormPow_le_hardyNormPow₂_diagAdjoint` (Hardy-norm form, every holomorphic `a`);
-  boundary form for `a` holomorphic near the closed disc: `douglas_boundary`,
-  `douglas_boundary_eq_iff`.
-* Douglas' formula (`p = 2`): `douglas_formula`, `douglas_formula_boundary`.
+* Corollary 4.3, `(eq:boundary)`: `douglas_radialLimit_le`, `douglas_radialLimit_eq_iff`, for
+  every `a` with `a' ∈ A^p`; the boundary values are the radial limits `radialLimit`, which exist
+  a.e. (`ae_tendsto_radialLimit`).
+  Hardy-norm form (every holomorphic `a`): `douglas_le`, `douglas_eq_iff`,
+  `bergmanNormPow_le_hardyNormPow₂_diagAdjoint`; the two forms agree by
+  `hardyNormPow₂_divDiff₂_eq_radialLimit`.  For `a` holomorphic near the closed disc, with the
+  values of `a` itself: `douglas_boundary`, `douglas_boundary_eq_iff`.
+* Douglas' formula (`p = 2`): `douglas_formula_radialLimit` (every `a` with `a' ∈ A²`),
+  `douglas_formula`, `douglas_formula_boundary`.
 * Final remark of §4 (`D*D` is not contractive on `H^p`): `diagAdjoint_diag_not_contractive`.
 
 The `example`s below check at compile time that every declaration of the table exists.
@@ -109,6 +119,12 @@ example := @nikolskii_trig
 example := @khinchin_lower_bound
 example := @hardyNormPow_sum_gt
 example := @hardyNormPow_linear
+example := @khinchin_upper_bound
+example := @khinchin_bounds
+example := @khinchin_inequality
+example := @khinchinConstPow_eq
+example := @strictMono_khinchinConstPow
+example := @tendsto_khinchinConstPow
 example := @diagAdjoint_deriv
 example := @diagAdjoint_diag
 example := @douglas_le
@@ -118,6 +134,11 @@ example := @douglas_boundary
 example := @douglas_boundary_eq_iff
 example := @douglas_formula
 example := @douglas_formula_boundary
+example := @ae_tendsto_radialLimit
+example := @hardyNormPow₂_divDiff₂_eq_radialLimit
+example := @douglas_radialLimit_le
+example := @douglas_radialLimit_eq_iff
+example := @douglas_formula_radialLimit
 example := @diagAdjoint_diag_not_contractive
 
 end RudinDiag

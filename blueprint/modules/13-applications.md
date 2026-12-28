@@ -11,6 +11,9 @@
 `Basic.HardyBergman` (`hardyNormPow₂_eq_lintegral`), `Operators` (`Lop_eq_paper`,
 `Lop_exp_mul_log`).
 
+**Continued in** [14](14-khinchin-upper-douglas-boundary.md): the upper bound of Corollary 4.2, `eq:Bpd`, and
+the boundary form of Corollary 4.3 for every $a$ with $a'\in A^p$.
+
 ## 1. Statements
 
 | Lean | Paper |
@@ -53,8 +56,8 @@ $\le2n$ with $|Q|=|T|$; apply Corollary 4.1 with $2n$: $2n\cdot p/2+1=np+1$.
   and $B^p_{p,d}$ is at least this.
 
 The paper's identity $B_{p,d}=\|z_1+\dots+z_d\|_{H^p}/\sqrt d$ (`eq:Bpd`, from [BC2002]) and the upper bound
-$B^p_{p,d}<\Gamma(1+p/2)$ (from [BOCS2023, Lemma 5.1] and the CLT) are literature results and are not
-formalized; the lower bound does not need them.
+$B^p_{p,d}<\Gamma(1+p/2)$ (from [BOCS2023, Lemma 5.1] and the CLT) are literature results; the lower bound
+does not need them. They are proved in [note 14](14-khinchin-upper-douglas-boundary.md), §§2–3.
 
 ## 4. Corollary 4.3
 
@@ -82,10 +85,9 @@ Let $f=a[z_1,z_2]$ (`divDiff₂ a`), holomorphic on $\mathbb D^2$ (`analyticOnNh
 ## 5. Remarks for the source
 
 * Corollary 4.3 is stated with the boundary integral of $(a(\zeta_1)-a(\zeta_2))/(\zeta_1-\zeta_2)$ under the sole
-  hypothesis $a'\in A^p$. Identifying this boundary integral with $\|D^*a'\|^p_{H^p}$ requires the boundary
-  theory of $H^p(\mathbb D^2)$ (radial limits, $\|f\|_{H^p}=\|f^*\|_{L^p}$) together with the continuity of $a$ on
-  $\overline{\mathbb D}$ for $p>2$, which are not formalized; the Hardy-norm form is proved in general and the
-  boundary form for $a$ holomorphic near $\overline{\mathbb D}$.
+  hypothesis $a'\in A^p$. This note proves the Hardy-norm form in general and the boundary form for $a$
+  holomorphic near $\overline{\mathbb D}$. Identifying the boundary integral with $\|D^*a'\|^p_{H^p}$ in general does not
+  need the boundary theory of $H^p(\mathbb D^2)$: see [note 14](14-khinchin-upper-douglas-boundary.md), §4.
 * The equivalence "$g\in A^p\iff D^*g\in H^p$" for $1<p<\infty$ (duality and M. Riesz) and the remarks
   (Levin–Lubinsky, Nessel–Wilmes, Riesz projection formula, non-contractivity of $D^*D$) are
   discussion and are not formalized.
@@ -301,8 +303,8 @@ import RudinDiag.Polydisc
 
 `B_{p,d} = sup_{‖a‖₂ = 1} ‖∑ aⱼ zⱼ‖_{H^p(𝔻^d)}`; we work with `B_{p,d}^p` and prove the lower
 bound `d^{p/2} Γ(d) Γ(1+p/2)/Γ(d+p/2) < B_{p,d}^p` of Corollary 4.2.  The upper bound
-`B_{p,d}^p < Γ(1+p/2)` is quoted in the paper from [BOCS2023, Lemma 5.1] and is not
-formalized.
+`B_{p,d}^p < Γ(1+p/2)`, which the paper quotes from [BOCS2023, Lemma 5.1], is proved in
+`RudinDiag.Applications.KhinchinUpper`.
 
 Blueprint: `blueprint/modules/13-applications.md`.
 -/
@@ -467,7 +469,9 @@ For `2 < p` and `a' ∈ A^p(𝔻)`: `‖a'‖^p_{A^p} ≤ ‖a[z₁,z₂]‖^p_{
 is affine.  The paper states the right-hand side as the boundary integral
 `∫_{𝕋²} |(a(ζ₁)-a(ζ₂))/(ζ₁-ζ₂)|^p dm₂`; we prove that form for `a` holomorphic near the
 closed disc, where the identification of the Hardy norm with the boundary integral is
-elementary.  For `p = 2`, `D*` is an isometry `A²(𝔻) → H²(𝔻²)` (Douglas' formula).
+elementary.  The form for every `a` with `a' ∈ A^p`, with radial limits, is in
+`RudinDiag.Applications.DouglasBoundary`.  For `p = 2`, `D*` is an isometry
+`A²(𝔻) → H²(𝔻²)` (Douglas' formula).
 
 Blueprint: `blueprint/modules/13-applications.md`.
 -/
@@ -975,6 +979,8 @@ import RudinDiag.Polydisc
 import RudinDiag.Applications.Nikolskii
 import RudinDiag.Applications.Khinchin
 import RudinDiag.Applications.Douglas
+import RudinDiag.Applications.KhinchinUpper
+import RudinDiag.Applications.DouglasBoundary
 
 /-!
 # Main results, indexed by the numbering of `paper/rudinfinal.tex`
@@ -1005,14 +1011,22 @@ import RudinDiag.Applications.Douglas
 * Lemma 3.4: `green_bidisc_weighted`.
 * Lemma 3.5: `positivity_weighted`.
 * Corollary 4.1, `(eq:nikolskii)` and the trigonometric version: `nikolskii`, `nikolskii_trig`.
-* Corollary 4.2 (lower bound): `khinchin_lower_bound`, `hardyNormPow_sum_gt`,
-  `hardyNormPow_linear`.
+* Corollary 4.2: `khinchin_bounds` (both bounds, as printed); lower bound
+  `khinchin_lower_bound`, `hardyNormPow_sum_gt`, `hardyNormPow_linear`; upper bound
+  `khinchin_upper_bound`.
+* The facts quoted in §4.2: Khinchin's inequality for Steinhaus variables
+  `khinchin_inequality`, `(eq:Bpd)` `khinchinConstPow_eq`, strict monotonicity in `d`
+  `strictMono_khinchinConstPow`, optimality of the constant `tendsto_khinchinConstPow`.
 * `(eq:adjoint)`: `diagAdjoint`, `diagAdjoint_deriv`, `diagAdjoint_diag`.
-* Corollary 4.3, `(eq:boundary)`: `douglas_le`, `douglas_eq_iff`,
-  `bergmanNormPow_le_hardyNormPow₂_diagAdjoint` (Hardy-norm form, every holomorphic `a`);
-  boundary form for `a` holomorphic near the closed disc: `douglas_boundary`,
-  `douglas_boundary_eq_iff`.
-* Douglas' formula (`p = 2`): `douglas_formula`, `douglas_formula_boundary`.
+* Corollary 4.3, `(eq:boundary)`: `douglas_radialLimit_le`, `douglas_radialLimit_eq_iff`, for
+  every `a` with `a' ∈ A^p`; the boundary values are the radial limits `radialLimit`, which exist
+  a.e. (`ae_tendsto_radialLimit`).
+  Hardy-norm form (every holomorphic `a`): `douglas_le`, `douglas_eq_iff`,
+  `bergmanNormPow_le_hardyNormPow₂_diagAdjoint`; the two forms agree by
+  `hardyNormPow₂_divDiff₂_eq_radialLimit`.  For `a` holomorphic near the closed disc, with the
+  values of `a` itself: `douglas_boundary`, `douglas_boundary_eq_iff`.
+* Douglas' formula (`p = 2`): `douglas_formula_radialLimit` (every `a` with `a' ∈ A²`),
+  `douglas_formula`, `douglas_formula_boundary`.
 * Final remark of §4 (`D*D` is not contractive on `H^p`): `diagAdjoint_diag_not_contractive`.
 
 The `example`s below check at compile time that every declaration of the table exists.
@@ -1077,6 +1091,12 @@ example := @nikolskii_trig
 example := @khinchin_lower_bound
 example := @hardyNormPow_sum_gt
 example := @hardyNormPow_linear
+example := @khinchin_upper_bound
+example := @khinchin_bounds
+example := @khinchin_inequality
+example := @khinchinConstPow_eq
+example := @strictMono_khinchinConstPow
+example := @tendsto_khinchinConstPow
 example := @diagAdjoint_deriv
 example := @diagAdjoint_diag
 example := @douglas_le
@@ -1086,6 +1106,11 @@ example := @douglas_boundary
 example := @douglas_boundary_eq_iff
 example := @douglas_formula
 example := @douglas_formula_boundary
+example := @ae_tendsto_radialLimit
+example := @hardyNormPow₂_divDiff₂_eq_radialLimit
+example := @douglas_radialLimit_le
+example := @douglas_radialLimit_eq_iff
+example := @douglas_formula_radialLimit
 example := @diagAdjoint_diag_not_contractive
 
 end RudinDiag

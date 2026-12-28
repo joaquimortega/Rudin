@@ -21,6 +21,8 @@ Every identity of the paper was checked before formalization:
   Lemma 3.3's Laplacian, Lemma 3.4's measure identity and `eq:binom`.
 * `scripts/checks/numeric_green.py` (quadrature) covers Lemmas 2.1(a), 2.1(b), 3.3, 1.2 and 3.4
   on non-holomorphic polynomial test functions.
+* `scripts/checks/numeric_khinchin_douglas.py` (quadrature) covers the identities behind the upper
+  bound of Corollary 4.2 and the boundary form of Corollary 4.3 (Part IV).
 
 No identity failed. **No error affecting the validity of the main results was found.**
 
@@ -174,7 +176,8 @@ $\|a'\|_{A^p}\le\|D^*a'\|_{H^p}$. Identifying $\|D^*a'\|_{H^p}$ with the boundar
 
 Also, "$a'\in A^p$" should read "$a$ is analytic in $\mathbb D$ and $a'\in A^p$".
 *Resolution:* `douglas_le`, `douglas_eq_iff` (Hardy-norm form, general $a$);
-`douglas_boundary(_eq_iff)` (boundary form, $a$ holomorphic near $\overline{\mathbb D}$).
+`douglas_boundary(_eq_iff)` (boundary form, $a$ holomorphic near $\overline{\mathbb D}$);
+`douglas_radialLimit_le`, `douglas_radialLimit_eq_iff` (boundary form, every $a$ with $a'\in A^p$; see N83).
 
 ### N17. Corollary 4.1: "Suppose that $\|P\|_{L^\infty}=P(1)$" (l. 365) — Clarification
 One may only assume $|P(1)|=\|P\|_\infty$ (after a rotation), or $P(1)=\|P\|_\infty$ after multiplying by a
@@ -209,7 +212,7 @@ The following are not formalized:
 * the ratio $p\,\mathrm B(p/2,1/2)/(2+p)$ for $z_1+z_2$ (l. 66);
 * the power trick (l. 63);
 * the remarks after Corollary 4.1 and Theorem 3.2;
-* `eq:Bpd` and the upper bound in Corollary 4.2 (literature);
+* `eq:Bpd` and the upper bound in Corollary 4.2 (literature) — *proved since 2026-12-28, see N86–N88*;
 * the Stirling expansions;
 * the Riesz projection remark;
 * the duality equivalence;
@@ -353,13 +356,15 @@ needs only transpositions.
 ### N42. Corollary 4.3 and the README — Clarification (complements N16)
 The weakening of `eq:boundary` to $a$ holomorphic near $\overline{\mathbb D}$ cannot be removed by dilation either. The
 Lipschitz bound $|a(\zeta_1)-a(\zeta_2)|\lesssim|\zeta_1-\zeta_2|^{1-2/p}$ gives the integrand $|\zeta_1-\zeta_2|^{-2}$, which is not
-integrable on $\mathbb T^2$, so dominated convergence fails. The general case is formalized in Hardy-norm form.
+integrable on $\mathbb T^2$, so dominated convergence fails. The general case is formalized in Hardy-norm form, and since
+2026-12-28 also in the boundary form, by dilating one variable at a time (N83, N84).
 
 ### N43. Unformalized claims missing from N21
 The following claims are not formalized:
 * "the restriction of $D^*$ to $A^2$ is the adjoint of $D$" and "$D^*D$ is the orthogonal projection …, contractive on
   $H^\infty$" (l. 433, 456);
-* the sharp Khinchin inequality, the monotonicity of $B_{p,d}$ and the CLT limit (l. 391–397);
+* the sharp Khinchin inequality, the monotonicity of $B_{p,d}$ and the CLT limit (l. 391–397) — *proved since
+  2026-12-28, see N86–N89*;
 * the sphere-averaging proof (l. 409–410);
 * Jackson, the Ibragimov–Timan bound and Instanes (l. 370–382);
 * "$\|D\|=1$" (l. 65);
@@ -574,3 +579,59 @@ a short limit argument from Green's second identity on the unit disc.
 The hypothesis "$C^2$ near $\overline{\mathbb D}$" enters only through two facts: $\varphi$ and $D\varphi$ are bounded on $\overline{\mathbb D}$, and
 $\partial\varphi$, $\bar\partial\varphi$, $\partial\bar\partial\varphi$ are continuous there.
 
+---
+
+## Part IV — Completion of §4 (2026-12-28, WP10)
+
+### N83. The boundary form of Corollary 4.3 for every $a$ with $a'\in A^p$ (l. 437–444) — Gap, closed
+"Since the boundary values of $D^*a'$ are $(a(\zeta_1)-a(\zeta_2))/(\zeta_1-\zeta_2)$" (l. 435) is used to pass from $\|D^*a'\|_{H^p}$ to
+the boundary integral, and N16 lists what this needs. It can be proved directly, without duality, the
+M. Riesz theorem or the boundary theory of $H^p(\mathbb D^2)$: for $p\ge1$ and $a'\in A^p$,
+$$\|a[z_1,z_2]\|^p_{H^p(\mathbb D^2)}=\int_{\mathbb T^2}\Big|\frac{a(\zeta_1)-a(\zeta_2)}{\zeta_1-\zeta_2}\Big|^pdm_2\quad\text{in }[0,\infty].$$
+For "$\le$", pass to the boundary in one variable at a time: first in $z_2$ for fixed $z_1\in\mathbb D$, then in $z_1$
+for fixed $z_2\in\mathbb T$. Each step uses only the monotonicity of circle means and dominated convergence. "$\ge$" is Fatou's
+lemma.
+*Resolution:* `hardyNormPow₂_divDiff₂_eq_radialLimit`, `douglas_radialLimit_le`, `douglas_radialLimit_eq_iff`,
+blueprint 14, §4.
+
+### N84. The pole on the circle — Clarification (WP10)
+For $\zeta_2\in\mathbb T$ the slice $z\mapsto(a(z)-a(\zeta_2))/(z-\zeta_2)$ has its pole on the circle, and its dilations have no evident
+integrable bound. Replace $\zeta_2$ by $(1+\varepsilon)\zeta_2$ in the denominator. The bound is then explicit, and on $\mathbb T$ the
+modulus of the new quotient is at most the old one, since $|\zeta-\zeta_2|\le|\zeta-(1+\varepsilon)\zeta_2|$. So nothing is lost as
+$\varepsilon\to0$.
+*Resolution:* `lintegral_slice_fst_aux`, `lintegral_slice_fst_le`.
+
+### N85. What $a(\zeta)$ means in `eq:boundary` (l. 441) — Clarification (WP10)
+The paper does not say what $a(\zeta)$ is for $\zeta\in\mathbb T$. For $a'\in A^p$, $p\ge1$, the radial variation $V(\zeta)=\int_0^1|a'(t\zeta)|\,dt$ is in
+$L^p(\mathbb T)$ (Jensen's inequality and polar coordinates). So the radial limit exists for a.e. $\zeta$, and $|a(r\zeta)|\le|a(0)|+V(\zeta)$ is the
+dominating function of N83. Fatou's theorem is not needed. For $p>2$ the function $a$ even extends continuously to
+$\overline{\mathbb D}$ (N16); this is not used and not formalized. For $p=2$ the same argument covers Douglas' formula for
+every $a$ with $a'\in A^2$ (l. 453).
+*Resolution:* `radialLimit`, `ae_tendsto_radialLimit`, `douglas_formula_radialLimit`.
+
+### N86. One convexity statement gives all the quoted facts of §4.2 (l. 391–397) — Simplification (WP10)
+The paper quotes the upper bound of Corollary 4.2, `eq:Bpd` and the monotonicity of $B_{p,d}$ in $d$. All follow from the
+strict convexity of $x\mapsto\int_{\mathbb T}|b+\sqrt x\,\zeta|^pdm(\zeta)$ on $[0,\infty)$, for $p>2$ and $b\in\mathbb C$:
+* equalizing two coefficients increases the moment strictly, which gives `eq:Bpd` and its uniqueness (all maximal
+  $a$ have $|a_j|=d^{-1/2}$);
+* $(0,a)$ is never maximal, so $B_{p,d}<B_{p,d+1}$;
+* Jensen's inequality replaces the Steinhaus variables by Gaussians, so $B^p_{p,d}\le\Gamma(1+p/2)$, and the monotonicity makes this
+  strict.
+*Resolution:* `strictConvexOn_circleMoment`, `khinchinConstPow_eq`, `strictMono_khinchinConstPow`, `khinchin_inequality`,
+`khinchin_upper_bound`, `khinchin_bounds`, blueprint 14, §§2–3.
+
+### N87. The convexity in one real variable — Simplification (WP10)
+The usual proof writes the derivative in $x$ as an area integral of $\Delta|w|^p=p^2|w|^{p-2}$ and uses that $|w|^{p-2}$ is
+subharmonic. In the formalization $N_p(r)=\int|b+re^{i\theta}|^pd\theta$ and $R_p(r)=r\int|v|^{p-2}\langle v,e^{i\theta}\rangle d\theta$, $v=b+re^{i\theta}$, satisfy
+$N_p'=\frac prR_p$ and $R_p'=p\,r\,N_{p-2}$, and the first derivative test is applied twice. The singular case $2<p<4$, where
+$|w|^{p-4}$ appears in the second derivative, needs no separate treatment.
+*Resolution:* `hasDerivAt_mom`, `hasDerivAt_mul_rad`, `strictMonoOn_mom`.
+
+### N88. $d\ge2$ in Corollary 4.2 (l. 399) — Clarification (WP10)
+The hypothesis $d\ge2$ is needed only for the strict lower bound: for $d=1$ both sides of it are equal to
+$1/\Gamma(1+p/2)$. The upper bound holds for every $d$.
+*Resolution:* `khinchin_upper_bound` has no hypothesis on $d$.
+
+### N89. Optimality of $\Gamma(1+p/2)$ without the central limit theorem (l. 396–397) — Simplification (WP10)
+$B^p_{p,d}\to\Gamma(1+p/2)$ follows from the two bounds of Corollary 4.2 and $d^s\Gamma(d)/\Gamma(d+s)\to1$.
+*Resolution:* `tendsto_khinchinConstPow`.

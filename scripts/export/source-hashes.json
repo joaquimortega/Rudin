@@ -26,13 +26,16 @@
     "RudinDiag.WP8.Box": "d49eae90b347f19674dc5459f2082192f6fc76a91a1559f5e5efb6d8c04f277c",
     "RudinDiag.Polydisc": "4c11f7552e8c5645bb87b08421e1385f8039514afcd5da1491055b0e7ded1aa8",
     "RudinDiag.Applications.Nikolskii": "884a2daf91f1aff80a236ce3586fb62bb6291e17a430ea0852e0677924ac4964",
-    "RudinDiag.Applications.Khinchin": "fe3816e624aeee7838ba90080345369c5d964eda84fc8e3f9eee48666b6d9fc3",
-    "RudinDiag.Applications.Douglas": "4d6e6c7e543ce86abcabc9f6c7930cfa0ac1bb85ffec01c1d22a8c3d4eb47014",
-    "RudinDiag.MainResults": "9849c87030296949acd7797e18afc6c1261e3e157048e03b68c688dc89b0bf13"
+    "RudinDiag.Applications.Khinchin": "680a372801a3ffbb9bc5974b4e5c45ed27d8f7609671be38f718aca688caf4e1",
+    "RudinDiag.Applications.Douglas": "84d5ecd2da4292bddd5b3ebf98697994dd4699f9d5a09c5d65709f10df22dc94",
+    "RudinDiag.Applications.CircleConvexity": "6cd2651abe57d385a81dcdb97b1c41c7fea80255887881e2a9776091474b6513",
+    "RudinDiag.Applications.KhinchinUpper": "cf998520df9986be14ee6a8d462c9785b68777188a5b611e029925dfddf036a0",
+    "RudinDiag.Applications.DouglasBoundary": "bbf28ae08ca4b87695e0702b46c10e6a8445c7ce754fdd7c566c6aa0b6a5c5be",
+    "RudinDiag.MainResults": "a2321335afc93d3a0ed053bfdb7d14a8e240a4f2c2534a9333cc37e886ed7254"
   },
   "outputs": {
-    "standalone/RudinDiagSolution.lean": "1efd1c2b42cd9a0edb5179d68032c4217d14085df23afea610eeb380b1a821d1",
-    "standalone/RudinDiagChallenge.lean": "5415c033d8a646e653f49e4e03b0dc40ea503d5838b99e89f0ec5416b7fbcd48",
-    "scripts/export/comparator.json": "2835caa42c97f35b657a380ea803341a62a161690299017543d040069625d1c1"
+    "standalone/RudinDiagSolution.lean": "b9b298bcfdaacb2f55d4da17189d0921e79639ba072d13cf80db28f445213edc",
+    "standalone/RudinDiagChallenge.lean": "dc0e8438075caad2c6238329014387c035e71ede72689027568b2bed2813ae53",
+    "scripts/export/comparator.json": "af5c45666df7816f961e0e022c131de41bd3bc60caa58f2b5fab247a4c23a65a"
   }
 }

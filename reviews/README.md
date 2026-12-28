@@ -26,16 +26,17 @@ reviews"). The paper-relevant ones are in Part II of the notebook.
 | [implementation-WP6.md](implementation-WP6.md) | `DividedDifference`, `RudinPolydisc`, `WP6/*` | all proved |
 | [implementation-WP7.md](implementation-WP7.md) | `MainBidisc` | all proved |
 | [implementation-WP8.md](implementation-WP8.md) | `Polydisc`, `WP8/*` | all proved |
-| [implementation-WP9.md](implementation-WP9.md) | `Applications/*` | all proved |
+| [implementation-WP9.md](implementation-WP9.md) | `Applications/Nikolskii`, `Khinchin`, `Douglas` | all proved |
+| [implementation-WP10.md](implementation-WP10.md) | `Applications/CircleConvexity`, `KhinchinUpper`, `DouglasBoundary` (2026-12-28) | all proved |
 
 No scaffold statement was changed during the implementation. The only interface edits were
 binder renames (`hU → _hU`) required by the unused-variables linter. The paper-relevant findings of
-the implementation are in Part III of the notebook.
+the implementation are in Parts III and IV of the notebook.
 
 ## Final validation
 
 * `lake build`: success, with `warningAsError` and Mathlib's standard linter set.
-* `scripts/AxiomAudit.lean`: every public `RudinDiag` declaration (853) depends only on `propext`,
-  `Classical.choice` and `Quot.sound`. The 31 Comparator theorems are listed in [axioms.txt](axioms.txt).
+* `scripts/AxiomAudit.lean`: every public `RudinDiag` declaration (868) depends only on `propext`,
+  `Classical.choice` and `Quot.sound`. The 42 Comparator theorems are listed in [axioms.txt](axioms.txt).
 * Comparator: [../standalone/comparator.log](../standalone/comparator.log) ends with
   `Lean default kernel accepts the solution` / `Your solution is okay!`.

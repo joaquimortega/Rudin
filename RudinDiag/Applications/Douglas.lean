@@ -12,7 +12,9 @@ For `2 < p` and `a' ∈ A^p(𝔻)`: `‖a'‖^p_{A^p} ≤ ‖a[z₁,z₂]‖^p_{
 is affine.  The paper states the right-hand side as the boundary integral
 `∫_{𝕋²} |(a(ζ₁)-a(ζ₂))/(ζ₁-ζ₂)|^p dm₂`; we prove that form for `a` holomorphic near the
 closed disc, where the identification of the Hardy norm with the boundary integral is
-elementary.  For `p = 2`, `D*` is an isometry `A²(𝔻) → H²(𝔻²)` (Douglas' formula).
+elementary.  The form for every `a` with `a' ∈ A^p`, with radial limits, is in
+`RudinDiag.Applications.DouglasBoundary`.  For `p = 2`, `D*` is an isometry
+`A²(𝔻) → H²(𝔻²)` (Douglas' formula).
 
 Blueprint: `blueprint/modules/13-applications.md`.
 -/

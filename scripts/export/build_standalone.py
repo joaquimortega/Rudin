@@ -65,21 +65,33 @@ THEOREMS = [
     "RudinDiag.nikolskii",
     "RudinDiag.nikolskii_trig",
     "RudinDiag.khinchin_lower_bound",
+    "RudinDiag.khinchin_upper_bound",
+    "RudinDiag.khinchin_bounds",
+    "RudinDiag.khinchin_inequality",
+    "RudinDiag.khinchinConstPow_eq",
+    "RudinDiag.strictMono_khinchinConstPow",
+    "RudinDiag.tendsto_khinchinConstPow",
     "RudinDiag.douglas_le",
     "RudinDiag.douglas_eq_iff",
     "RudinDiag.douglas_boundary",
     "RudinDiag.douglas_boundary_eq_iff",
     "RudinDiag.douglas_formula",
     "RudinDiag.douglas_formula_boundary",
+    "RudinDiag.ae_tendsto_radialLimit",
+    "RudinDiag.hardyNormPow₂_divDiff₂_eq_radialLimit",
+    "RudinDiag.douglas_radialLimit_le",
+    "RudinDiag.douglas_radialLimit_eq_iff",
+    "RudinDiag.douglas_formula_radialLimit",
     "RudinDiag.bergmanNormPow_le_hardyNormPow₂_diagAdjoint",
     "RudinDiag.diagAdjoint_diag_not_contractive",
 ]
 PERMITTED_AXIOMS = ["propext", "Quot.sound", "Classical.choice"]
 
 # The challenge file keeps exactly the definitions of the reviewed scaffold (the commit that
-# fixed all statements); helper definitions added during the implementation are not needed by
-# the statements.
-SCAFFOLD_REV = "83c8610"
+# fixed all statements) and the definitions added later for new statements; helper definitions
+# added during the implementation are not needed by the statements.
+SCAFFOLD_REV = "c5adc9d"
+STATEMENT_DEFS = {"radialLimit"}
 
 
 def scaffold_definitions() -> set[str]:
@@ -92,7 +104,7 @@ def scaffold_definitions() -> set[str]:
                              capture_output=True, text=True, check=True).stdout
         names |= set(re.findall(r"^(?:noncomputable\s+)?(?:def|abbrev|structure)\s+([^\s:({\[]+)",
                                 txt, re.M))
-    return names
+    return names | STATEMENT_DEFS
 
 DECL_START = re.compile(
     r"^(?:@\[[^\]]*\]\s*)*(?:(?:private|protected|noncomputable|public)\s+)*"

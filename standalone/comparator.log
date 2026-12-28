@@ -1,10 +1,10 @@
 standalone outputs up to date
-5415c033d8a646e653f49e4e03b0dc40ea503d5838b99e89f0ec5416b7fbcd48  standalone/RudinDiagChallenge.lean
-1efd1c2b42cd9a0edb5179d68032c4217d14085df23afea610eeb380b1a821d1  standalone/RudinDiagSolution.lean
-2835caa42c97f35b657a380ea803341a62a161690299017543d040069625d1c1  scripts/export/comparator.json
-Running as unit: run-p400643-i400943.service
+dc0e8438075caad2c6238329014387c035e71ede72689027568b2bed2813ae53  standalone/RudinDiagChallenge.lean
+b9b298bcfdaacb2f55d4da17189d0921e79639ba072d13cf80db28f445213edc  standalone/RudinDiagSolution.lean
+af5c45666df7816f961e0e022c131de41bd3bc60caa58f2b5fab247a4c23a65a  scripts/export/comparator.json
+Running as unit: run-p3245642-i15826639.service; invocation ID: a076ce272532455888e0a8388f1c41f7
 Building RudinDiagChallenge
-⚠ [8706/8707] Replayed RudinDiagChallenge
+⚠ [8706/8707] Built RudinDiagChallenge (8.2s)
 warning: standalone/RudinDiagChallenge.lean:345:8: declaration uses `sorry`
 warning: standalone/RudinDiagChallenge.lean:417:8: declaration uses `sorry`
 warning: standalone/RudinDiagChallenge.lean:430:8: declaration uses `sorry`
@@ -27,25 +27,37 @@ warning: standalone/RudinDiagChallenge.lean:1143:8: declaration uses `sorry`
 warning: standalone/RudinDiagChallenge.lean:1186:8: declaration uses `sorry`
 warning: standalone/RudinDiagChallenge.lean:1192:8: declaration uses `sorry`
 warning: standalone/RudinDiagChallenge.lean:1230:8: declaration uses `sorry`
-warning: standalone/RudinDiagChallenge.lean:1269:8: declaration uses `sorry`
-warning: standalone/RudinDiagChallenge.lean:1276:8: declaration uses `sorry`
-warning: standalone/RudinDiagChallenge.lean:1284:8: declaration uses `sorry`
-warning: standalone/RudinDiagChallenge.lean:1294:8: declaration uses `sorry`
-warning: standalone/RudinDiagChallenge.lean:1301:8: declaration uses `sorry`
-warning: standalone/RudinDiagChallenge.lean:1309:8: declaration uses `sorry`
-warning: standalone/RudinDiagChallenge.lean:1314:8: declaration uses `sorry`
-warning: standalone/RudinDiagChallenge.lean:1322:8: declaration uses `sorry`
-warning: standalone/RudinDiagChallenge.lean:1387:8: declaration uses `sorry`
+warning: standalone/RudinDiagChallenge.lean:1271:8: declaration uses `sorry`
+warning: standalone/RudinDiagChallenge.lean:1278:8: declaration uses `sorry`
+warning: standalone/RudinDiagChallenge.lean:1286:8: declaration uses `sorry`
+warning: standalone/RudinDiagChallenge.lean:1296:8: declaration uses `sorry`
+warning: standalone/RudinDiagChallenge.lean:1303:8: declaration uses `sorry`
+warning: standalone/RudinDiagChallenge.lean:1311:8: declaration uses `sorry`
+warning: standalone/RudinDiagChallenge.lean:1316:8: declaration uses `sorry`
+warning: standalone/RudinDiagChallenge.lean:1324:8: declaration uses `sorry`
+warning: standalone/RudinDiagChallenge.lean:1416:8: declaration uses `sorry`
+warning: standalone/RudinDiagChallenge.lean:1422:8: declaration uses `sorry`
+warning: standalone/RudinDiagChallenge.lean:1431:8: declaration uses `sorry`
+warning: standalone/RudinDiagChallenge.lean:1437:8: declaration uses `sorry`
+warning: standalone/RudinDiagChallenge.lean:1443:8: declaration uses `sorry`
+warning: standalone/RudinDiagChallenge.lean:1452:8: declaration uses `sorry`
+warning: standalone/RudinDiagChallenge.lean:1499:8: declaration uses `sorry`
+warning: standalone/RudinDiagChallenge.lean:1518:8: declaration uses `sorry`
+warning: standalone/RudinDiagChallenge.lean:1529:8: declaration uses `sorry`
+warning: standalone/RudinDiagChallenge.lean:1537:8: declaration uses `sorry`
+warning: standalone/RudinDiagChallenge.lean:1546:8: declaration uses `sorry`
+warning: standalone/RudinDiagChallenge.lean:1620:8: declaration uses `sorry`
 Build completed successfully (8707 jobs).
-Exporting #[RudinDiag.thm_1_1_le, RudinDiag.diag_bergman_le_hardy, RudinDiag.diag_bergman_eq_hardy_iff, RudinDiag.exists_log_divDiff₂, RudinDiag.green_bidisc, RudinDiag.green_bidisc_weighted, RudinDiag.green_representation, RudinDiag.green_boundary, RudinDiag.green_boundary_weighted, RudinDiag.rudin_bidisc_le, RudinDiag.rudin_bidisc_eq_iff, RudinDiag.positivity_bidisc, RudinDiag.positivity_weighted, RudinDiag.onevar, RudinDiag.rigidity_of_branches, RudinDiag.rudin_polydisc_le, RudinDiag.rudin_polydisc_eq_iff, RudinDiag.polydisc_bergman_le_hardy, RudinDiag.polydisc_bergman_eq_hardy_iff, RudinDiag.integral_norm_rpow_weightedDiskMeasure, RudinDiag.nikolskii, RudinDiag.nikolskii_trig, RudinDiag.khinchin_lower_bound, RudinDiag.douglas_le, RudinDiag.douglas_eq_iff, RudinDiag.douglas_boundary, RudinDiag.douglas_boundary_eq_iff, RudinDiag.douglas_formula, RudinDiag.douglas_formula_boundary, RudinDiag.bergmanNormPow_le_hardyNormPow₂_diagAdjoint, RudinDiag.diagAdjoint_diag_not_contractive, propext, Quot.sound, Classical.choice, Nat.add, Nat.sub, Nat.mul, Nat.pow, Nat.gcd, Nat.div, Nat.mod, Nat.beq, Nat.ble, Nat.land, Nat.lor, Nat.xor, Nat.shiftLeft, Nat.shiftRight, String.ofList, Char.ofNat, List, eagerReduce] from RudinDiagChallenge
+Exporting #[RudinDiag.thm_1_1_le, RudinDiag.diag_bergman_le_hardy, RudinDiag.diag_bergman_eq_hardy_iff, RudinDiag.exists_log_divDiff₂, RudinDiag.green_bidisc, RudinDiag.green_bidisc_weighted, RudinDiag.green_representation, RudinDiag.green_boundary, RudinDiag.green_boundary_weighted, RudinDiag.rudin_bidisc_le, RudinDiag.rudin_bidisc_eq_iff, RudinDiag.positivity_bidisc, RudinDiag.positivity_weighted, RudinDiag.onevar, RudinDiag.rigidity_of_branches, RudinDiag.rudin_polydisc_le, RudinDiag.rudin_polydisc_eq_iff, RudinDiag.polydisc_bergman_le_hardy, RudinDiag.polydisc_bergman_eq_hardy_iff, RudinDiag.integral_norm_rpow_weightedDiskMeasure, RudinDiag.nikolskii, RudinDiag.nikolskii_trig, RudinDiag.khinchin_lower_bound, RudinDiag.khinchin_upper_bound, RudinDiag.khinchin_bounds, RudinDiag.khinchin_inequality, RudinDiag.khinchinConstPow_eq, RudinDiag.strictMono_khinchinConstPow, RudinDiag.tendsto_khinchinConstPow, RudinDiag.douglas_le, RudinDiag.douglas_eq_iff, RudinDiag.douglas_boundary, RudinDiag.douglas_boundary_eq_iff, RudinDiag.douglas_formula, RudinDiag.douglas_formula_boundary, RudinDiag.ae_tendsto_radialLimit, RudinDiag.hardyNormPow₂_divDiff₂_eq_radialLimit, RudinDiag.douglas_radialLimit_le, RudinDiag.douglas_radialLimit_eq_iff, RudinDiag.douglas_formula_radialLimit, RudinDiag.bergmanNormPow_le_hardyNormPow₂_diagAdjoint, RudinDiag.diagAdjoint_diag_not_contractive, propext, Quot.sound, Classical.choice, Nat.add, Nat.sub, Nat.mul, Nat.pow, Nat.gcd, Nat.div, Nat.mod, Nat.beq, Nat.ble, Nat.land, Nat.lor, Nat.xor, Nat.shiftLeft, Nat.shiftRight, String.ofList, Char.ofNat, List, eagerReduce] from RudinDiagChallenge
 Building RudinDiagSolution
+✔ [8706/8707] Built RudinDiagSolution (98s)
 Build completed successfully (8707 jobs).
-Exporting #[RudinDiag.thm_1_1_le, RudinDiag.diag_bergman_le_hardy, RudinDiag.diag_bergman_eq_hardy_iff, RudinDiag.exists_log_divDiff₂, RudinDiag.green_bidisc, RudinDiag.green_bidisc_weighted, RudinDiag.green_representation, RudinDiag.green_boundary, RudinDiag.green_boundary_weighted, RudinDiag.rudin_bidisc_le, RudinDiag.rudin_bidisc_eq_iff, RudinDiag.positivity_bidisc, RudinDiag.positivity_weighted, RudinDiag.onevar, RudinDiag.rigidity_of_branches, RudinDiag.rudin_polydisc_le, RudinDiag.rudin_polydisc_eq_iff, RudinDiag.polydisc_bergman_le_hardy, RudinDiag.polydisc_bergman_eq_hardy_iff, RudinDiag.integral_norm_rpow_weightedDiskMeasure, RudinDiag.nikolskii, RudinDiag.nikolskii_trig, RudinDiag.khinchin_lower_bound, RudinDiag.douglas_le, RudinDiag.douglas_eq_iff, RudinDiag.douglas_boundary, RudinDiag.douglas_boundary_eq_iff, RudinDiag.douglas_formula, RudinDiag.douglas_formula_boundary, RudinDiag.bergmanNormPow_le_hardyNormPow₂_diagAdjoint, RudinDiag.diagAdjoint_diag_not_contractive, propext, Quot.sound, Classical.choice, Nat.add, Nat.sub, Nat.mul, Nat.pow, Nat.gcd, Nat.div, Nat.mod, Nat.beq, Nat.ble, Nat.land, Nat.lor, Nat.xor, Nat.shiftLeft, Nat.shiftRight, String.ofList, Char.ofNat, List, eagerReduce] from RudinDiagSolution
+Exporting #[RudinDiag.thm_1_1_le, RudinDiag.diag_bergman_le_hardy, RudinDiag.diag_bergman_eq_hardy_iff, RudinDiag.exists_log_divDiff₂, RudinDiag.green_bidisc, RudinDiag.green_bidisc_weighted, RudinDiag.green_representation, RudinDiag.green_boundary, RudinDiag.green_boundary_weighted, RudinDiag.rudin_bidisc_le, RudinDiag.rudin_bidisc_eq_iff, RudinDiag.positivity_bidisc, RudinDiag.positivity_weighted, RudinDiag.onevar, RudinDiag.rigidity_of_branches, RudinDiag.rudin_polydisc_le, RudinDiag.rudin_polydisc_eq_iff, RudinDiag.polydisc_bergman_le_hardy, RudinDiag.polydisc_bergman_eq_hardy_iff, RudinDiag.integral_norm_rpow_weightedDiskMeasure, RudinDiag.nikolskii, RudinDiag.nikolskii_trig, RudinDiag.khinchin_lower_bound, RudinDiag.khinchin_upper_bound, RudinDiag.khinchin_bounds, RudinDiag.khinchin_inequality, RudinDiag.khinchinConstPow_eq, RudinDiag.strictMono_khinchinConstPow, RudinDiag.tendsto_khinchinConstPow, RudinDiag.douglas_le, RudinDiag.douglas_eq_iff, RudinDiag.douglas_boundary, RudinDiag.douglas_boundary_eq_iff, RudinDiag.douglas_formula, RudinDiag.douglas_formula_boundary, RudinDiag.ae_tendsto_radialLimit, RudinDiag.hardyNormPow₂_divDiff₂_eq_radialLimit, RudinDiag.douglas_radialLimit_le, RudinDiag.douglas_radialLimit_eq_iff, RudinDiag.douglas_formula_radialLimit, RudinDiag.bergmanNormPow_le_hardyNormPow₂_diagAdjoint, RudinDiag.diagAdjoint_diag_not_contractive, propext, Quot.sound, Classical.choice, Nat.add, Nat.sub, Nat.mul, Nat.pow, Nat.gcd, Nat.div, Nat.mod, Nat.beq, Nat.ble, Nat.land, Nat.lor, Nat.xor, Nat.shiftLeft, Nat.shiftRight, String.ofList, Char.ofNat, List, eagerReduce] from RudinDiagSolution
 Running Lean default kernel on solution.
 Lean default kernel accepts the solution
 Your solution is okay!
 Finished with result: success
 Main processes terminated with: code=exited, status=0/SUCCESS
-Service runtime: 4min 4.340s
-CPU time consumed: 4min 26.278s
-Memory peak: 3.5G (swap: 0B)
+Service runtime: 6min 30.163s
+CPU time consumed: 12min 38.561s
+Memory peak: 4G (swap: 0B)

@@ -7,7 +7,7 @@ Source: `rudinfinal.tex`, the authors' manuscript of 11 October 2026, not in the
 **Implementation status: complete.** Every statement of every module is proved; see
 [`../reviews/README.md`](../reviews/README.md).
 
-The blueprint is split into 13 module notes. Each note gives the source location, the
+The blueprint is split into 14 module notes. Each note gives the source location, the
 explicit dependencies (modules and named Lean declarations), detailed proofs that fill
 every step the paper leaves to the reader, formalization notes, and — synchronized
 verbatim by `scripts/sync_blueprint.py` — the exact Lean source of the module.
@@ -43,7 +43,8 @@ verbatim by `scripts/sync_blueprint.py` — the exact Lean source of the module.
 | 10 | [Restriction step and defect](modules/10-defect.md) | `Defect` | $\varepsilon\to0$ in the proofs of Thms 1.1, 3.2 |
 | 11 | [Theorem 1.1](modules/11-main-bidisc.md) | `MainBidisc` | Theorem 1.1 |
 | 12 | [Theorem 3.2](modules/12-polydisc.md) | `Polydisc` | Theorem 3.2, `eq:chain` |
-| 13 | [Applications](modules/13-applications.md) | `Applications.*`, `MainResults` | Corollaries 4.1–4.3 |
+| 13 | [Applications](modules/13-applications.md) | `Applications.Nikolskii`, `Applications.Khinchin`, `Applications.Douglas`, `MainResults` | Corollary 4.1, Corollary 4.2 (lower bound), Corollary 4.3 (Hardy-norm form) |
+| 14 | [Khinchin upper bound, Douglas boundary form](modules/14-khinchin-upper-douglas-boundary.md) | `Applications.CircleConvexity`, `Applications.KhinchinUpper`, `Applications.DouglasBoundary` | Corollary 4.2 (upper bound), `eq:Bpd`, Corollary 4.3 (`eq:boundary` for every $a$ with $a'\in A^p$) |
 
 ## Source map
 
@@ -70,25 +71,25 @@ verbatim by `scripts/sync_blueprint.py` — the exact Lean source of the module.
 | Lemma 3.4 (`lem:greend2`) | `green_bidisc_weighted` | 06 |
 | Lemma 3.5 (`lem:positivityd`) | `positivity_weighted` | 04 |
 | Corollary 4.1 (`cor:nikolskii`) and trigonometric version | `nikolskii`, `nikolskii_trig` | 13 |
-| Corollary 4.2 (`cor:khinchin`), lower bound | `khinchin_lower_bound`, `hardyNormPow_sum_gt`, `hardyNormPow_linear` | 13 |
-| `eq:adjoint`, Corollary 4.3 (`cor:boundary`), Douglas formula | `diagAdjoint_deriv`, `douglas_le`, `douglas_eq_iff`, `bergmanNormPow_le_hardyNormPow₂_diagAdjoint` (Hardy-norm form); `douglas_boundary(_eq_iff)` (boundary form, **$a$ holomorphic near $\overline{\mathbb D}$**); `douglas_formula`, `douglas_formula_boundary` | 13, 08 |
+| Corollary 4.2 (`cor:khinchin`), as printed | `khinchin_bounds` | 14 |
+| Corollary 4.2, lower bound | `khinchin_lower_bound`, `hardyNormPow_sum_gt`, `hardyNormPow_linear` | 13 |
+| Corollary 4.2, upper bound (quoted in the paper) | `khinchin_upper_bound` | 14 |
+| `eq:Bpd`, monotonicity of $B_{p,d}$ in $d$, Khinchin's inequality for Steinhaus variables and its optimality (quoted in the paper) | `khinchinConstPow_eq`, `strictMono_khinchinConstPow`, `khinchin_inequality`, `tendsto_khinchinConstPow` | 14 |
+| Corollary 4.3 (`cor:boundary`), `eq:boundary`, every $a$ with $a'\in A^p$ | `douglas_radialLimit_le`, `douglas_radialLimit_eq_iff`; boundary values `radialLimit`, `ae_tendsto_radialLimit`; `hardyNormPow₂_divDiff₂_eq_radialLimit` | 14 |
+| `eq:adjoint`, Corollary 4.3 in other forms | `diagAdjoint_deriv`, `douglas_le`, `douglas_eq_iff`, `bergmanNormPow_le_hardyNormPow₂_diagAdjoint` (Hardy-norm form); `douglas_boundary(_eq_iff)` ($a$ holomorphic near $\overline{\mathbb D}$) | 13, 08 |
+| Douglas' formula (l. 453) | `douglas_formula_radialLimit` (every $a$ with $a'\in A^2$), `douglas_formula`, `douglas_formula_boundary` | 14, 13 |
 | `𝓛` annihilates `eq:p2ext` (l. 80) | `Lop_divDiff₂` | 13 |
 | Final remark of §4 ($D^*D$ not contractive on $H^p$) | `diagAdjoint_diag_not_contractive` | 13 |
 | Theorem 1.1, audit form with Mathlib primitives | `thm_1_1_le` | 13 |
 
 **Not formalized** (discussion or literature):
-* `eq:boundary` under the sole hypothesis $a'\in A^p$ (needs boundary values of $H^p(\mathbb D^2)$ and
-  the duality $a'\in A^p\Rightarrow D^*a'\in H^p$); it is formalized in Hardy-norm form for every
-  holomorphic $a$ and in boundary form for $a$ holomorphic near $\overline{\mathbb D}$;
 * the ratio for $z_1+z_2$ when $0<p<2$ (cited from [BBHOCP2019]) and the failure of `eq:boundary` for
   $p<2$; "the norm of $D$ equals 1" (trivial from `diag_bergman_le_hardy` and $f\equiv1$, not stated);
 * the power trick for $p=2k$; Duren–Shields / Horowitz–Oberlin boundedness for $0<p<\infty$;
 * the Remark after Theorem 3.2 (Hermite interpolation);
 * Levin–Lubinsky; Jackson and the Ibragimov–Timan power-trick bound; Instanes' results;
   Nessel–Wilmes (the box/simplex improvements are derivable from formalized results but not stated);
-* `eq:Bpd`, the sharp Khinchin inequality ([BC2002], [KK2001]), monotonicity of $B_{p,d}$ in $d$ and the
-  CLT limit, hence the upper bound in Corollary 4.2 ([BOCS2023]); the sphere-averaging proof of the
-  lower bound; the Stirling expansions;
+* the sphere-averaging proof of the lower bound of Corollary 4.2; the Stirling expansions;
 * the Riesz projection remark; the duality equivalence $g\in A^p\iff D^*g\in H^p$; that $D^*$ is the
   adjoint of $D$ on $A^2$ and $D^*D$ the orthogonal projection onto divided differences; contractivity
   of $D^*D$ on $H^\infty$;
@@ -100,10 +101,17 @@ verbatim by `scripts/sync_blueprint.py` — the exact Lean source of the module.
 <!-- dep-graph -->
 ```mermaid
 graph TD
+  Applications_CircleConvexity["Applications.CircleConvexity"]
+  Basic_Measures --> Applications_CircleConvexity
   Applications_Douglas["Applications.Douglas"]
   MainBidisc --> Applications_Douglas
+  Applications_DouglasBoundary["Applications.DouglasBoundary"]
+  Applications_Douglas --> Applications_DouglasBoundary
   Applications_Khinchin["Applications.Khinchin"]
   Polydisc --> Applications_Khinchin
+  Applications_KhinchinUpper["Applications.KhinchinUpper"]
+  Applications_CircleConvexity --> Applications_KhinchinUpper
+  Applications_Khinchin --> Applications_KhinchinUpper
   Applications_Nikolskii["Applications.Nikolskii"]
   MainBidisc --> Applications_Nikolskii
   Basic_Area["Basic.Area"]
@@ -144,6 +152,8 @@ graph TD
   Applications_Nikolskii --> MainResults
   Applications_Khinchin --> MainResults
   Applications_Douglas --> MainResults
+  Applications_KhinchinUpper --> MainResults
+  Applications_DouglasBoundary --> MainResults
   OneVar["OneVar"]
   Basic_Defs --> OneVar
   Operators["Operators"]
@@ -193,8 +203,10 @@ graph TD
 | 6 | `DividedDifference`, `RudinPolydisc` | multivariable power series, orthogonality |
 | 7 | `MainBidisc` | assembly, Fatou in $r$ |
 | 8 | `Polydisc` | the chain over `Fin.cons`, Step B of the equality case |
-| 9 | `Applications.*` | Gamma integrals, homogeneous polynomials |
+| 9 | `Applications.Nikolskii`, `Applications.Khinchin`, `Applications.Douglas` | Gamma integrals, homogeneous polynomials |
+| 10 | `Applications.CircleConvexity`, `Applications.KhinchinUpper`, `Applications.DouglasBoundary` | convexity of circle moments, Gaussian comparison, slices of $a[z_1,z_2]$ at the boundary |
 
 Statements were fixed by the scaffold, and each work package proved the `sorry`s of its own
-files, adding helper lemmas there or in helper modules `RudinDiag/WP2`, `WP6` and `WP8`. All nine
-packages are complete, and no statement was changed.
+files, adding helper lemmas there or in helper modules `RudinDiag/WP2`, `WP6` and `WP8`. WP 10 was added on
+2026-12-28 with new statements, for the two parts of §4 that were missing until then. All ten
+packages are complete, and no statement of the scaffold was changed.

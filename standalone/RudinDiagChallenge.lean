@@ -1200,7 +1200,7 @@ end -- noncomputable section
 
 end -- module section
 
-/-! ## Module `RudinDiag.Applications.Khinchin` (SHA-256 `fe3816e624aeee78…`) -/
+/-! ## Module `RudinDiag.Applications.Khinchin` (SHA-256 `680a372801a3ffbb…`) -/
 
 section
 
@@ -1209,8 +1209,8 @@ section
 
 `B_{p,d} = sup_{‖a‖₂ = 1} ‖∑ aⱼ zⱼ‖_{H^p(𝔻^d)}`; we work with `B_{p,d}^p` and prove the lower
 bound `d^{p/2} Γ(d) Γ(1+p/2)/Γ(d+p/2) < B_{p,d}^p` of Corollary 4.2.  The upper bound
-`B_{p,d}^p < Γ(1+p/2)` is quoted in the paper from [BOCS2023, Lemma 5.1] and is not
-formalized.
+`B_{p,d}^p < Γ(1+p/2)`, which the paper quotes from [BOCS2023, Lemma 5.1], is proved in
+`RudinDiag.Applications.KhinchinUpper`.
 
 Blueprint: `blueprint/modules/13-applications.md`.
 -/
@@ -1238,7 +1238,7 @@ end -- noncomputable section
 
 end -- module section
 
-/-! ## Module `RudinDiag.Applications.Douglas` (SHA-256 `4d6e6c7e543ce86a…`) -/
+/-! ## Module `RudinDiag.Applications.Douglas` (SHA-256 `84d5ecd2da4292bd…`) -/
 
 section
 
@@ -1249,7 +1249,9 @@ For `2 < p` and `a' ∈ A^p(𝔻)`: `‖a'‖^p_{A^p} ≤ ‖a[z₁,z₂]‖^p_{
 is affine.  The paper states the right-hand side as the boundary integral
 `∫_{𝕋²} |(a(ζ₁)-a(ζ₂))/(ζ₁-ζ₂)|^p dm₂`; we prove that form for `a` holomorphic near the
 closed disc, where the identification of the Hardy norm with the boundary integral is
-elementary.  For `p = 2`, `D*` is an isometry `A²(𝔻) → H²(𝔻²)` (Douglas' formula).
+elementary.  The form for every `a` with `a' ∈ A^p`, with radial limits, is in
+`RudinDiag.Applications.DouglasBoundary`.  For `p = 2`, `D*` is an isometry
+`A²(𝔻) → H²(𝔻²)` (Douglas' formula).
 
 Blueprint: `blueprint/modules/13-applications.md`.
 -/
@@ -1330,7 +1332,230 @@ end -- noncomputable section
 
 end -- module section
 
-/-! ## Module `RudinDiag.MainResults` (SHA-256 `9849c87030296949…`) -/
+/-! ## Module `RudinDiag.Applications.CircleConvexity` (SHA-256 `6cd2651abe57d385…`) -/
+
+section
+
+/-!
+# Convexity of the circle moments `x ↦ ∫_𝕋 |b + √x ζ|^p dm(ζ)`
+
+For `2 < p` and `b ∈ ℂ` the function `x ↦ ∫_𝕋 |b + √x ζ|^p dm(ζ)` is strictly convex on
+`[0,∞)` (`strictConvexOn_circleMoment`).  This is the only analytic input of the upper bound in
+Khinchin's inequality for Steinhaus variables (`RudinDiag.Applications.KhinchinUpper`).
+
+With `v = b + r e^{iθ}`, `N_p(r) = ∫₀^{2π} |v|^p dθ` and
+`R_p(r) = r ∫₀^{2π} |v|^{p-2} ⟨v, e^{iθ}⟩ dθ`, differentiation under the integral and integration of
+a `θ`-derivative over a period give `N_p' = (p/r) R_p` and `R_p' = p r N_{p-2}`.  Two applications
+of the first derivative test for convexity give the result.
+
+Blueprint: `blueprint/modules/14-khinchin-upper-douglas-boundary.md`, §2.
+-/
+
+noncomputable section
+
+open MeasureTheory Complex Metric Set Filter Topology
+open scoped Real
+
+namespace RudinDiag
+
+/-! ### Derivatives of powers of the norm along curves -/
+
+/-! ### The circle moments and their radial derivatives -/
+
+/-! ### Strict monotonicity of the moments -/
+
+/-! ### Strict convexity -/
+
+end RudinDiag
+
+end -- noncomputable section
+
+end -- module section
+
+/-! ## Module `RudinDiag.Applications.KhinchinUpper` (SHA-256 `cf998520df9986be…`) -/
+
+section
+
+/-!
+# Corollary 4.2: the upper bound in Khinchin's inequality for Steinhaus variables
+
+For `2 < p` and every `d`: `B_{p,d}^p < Γ(1+p/2)` (`khinchin_upper_bound`), and with the lower bound
+of `RudinDiag.Applications.Khinchin` this is Corollary 4.2 as printed (`khinchin_bounds`).  The
+paper quotes the upper bound; here it is proved from the strict convexity of the circle moments
+(`strictConvexOn_circleMoment`), together with the other facts quoted in §4.2:
+
+* `(eq:Bpd)`: the supremum is attained at equal coefficients (`khinchinConstPow_eq`);
+* `B_{p,d}` is strictly increasing in `d` (`strictMono_khinchinConstPow`);
+* the inequality `‖∑ aⱼ zⱼ‖_{H^p}^p ≤ Γ(1+p/2) (∑ |aⱼ|²)^{p/2}` (`khinchin_inequality`), whose
+  constant is optimal as `d → ∞` (`tendsto_khinchinConstPow`).
+
+The proof: (1) equalizing the moduli of two coefficients increases the `p`-th moment, by strict
+convexity; (2) replacing the Steinhaus variables one by one by standard complex Gaussians does
+not decrease it, by Jensen's inequality.
+
+Blueprint: `blueprint/modules/14-khinchin-upper-douglas-boundary.md`, §3.
+-/
+
+noncomputable section
+
+open MeasureTheory Complex Metric Set Filter Topology
+open scoped ENNReal Real
+
+namespace RudinDiag
+
+/-! ### Circle moments -/
+
+/-! ### Equalizing two coefficients -/
+
+/-! ### Moments on the torus -/
+
+/-! ### The maximum over the unit sphere -/
+
+/-- **`(eq:Bpd)`**: the best constant is attained at equal coefficients,
+`B_{p,d}^p = ‖z₁ + ⋯ + z_d‖^p_{H^p} / d^{p/2}`. -/
+theorem khinchinConstPow_eq {p : ℝ} (hp : 2 < p) {d : ℕ} (hd : 1 ≤ d) :
+    khinchinConstPow p d =
+      hardyNormPow d p (fun z => ∑ j, z j) / ENNReal.ofReal ((d : ℝ) ^ (p / 2)) := by
+  sorry
+
+/-- **`B_{p,d}` is strictly increasing in `d`** (§4.2). -/
+theorem strictMono_khinchinConstPow {p : ℝ} (hp : 2 < p) : StrictMono (khinchinConstPow p) := by
+  sorry
+
+/-! ### The standard complex Gaussian measure -/
+
+/-! ### Khinchin's inequality -/
+
+/-- **Khinchin's inequality for Steinhaus variables** (Baernstein–Culverhouse, König–Kwapień):
+for `2 < p`, `‖∑ aⱼ zⱼ‖^p_{H^p(𝔻^d)} ≤ Γ(1+p/2) (∑ |aⱼ|²)^{p/2}`. -/
+theorem khinchin_inequality {p : ℝ} (hp : 2 < p) {d : ℕ} (a : Fin d → ℂ) :
+    hardyNormPow d p (fun z => ∑ j, a j * z j) ≤
+      ENNReal.ofReal (Real.Gamma (1 + p / 2) * (∑ j, ‖a j‖ ^ 2) ^ (p / 2)) := by
+  sorry
+
+/-- **Corollary 4.2** (upper bound): `B_{p,d}^p < Γ(1+p/2)` for `2 < p` and every `d`. -/
+theorem khinchin_upper_bound {p : ℝ} (hp : 2 < p) (d : ℕ) :
+    khinchinConstPow p d < ENNReal.ofReal (Real.Gamma (1 + p / 2)) := by
+  sorry
+
+/-- **Corollary 4.2**, as in the paper: for `2 < p` and `d ≥ 2`,
+`d^{p/2} Γ(d)/Γ(d+p/2) < B_{p,d}^p/Γ(1+p/2) < 1`. -/
+theorem khinchin_bounds {p : ℝ} (hp : 2 < p) {d : ℕ} (hd : 2 ≤ d) :
+    ENNReal.ofReal ((d : ℝ) ^ (p / 2) * Real.Gamma d / Real.Gamma (d + p / 2)) <
+        khinchinConstPow p d / ENNReal.ofReal (Real.Gamma (1 + p / 2)) ∧
+      khinchinConstPow p d / ENNReal.ofReal (Real.Gamma (1 + p / 2)) < 1 := by
+  sorry
+
+/-! ### Optimality of the constant -/
+
+/-- **The constant `Γ(1+p/2)` is optimal as `d → ∞`** (§4.2): `B_{p,d}^p → Γ(1+p/2)`. -/
+theorem tendsto_khinchinConstPow {p : ℝ} (hp : 2 < p) :
+    Tendsto (khinchinConstPow p) atTop (𝓝 (ENNReal.ofReal (Real.Gamma (1 + p / 2)))) := by
+  sorry
+
+end RudinDiag
+
+end -- noncomputable section
+
+end -- module section
+
+/-! ## Module `RudinDiag.Applications.DouglasBoundary` (SHA-256 `bbf28ae08ca4b876…`) -/
+
+section
+
+/-!
+# Corollary 4.3 in the boundary form, for every `a` with `a' ∈ A^p`
+
+Let `a` be holomorphic in `𝔻` with `a' ∈ A^p(𝔻)`, `1 ≤ p`.  Then the radial limit
+`a(ζ) = lim_{r → 1⁻} a(rζ)` (`radialLimit a ζ`) exists for almost every `ζ ∈ 𝕋`, because the
+radial variation `V(ζ) = ∫₀¹ |a'(tζ)| dt` is in `L^p(𝕋)`, and
+`‖a[z₁,z₂]‖^p_{H^p(𝔻²)} = ∫_{𝕋²} |(a(ζ₁)-a(ζ₂))/(ζ₁-ζ₂)|^p dm₂`.
+With the Hardy-norm forms of `RudinDiag.Applications.Douglas` this gives Corollary 4.3 exactly
+as in the paper (`2 < p`), and Douglas' formula (`p = 2`) for every `a` with `a' ∈ A²`.
+
+The proof uses only monotonicity of circle means in one variable, applied to the two slices of
+`a[z₁,z₂]`, with dominated convergence, Tonelli and Fatou's lemma.
+
+Blueprint: `blueprint/modules/14-khinchin-upper-douglas-boundary.md`, §4.
+-/
+
+noncomputable section
+
+open MeasureTheory Complex Metric Set Filter Topology
+open scoped ENNReal
+
+namespace RudinDiag
+
+/-- The boundary value `a(ζ) = lim_{r → 1⁻} a(rζ)` (a junk value if the limit does not exist;
+see `ae_tendsto_radialLimit`). -/
+def radialLimit (a : ℂ → ℂ) (ζ : ℂ) : ℂ :=
+  limUnder (𝓝[<] (1 : ℝ)) fun r : ℝ => a (r * ζ)
+
+/-! ### The radial variation -/
+
+/-! ### Radial limits -/
+
+/-- If `a' ∈ A^p(𝔻)`, `1 ≤ p`, then `a` has a radial limit `a(ζ)` at almost every `ζ ∈ 𝕋`. -/
+theorem ae_tendsto_radialLimit {p : ℝ} (hp : 1 ≤ p) {a : ℂ → ℂ}
+    (ha : AnalyticOnNhd ℂ a unitDisc) (hfin : ∫⁻ w, ‖deriv a w‖ₑ ^ p ∂diskMeasure < ⊤) :
+    ∀ᵐ ζ ∂circleMeasure,
+      Tendsto (fun r : ℝ => a (r * ζ)) (𝓝[<] 1) (𝓝 (radialLimit a ζ)) := by
+  sorry
+
+/-! ### Slices -/
+
+section Slices
+
+variable {p : ℝ} {a : ℂ → ℂ}
+
+end Slices
+
+/-! ### The Hardy norm of `a[z₁,z₂]` is a boundary integral -/
+
+/-- **The Hardy norm of a divided difference as a boundary integral.** If `a' ∈ A^p(𝔻)`,
+`1 ≤ p`, then `‖a[z₁,z₂]‖^p_{H^p(𝔻²)} = ∫_{𝕋²} |(a(ζ₁)-a(ζ₂))/(ζ₁-ζ₂)|^p dm₂` in `[0,∞]`,
+where `a(ζ)` is the radial limit. -/
+theorem hardyNormPow₂_divDiff₂_eq_radialLimit {p : ℝ} (hp : 1 ≤ p) {a : ℂ → ℂ}
+    (ha : AnalyticOnNhd ℂ a unitDisc) (hfin : ∫⁻ w, ‖deriv a w‖ₑ ^ p ∂diskMeasure < ⊤) :
+    hardyNormPow₂ p (divDiff₂ a) =
+      ∫⁻ ζ, ‖(radialLimit a ζ.1 - radialLimit a ζ.2) / (ζ.1 - ζ.2)‖ₑ ^ p ∂torusMeasure₂ := by
+  sorry
+
+/-! ### Corollary 4.3 and Douglas' formula -/
+
+/-- **Corollary 4.3**, inequality `(eq:boundary)`: if `2 < p` and `a' ∈ A^p(𝔻)`, then
+`∫_𝔻 |a'|^p dμ ≤ ∫_{𝕋²} |(a(ζ₁)-a(ζ₂))/(ζ₁-ζ₂)|^p dm₂`, where `a(ζ)` is the radial limit, which
+exists for a.e. `ζ ∈ 𝕋` (`ae_tendsto_radialLimit`). -/
+theorem douglas_radialLimit_le {p : ℝ} (hp : 2 < p) {a : ℂ → ℂ}
+    (ha : AnalyticOnNhd ℂ a unitDisc) (hfin : ∫⁻ w, ‖deriv a w‖ₑ ^ p ∂diskMeasure < ⊤) :
+    ∫⁻ w, ‖deriv a w‖ₑ ^ p ∂diskMeasure ≤
+      ∫⁻ ζ, ‖(radialLimit a ζ.1 - radialLimit a ζ.2) / (ζ.1 - ζ.2)‖ₑ ^ p ∂torusMeasure₂ := by
+  sorry
+
+/-- **Corollary 4.3**, equality in `(eq:boundary)`: if `2 < p` and `a' ∈ A^p(𝔻)`, equality holds
+if and only if `a` is affine. -/
+theorem douglas_radialLimit_eq_iff {p : ℝ} (hp : 2 < p) {a : ℂ → ℂ}
+    (ha : AnalyticOnNhd ℂ a unitDisc) (hfin : ∫⁻ w, ‖deriv a w‖ₑ ^ p ∂diskMeasure < ⊤) :
+    ∫⁻ w, ‖deriv a w‖ₑ ^ p ∂diskMeasure =
+        ∫⁻ ζ, ‖(radialLimit a ζ.1 - radialLimit a ζ.2) / (ζ.1 - ζ.2)‖ₑ ^ p ∂torusMeasure₂ ↔
+      ∃ α β : ℂ, EqOn a (fun w => α * w + β) unitDisc := by
+  sorry
+
+/-- **Douglas' formula** for every `a` with `a' ∈ A²(𝔻)` (paper, l. 453):
+`∫_{𝕋²} |(a(ζ₁)-a(ζ₂))/(ζ₁-ζ₂)|² dm₂ = ∫_𝔻 |a'|² dμ`. -/
+theorem douglas_formula_radialLimit {a : ℂ → ℂ} (ha : AnalyticOnNhd ℂ a unitDisc)
+    (hfin : ∫⁻ w, ‖deriv a w‖ₑ ^ (2 : ℝ) ∂diskMeasure < ⊤) :
+    ∫⁻ ζ, ‖(radialLimit a ζ.1 - radialLimit a ζ.2) / (ζ.1 - ζ.2)‖ₑ ^ (2 : ℝ) ∂torusMeasure₂ =
+      ∫⁻ w, ‖deriv a w‖ₑ ^ (2 : ℝ) ∂diskMeasure := by
+  sorry
+
+end RudinDiag
+
+end -- noncomputable section
+
+end -- module section
+
+/-! ## Module `RudinDiag.MainResults` (SHA-256 `a2321335afc93d3a…`) -/
 
 section
 
@@ -1363,14 +1588,22 @@ section
 * Lemma 3.4: `green_bidisc_weighted`.
 * Lemma 3.5: `positivity_weighted`.
 * Corollary 4.1, `(eq:nikolskii)` and the trigonometric version: `nikolskii`, `nikolskii_trig`.
-* Corollary 4.2 (lower bound): `khinchin_lower_bound`, `hardyNormPow_sum_gt`,
-  `hardyNormPow_linear`.
+* Corollary 4.2: `khinchin_bounds` (both bounds, as printed); lower bound
+  `khinchin_lower_bound`, `hardyNormPow_sum_gt`, `hardyNormPow_linear`; upper bound
+  `khinchin_upper_bound`.
+* The facts quoted in §4.2: Khinchin's inequality for Steinhaus variables
+  `khinchin_inequality`, `(eq:Bpd)` `khinchinConstPow_eq`, strict monotonicity in `d`
+  `strictMono_khinchinConstPow`, optimality of the constant `tendsto_khinchinConstPow`.
 * `(eq:adjoint)`: `diagAdjoint`, `diagAdjoint_deriv`, `diagAdjoint_diag`.
-* Corollary 4.3, `(eq:boundary)`: `douglas_le`, `douglas_eq_iff`,
-  `bergmanNormPow_le_hardyNormPow₂_diagAdjoint` (Hardy-norm form, every holomorphic `a`);
-  boundary form for `a` holomorphic near the closed disc: `douglas_boundary`,
-  `douglas_boundary_eq_iff`.
-* Douglas' formula (`p = 2`): `douglas_formula`, `douglas_formula_boundary`.
+* Corollary 4.3, `(eq:boundary)`: `douglas_radialLimit_le`, `douglas_radialLimit_eq_iff`, for
+  every `a` with `a' ∈ A^p`; the boundary values are the radial limits `radialLimit`, which exist
+  a.e. (`ae_tendsto_radialLimit`).
+  Hardy-norm form (every holomorphic `a`): `douglas_le`, `douglas_eq_iff`,
+  `bergmanNormPow_le_hardyNormPow₂_diagAdjoint`; the two forms agree by
+  `hardyNormPow₂_divDiff₂_eq_radialLimit`.  For `a` holomorphic near the closed disc, with the
+  values of `a` itself: `douglas_boundary`, `douglas_boundary_eq_iff`.
+* Douglas' formula (`p = 2`): `douglas_formula_radialLimit` (every `a` with `a' ∈ A²`),
+  `douglas_formula`, `douglas_formula_boundary`.
 * Final remark of §4 (`D*D` is not contractive on `H^p`): `diagAdjoint_diag_not_contractive`.
 
 The `example`s below check at compile time that every declaration of the table exists.

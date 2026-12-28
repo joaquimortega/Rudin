@@ -9,7 +9,7 @@ A Lean 4 / Mathlib formalization of
 
 **Status: complete.** Every numbered result of the paper is formalized and proved, with no
 `sorry`. This covers Theorems 1.1, 2.2, 3.1 and 3.2, Lemmas 1.2, 2.1, 2.3, 2.4, 2.5, 3.3, 3.4
-and 3.5, Corollaries 4.1, 4.2 (lower bound) and 4.3, and the final remark of §4. Every
+and 3.5, Corollaries 4.1, 4.2 and 4.3, and the final remark of §4. Every
 declaration depends only on `propext`, `Classical.choice` and `Quot.sound`
 ([`reviews/axioms.txt`](reviews/axioms.txt)). The build passes with `warningAsError` and Mathlib's
 standard linter set. Official [Comparator](https://github.com/leanprover/comparator) accepts the
@@ -17,7 +17,7 @@ self-contained solution file against the statement file
 ([`standalone/`](standalone/README.md)).
 
 * Toolchain: Lean `v4.33.0`, Mathlib tag `v4.33.0` (`db584cd6`).
-* Size: 29 Lean files, about 12,300 lines, 674 public and 184 private theorems.
+* Size: 32 Lean files, about 14,100 lines, 687 public and 269 private theorems.
 
 ## Where to look
 
@@ -27,7 +27,7 @@ self-contained solution file against the statement file
 | The whole development in one Mathlib-only file | [`standalone/RudinDiagSolution.lean`](standalone/RudinDiagSolution.lean) |
 | Comparator configuration and transcript | [`scripts/export/comparator.json`](scripts/export/comparator.json), [`standalone/comparator.log`](standalone/comparator.log) |
 | Index of the paper's results, with Lean names | [`RudinDiag/MainResults.lean`](RudinDiag/MainResults.lean), [`blueprint/README.md`](blueprint/README.md) |
-| Blueprint: 13 module notes with detailed proofs, dependencies and the exact Lean source | [`blueprint/`](blueprint/README.md) |
+| Blueprint: 14 module notes with detailed proofs, dependencies and the exact Lean source | [`blueprint/`](blueprint/README.md) |
 | Notebook of mistakes, gaps, clarifications and simplifications found in the source | [`notebook/formalization-notebook.md`](notebook/formalization-notebook.md) |
 | Independent reviews (blueprint) and implementation reports (one per work package) | [`reviews/`](reviews/README.md) |
 | Formalization metadata (techniques, fidelity, alignment) | [`formalization.yaml`](formalization.yaml) |
@@ -51,11 +51,15 @@ self-contained solution file against the statement file
 
 All are documented in the notebook and in `formalization.yaml`.
 
-* **Corollary 4.3.** It is formalized in Hardy-norm form for every holomorphic `a`. The paper's
-  boundary-integral form is formalized only for `a` holomorphic near the closed disc, because the
-  general case needs the boundary-value theory of `H^p(𝔻²)`.
-* **Corollary 4.2.** Only the lower bound is formalized. The upper bound is quoted from the
-  literature in the paper.
+* **Corollary 4.3.** The boundary integral is formalized as in the paper, for every `a` holomorphic
+  in `𝔻` with `a' ∈ A^p`. The boundary values `a(ζ)`, which the paper does not define, are the
+  radial limits (`radialLimit`). Their existence almost everywhere is proved
+  (`ae_tendsto_radialLimit`). The proof does not use the boundary-value theory of `H^p(𝔻²)`: it
+  shows that `‖a[z₁,z₂]‖_{H^p}` equals the boundary integral by an argument on one-variable
+  slices, for every `p ≥ 1`. For `p = 2` this gives Douglas' formula for every `a` with `a' ∈ A²`.
+* **Corollary 4.2.** The paper quotes the upper bound, the identity `eq:Bpd` and the monotonicity
+  in `d` from the literature. Here they are proved, from the strict convexity of
+  `x ↦ ∫_𝕋 |b + √x ζ|^p dm(ζ)` on `[0,∞)`.
 * **Several proofs follow different routes from the paper** (blueprint and notebook):
   * Green's formulas use exhaustion by centred discs and a mollified kernel, instead of excision.
   * Lemma 2.4 is proved by orders of vanishing.

@@ -13,8 +13,8 @@ project:
     is also formalized: D_d : H^p(𝔻^d) → A^p_d is contractive with explicit extremals
     (Theorems 3.1, 3.2). So are the Green-formula identities behind the proof (Lemmas 1.2,
     2.1, 3.3, 3.4), the positivity and rigidity lemmas (2.3–2.5, 3.5), and the applications:
-    a sharp Nikolskii-type inequality, a lower bound in Khinchin's inequality for Steinhaus
-    variables, and an L^p Douglas inequality (Corollaries 4.1–4.3).
+    a sharp Nikolskii-type inequality, two-sided bounds for the best constant in Khinchin's
+    inequality for Steinhaus variables, and an L^p Douglas inequality (Corollaries 4.1–4.3).
   authors:
     - "Joaquim Ortega"
   responsible_maintainers:
@@ -32,7 +32,7 @@ sources:
     type: "article"
     location: >-
       Theorems 1.1, 2.2, 3.1, 3.2; Lemmas 1.2, 2.1, 2.3, 2.4, 2.5, 3.3, 3.4, 3.5;
-      Corollaries 4.1, 4.2 (lower bound), 4.3; eq:binom, eq:dd, eq:adjoint, eq:chain
+      Corollaries 4.1, 4.2, 4.3; eq:binom, eq:dd, eq:adjoint, eq:chain, eq:Bpd, eq:boundary
     relationship: "formalizes"
     note: >-
       Manuscript snapshot of 2026-10-11, not in the repository; the paper is arXiv:2610.16227. One of the authors (J. Ortega-Cerdà)
@@ -60,9 +60,9 @@ sources:
     relationship: "background"
     note: >-
       Together with [BC2002] (Baernstein–Culverhouse) and [KK2001] (König–Kwapień), this is the
-      source of the identity eq:Bpd and of the upper bound B_{p,d}^p < Γ(1+p/2) in Corollary 4.2.
-      Neither is formalized. Only the lower bound of Corollary 4.2 is proved, and it uses only
-      the trivial direction B_{p,d} ≥ ‖z₁+⋯+z_d‖_{H^p}/√d.
+      source of the identity eq:Bpd, of the monotonicity of B_{p,d} in d and of the upper bound
+      B_{p,d}^p < Γ(1+p/2) in Corollary 4.2. All three are proved here by a different, self-contained
+      argument (strict convexity of circle moments and comparison with Gaussian variables).
 
 related_formalizations: []
 
@@ -75,13 +75,13 @@ status:
     Complete formalization of the mathematical content of the paper. All numbered theorems,
     lemmas and corollaries are proved in Lean with no sorry (Theorems 1.1, 2.2, 3.1, 3.2;
     Lemmas 1.2, 2.1(a)(b), 2.3, 2.4, 2.5, 3.3, 3.4, 3.5; eq:binom, eq:dd and eq:adjoint;
-    Corollaries 4.1, 4.3 and the lower bound of 4.2). So are the trigonometric version of 4.1,
-    the Douglas formula and the final remark of §4. Not formalized: the literature results the
-    paper quotes (the upper bound of Corollary 4.2, eq:Bpd), the remarks (Levin–Lubinsky,
-    Nessel–Wilmes, Hermite interpolation, the Riesz projection), and the boundary-integral form
-    of eq:boundary under the sole hypothesis a' ∈ A^p (see fidelity.divergences). The development
-    has 29 Lean files and about 12,300 lines. Every one of its 853 public declarations depends only
-    on propext, Classical.choice and Quot.sound. The 31 main results below are checked by the
+    Corollaries 4.1, 4.2 and 4.3). So are the trigonometric version of 4.1, the Douglas formula,
+    the final remark of §4, and the facts quoted from the literature in §4.2: Khinchin's inequality
+    for Steinhaus variables with the optimal constant, eq:Bpd and the monotonicity of B_{p,d} in d.
+    Not formalized: the remarks (Levin–Lubinsky, Nessel–Wilmes, Hermite interpolation, the Riesz
+    projection, the Stirling expansions, the duality equivalence for D*). The development
+    has 32 Lean files and about 14,100 lines. Every one of its 868 public declarations depends only
+    on propext, Classical.choice and Quot.sound. The 42 main results below are checked by the
     official Comparator against the statement file standalone/RudinDiagChallenge.lean.
   sorry_count: 0
   sorry_in_definitions: 0
@@ -225,6 +225,42 @@ status:
       axioms: ["propext", "Classical.choice", "Quot.sound"]
       comparator_config: "scripts/export/comparator.json"
       literature_dependencies: []
+    - declaration: "RudinDiag.khinchin_upper_bound"
+      file: "RudinDiag/Applications/KhinchinUpper.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "scripts/export/comparator.json"
+      literature_dependencies: []
+    - declaration: "RudinDiag.khinchin_bounds"
+      file: "RudinDiag/Applications/KhinchinUpper.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "scripts/export/comparator.json"
+      literature_dependencies: []
+    - declaration: "RudinDiag.khinchin_inequality"
+      file: "RudinDiag/Applications/KhinchinUpper.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "scripts/export/comparator.json"
+      literature_dependencies: []
+    - declaration: "RudinDiag.khinchinConstPow_eq"
+      file: "RudinDiag/Applications/KhinchinUpper.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "scripts/export/comparator.json"
+      literature_dependencies: []
+    - declaration: "RudinDiag.strictMono_khinchinConstPow"
+      file: "RudinDiag/Applications/KhinchinUpper.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "scripts/export/comparator.json"
+      literature_dependencies: []
+    - declaration: "RudinDiag.tendsto_khinchinConstPow"
+      file: "RudinDiag/Applications/KhinchinUpper.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "scripts/export/comparator.json"
+      literature_dependencies: []
     - declaration: "RudinDiag.douglas_le"
       file: "RudinDiag/Applications/Douglas.lean"
       sorry_count: 0
@@ -257,6 +293,36 @@ status:
       literature_dependencies: []
     - declaration: "RudinDiag.douglas_formula_boundary"
       file: "RudinDiag/Applications/Douglas.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "scripts/export/comparator.json"
+      literature_dependencies: []
+    - declaration: "RudinDiag.ae_tendsto_radialLimit"
+      file: "RudinDiag/Applications/DouglasBoundary.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "scripts/export/comparator.json"
+      literature_dependencies: []
+    - declaration: "RudinDiag.hardyNormPow₂_divDiff₂_eq_radialLimit"
+      file: "RudinDiag/Applications/DouglasBoundary.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "scripts/export/comparator.json"
+      literature_dependencies: []
+    - declaration: "RudinDiag.douglas_radialLimit_le"
+      file: "RudinDiag/Applications/DouglasBoundary.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "scripts/export/comparator.json"
+      literature_dependencies: []
+    - declaration: "RudinDiag.douglas_radialLimit_eq_iff"
+      file: "RudinDiag/Applications/DouglasBoundary.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "scripts/export/comparator.json"
+      literature_dependencies: []
+    - declaration: "RudinDiag.douglas_formula_radialLimit"
+      file: "RudinDiag/Applications/DouglasBoundary.lean"
       sorry_count: 0
       axioms: ["propext", "Classical.choice", "Quot.sound"]
       comparator_config: "scripts/export/comparator.json"
@@ -332,6 +398,18 @@ automation:
         on the disc; bidisc Green formulas and the defect; foundations; rigidity; divided
         differences and the p = 2 theorems; Theorem 1.1; Theorem 3.2; and the applications.
         Prompts pointed to the blueprint note, the relevant review and the rules file.
+    - method: "agent"
+      models: ["claude-opus-5-6"]
+      framework: "Claude Code subagents"
+      tool_setup: >-
+        One subagent, directed by a coordinator session of the owner, added work package 10 on
+        2026-12-28: the upper bound of Corollary 4.2 with eq:Bpd and the monotonicity in d, and the
+        boundary form of Corollary 4.3 for every a with a' ∈ A^p. It checked the identities
+        numerically (scripts/checks/numeric_khinchin_douglas.py), wrote the proofs (blueprint note
+        14), the Lean files and the report reviews/implementation-WP10.md.
+      prompting_notes: >-
+        The coordinator gave a proof sketch for each statement and asked for new statements as
+        strong as the paper's, without changes to the existing ones.
   spend_usd: "subscription-based usage"
   notes: |-
     Techniques. Since Mathlib (v4.33) has no Wirtinger calculus, no Green identities on discs,
@@ -352,7 +430,12 @@ automation:
       built from the expansion a[z] = Σ a_{n+d-1} h_n(z);
     * Theorem 3.1 by homogeneous expansions, rotation averaging and one-variable Parseval;
     * the equality case of Theorem 3.2 by an interior Cauchy–Schwarz argument on monotone torus
-      means of h·f^N, with a null-set lemma for 2 < p < 3, instead of boundary values.
+      means of h·f^N, with a null-set lemma for 2 < p < 3, instead of boundary values;
+    * the upper bound of Corollary 4.2 by strict convexity of x ↦ ∫_𝕋 |b + √x ζ|^p dm(ζ), proved
+      with two radial derivative formulas in one real variable, and by a standard complex
+      Gaussian measure (Jensen, rotation invariance, stability);
+    * the boundary form of Corollary 4.3 by radial variation in L^p(𝕋) and by passing to the
+      boundary in one variable at a time.
 fidelity:
   divergences: |-
     Stronger than the paper:
@@ -368,28 +451,32 @@ fidelity:
       2.5 is also proved).
     * "f = (a[z])^{2/p}" is encoded as ∃ ℓ holomorphic with exp ℓ = a[z] and f = exp((2/p)ℓ).
     * The divided difference uses the fixed contour radius (1+‖z‖)/2.
-    Weaker than the paper:
-    * Corollary 4.3's boundary-integral form (eq:boundary) is proved for a holomorphic near the
-      closed disc. Under the paper's hypothesis a' ∈ A^p it is proved in Hardy-norm form,
-      ‖a'‖_{A^p} ≤ ‖a[z₁,z₂]‖_{H^p}, because identifying the Hardy norm with the boundary
-      integral needs the boundary-value theory of H^p(𝔻²) and the duality D*: A^p → H^p.
-    * Corollary 4.2: only the lower bound is formalized.
+    * Corollary 4.3: the boundary values a(ζ), which the paper does not define, are the radial
+      limits. Their existence almost everywhere is a theorem (ae_tendsto_radialLimit).
+    * Corollary 4.2: B_{p,d}^p is an element of [0,∞], and the bounds are stated as in the paper
+      for d ≥ 2 (khinchin_bounds). The upper bound alone holds for every d.
+    Weaker than the paper: nothing in the numbered results.
     Different proofs:
+    * Corollary 4.3: ‖a[z₁,z₂]‖_{H^p} is identified with the boundary integral on one-variable
+      slices, for every p ≥ 1, instead of by duality and the boundary theory of H^p(𝔻²).
+    * Corollary 4.2, upper bound: proved, not quoted.
     * Green formulas without excision; Lemma 2.4 by orders of vanishing; no isolated zeros by
       minimum modulus.
     * Theorem 2.2 is deduced from Theorem 3.1 with d = 2.
     * The equality case of Theorem 3.2 is proved in the interior, without boundary values.
     Every divergence, and every gap or clarification found in the source, is recorded in
-    notebook/formalization-notebook.md (entries N1–N82).
+    notebook/formalization-notebook.md (entries N1–N89).
 review:
   status: "agent-reviewed"
   reviewers:
     - "six independent Claude Opus 5.5 review subagents (blueprint and statements)"
     - "nine Claude Opus 5.5 implementation subagents (proofs, with reports)"
+    - "one Claude Opus 5.6 implementation subagent (work package 10, with report)"
     - "official leanprover/comparator (statements, axioms, kernel replay)"
   notes: >-
-    The statements were audited by independent agents before the proofs were written, and the
-    proofs are machine-checked. One of the paper's authors directed the work but has not yet
+    The statements of work packages 1–9 were audited by independent agents before the proofs were
+    written, and all proofs are machine-checked. The statements of work package 10 have not had an
+    independent review. One of the paper's authors directed the work but has not yet
     reviewed the formalization line by line, so the status is not author-verified. Review and
     implementation reports are indexed in reviews/README.md.
 alignment:
@@ -487,6 +574,46 @@ alignment:
       lean: "RudinDiag.khinchin_lower_bound"
       module: "RudinDiag/Applications/Khinchin.lean"
       status: "proved"
+    - source: "Corollary 4.2, upper bound"
+      lean: "RudinDiag.khinchin_upper_bound"
+      module: "RudinDiag/Applications/KhinchinUpper.lean"
+      status: "proved"
+    - source: "Corollary 4.2, as printed"
+      lean: "RudinDiag.khinchin_bounds"
+      module: "RudinDiag/Applications/KhinchinUpper.lean"
+      status: "proved"
+    - source: "eq:Bpd"
+      lean: "RudinDiag.khinchinConstPow_eq"
+      module: "RudinDiag/Applications/KhinchinUpper.lean"
+      status: "proved"
+    - source: "§4.2, B_{p,d} is strictly increasing in d"
+      lean: "RudinDiag.strictMono_khinchinConstPow"
+      module: "RudinDiag/Applications/KhinchinUpper.lean"
+      status: "proved"
+    - source: "§4.2, Khinchin's inequality for Steinhaus variables"
+      lean: "RudinDiag.khinchin_inequality"
+      module: "RudinDiag/Applications/KhinchinUpper.lean"
+      status: "proved"
+    - source: "§4.2, the constant is optimal as d → ∞"
+      lean: "RudinDiag.tendsto_khinchinConstPow"
+      module: "RudinDiag/Applications/KhinchinUpper.lean"
+      status: "proved"
+    - source: "Corollary 4.3, eq:boundary (every a with a' ∈ A^p)"
+      lean: "RudinDiag.douglas_radialLimit_le"
+      module: "RudinDiag/Applications/DouglasBoundary.lean"
+      status: "proved"
+    - source: "Corollary 4.3, equality in eq:boundary (every a with a' ∈ A^p)"
+      lean: "RudinDiag.douglas_radialLimit_eq_iff"
+      module: "RudinDiag/Applications/DouglasBoundary.lean"
+      status: "proved"
+    - source: "Corollary 4.3, existence of the boundary values a(ζ)"
+      lean: "RudinDiag.ae_tendsto_radialLimit"
+      module: "RudinDiag/Applications/DouglasBoundary.lean"
+      status: "proved"
+    - source: "§4.3, ‖D*a'‖_{H^p} as a boundary integral"
+      lean: "RudinDiag.hardyNormPow₂_divDiff₂_eq_radialLimit"
+      module: "RudinDiag/Applications/DouglasBoundary.lean"
+      status: "proved"
     - source: "Corollary 4.3, inequality (Hardy-norm form)"
       lean: "RudinDiag.douglas_le"
       module: "RudinDiag/Applications/Douglas.lean"
@@ -510,6 +637,10 @@ alignment:
     - source: "Douglas formula (p = 2, boundary form)"
       lean: "RudinDiag.douglas_formula_boundary"
       module: "RudinDiag/Applications/Douglas.lean"
+      status: "proved"
+    - source: "Douglas formula (p = 2, boundary form, every a with a' ∈ A²)"
+      lean: "RudinDiag.douglas_formula_radialLimit"
+      module: "RudinDiag/Applications/DouglasBoundary.lean"
       status: "proved"
     - source: "‖g‖_{A^p} ≤ ‖D*g‖_{H^p} (§4.3, l. 437)"
       lean: "RudinDiag.bergmanNormPow_le_hardyNormPow₂_diagAdjoint"

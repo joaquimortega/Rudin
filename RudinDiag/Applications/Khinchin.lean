@@ -10,8 +10,8 @@ import RudinDiag.Polydisc
 
 `B_{p,d} = sup_{‖a‖₂ = 1} ‖∑ aⱼ zⱼ‖_{H^p(𝔻^d)}`; we work with `B_{p,d}^p` and prove the lower
 bound `d^{p/2} Γ(d) Γ(1+p/2)/Γ(d+p/2) < B_{p,d}^p` of Corollary 4.2.  The upper bound
-`B_{p,d}^p < Γ(1+p/2)` is quoted in the paper from [BOCS2023, Lemma 5.1] and is not
-formalized.
+`B_{p,d}^p < Γ(1+p/2)`, which the paper quotes from [BOCS2023, Lemma 5.1], is proved in
+`RudinDiag.Applications.KhinchinUpper`.
 
 Blueprint: `blueprint/modules/13-applications.md`.
 -/
