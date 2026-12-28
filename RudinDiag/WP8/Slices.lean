@@ -3,7 +3,9 @@ Copyright (c) 2026 Joaquim Ortega. All rights reserved.
 No project-wide license has been specified.
 Authors: Joaquim Ortega
 -/
-import RudinDiag.Basic.Defs
+module
+
+public import RudinDiag.Basic.Defs
 
 /-!
 # Helpers for Theorem 3.2: inserting two coordinates
@@ -18,7 +20,7 @@ measurability of such a function for a measure concentrated on the open set).
 All declarations are in the namespace `RudinDiag.WP8` (work package 8, Theorem 3.2).
 -/
 
-noncomputable section
+@[expose] public noncomputable section
 
 open MeasureTheory Set Filter Topology Metric
 open scoped ENNReal

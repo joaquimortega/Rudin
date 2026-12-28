@@ -3,7 +3,9 @@ Copyright (c) 2026 Joaquim Ortega. All rights reserved.
 No project-wide license has been specified.
 Authors: Joaquim Ortega
 -/
-import RudinDiag.MainBidisc
+module
+
+public import RudinDiag.MainBidisc
 
 /-!
 # Corollary 4.1: a sharp Nikolskii-type estimate for polynomials
@@ -16,7 +18,7 @@ For `2 < p` and a polynomial `P` of degree at most `n`,
 Blueprint: `blueprint/modules/13-applications.md`.
 -/
 
-noncomputable section
+public noncomputable section
 
 open MeasureTheory Complex Metric Set
 open scoped ENNReal
@@ -61,18 +63,18 @@ private theorem lintegral_nikHom {P : Polynomial ℂ} {n : ℕ} (hP : P.natDegre
   have hPc : Continuous fun ξ => P.eval ξ := P.continuous
   have hmeas : Measurable fun z => ‖nikHom P n ζ z‖ₑ ^ p := by
     have : Continuous (nikHom P n ζ) := by unfold nikHom; fun_prop
-    exact (this.measurable.enorm).pow_const _
+    exact (this.measurable.eNorm).pow_const _
   rw [lintegral_torusMeasure₂ hmeas.aemeasurable]
   have hin : ∀ᵐ ξ ∂circleMeasure, ∫⁻ w, ‖nikHom P n ζ (w, ξ)‖ₑ ^ p ∂circleMeasure =
       ∫⁻ ξ, ‖P.eval ξ‖ₑ ^ p ∂circleMeasure := by
     filter_upwards [ae_circleMeasure_norm_eq_one] with ξ hξ
     have hξ0 : ξ ≠ 0 := by rintro rfl; simp at hξ
     have hc : ‖ζ * ξ⁻¹‖ = 1 := by rw [norm_mul, norm_inv, hζ, hξ]; norm_num
-    have hm : Measurable fun w => ‖P.eval w‖ₑ ^ p := (hPc.measurable.enorm).pow_const _
+    have hm : Measurable fun w => ‖P.eval w‖ₑ ^ p := (hPc.measurable.eNorm).pow_const _
     calc ∫⁻ w, ‖nikHom P n ζ (w, ξ)‖ₑ ^ p ∂circleMeasure
         = ∫⁻ w, ‖P.eval (ζ * ξ⁻¹ * w)‖ₑ ^ p ∂circleMeasure := by
           refine lintegral_congr fun w => ?_
-          rw [nikHom_slice hP ζ hξ0, enorm_mul, enorm_pow, ← ofReal_norm, hξ]
+          rw [nikHom_slice hP ζ hξ0, eNorm_mul, eNorm_pow, ← ofReal_norm, hξ]
           simp
       _ = ∫⁻ w, ‖P.eval w‖ₑ ^ p ∂(circleMeasure.map fun w => ζ * ξ⁻¹ * w) :=
           (lintegral_map hm (measurable_const_mul _)).symm
@@ -96,9 +98,9 @@ private theorem bergmanNormPow_nikHom {p : ℝ} (hp : 0 ≤ p) {n : ℕ} {P : Po
     ring
   rw [hG, show 2 * ((n : ℝ) * p / 2) = n * p by ring] at hbin
   unfold bergmanNormPow
-  simp_rw [diag₂_nikHom hP, enorm_mul, ENNReal.mul_rpow_of_nonneg _ _ hp, enorm_pow,
+  simp_rw [diag₂_nikHom hP, eNorm_mul, ENNReal.mul_rpow_of_nonneg _ _ hp, eNorm_pow,
     ← ENNReal.rpow_natCast, ← ENNReal.rpow_mul]
-  rw [lintegral_const_mul' _ _ (ENNReal.rpow_ne_top_of_nonneg hp enorm_ne_top)]
+  rw [lintegral_const_mul' _ _ (ENNReal.rpow_ne_top_of_nonneg hp eNorm_ne_top)]
   rw [hbin]
 
 /-- `∫_𝕋 |P|^p dm < ∞`. -/

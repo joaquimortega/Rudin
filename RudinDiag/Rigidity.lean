@@ -3,9 +3,11 @@ Copyright (c) 2026 Joaquim Ortega. All rights reserved.
 No project-wide license has been specified.
 Authors: Joaquim Ortega
 -/
-import RudinDiag.Operators
-import RudinDiag.OneVar
-import RudinDiag.Basic.HolLog
+module
+
+public import RudinDiag.Operators
+public import RudinDiag.OneVar
+public import RudinDiag.Basic.HolLog
 
 /-!
 # Rigidity (Lemma 2.5)
@@ -28,7 +30,7 @@ replaced by a minimum-modulus argument (`not_isolated_zero`).
 Blueprint: `blueprint/modules/07-rigidity.md`.
 -/
 
-noncomputable section
+public noncomputable section
 
 open Complex Set Filter Topology Metric
 

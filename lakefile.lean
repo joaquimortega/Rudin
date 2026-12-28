@@ -12,7 +12,7 @@ require mathlib from git
 
 @[default_target]
 lean_lib RudinDiag where
-  leanOptions := #[⟨`warningAsError, false⟩]
+  leanOptions := #[⟨`warningAsError, true⟩]
 
 -- Generated single-file sources for Comparator (`scripts/export/build_standalone.py`);
 -- not part of the default build.

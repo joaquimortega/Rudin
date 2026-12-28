@@ -3,7 +3,9 @@ Copyright (c) 2026 Joaquim Ortega. All rights reserved.
 No project-wide license has been specified.
 Authors: Joaquim Ortega
 -/
-import RudinDiag.MainBidisc
+module
+
+public import RudinDiag.MainBidisc
 
 /-!
 # Corollary 4.3: an `L^p` Douglas inequality
@@ -19,7 +21,7 @@ elementary.  The form for every `a` with `a' ∈ A^p`, with radial limits, is in
 Blueprint: `blueprint/modules/13-applications.md`.
 -/
 
-noncomputable section
+public noncomputable section
 
 open MeasureTheory Complex Metric Set Filter Topology
 open scoped ENNReal

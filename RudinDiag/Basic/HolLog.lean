@@ -3,7 +3,9 @@ Copyright (c) 2026 Joaquim Ortega. All rights reserved.
 No project-wide license has been specified.
 Authors: Joaquim Ortega
 -/
-import RudinDiag.Basic.Defs
+module
+
+public import RudinDiag.Basic.Defs
 
 /-!
 # Holomorphic logarithms on convex domains
@@ -17,7 +19,7 @@ by a constant in `2πiℤ`.  This is used to define `f^{p/2}` for zero-free extr
 Blueprint: `blueprint/modules/01-basic.md`.
 -/
 
-noncomputable section
+public noncomputable section
 
 open Complex Set Filter Topology
 open scoped Real

@@ -3,7 +3,9 @@ Copyright (c) 2026 Joaquim Ortega. All rights reserved.
 No project-wide license has been specified.
 Authors: Joaquim Ortega
 -/
-import RudinDiag.Basic.Measures
+module
+
+public import RudinDiag.Basic.Measures
 
 /-!
 # Convexity of the circle moments `x ↦ ∫_𝕋 |b + √x ζ|^p dm(ζ)`
@@ -20,7 +22,7 @@ of the first derivative test for convexity give the result.
 Blueprint: `blueprint/modules/14-khinchin-upper-douglas-boundary.md`, §2.
 -/
 
-noncomputable section
+public noncomputable section
 
 open MeasureTheory Complex Metric Set Filter Topology
 open scoped Real

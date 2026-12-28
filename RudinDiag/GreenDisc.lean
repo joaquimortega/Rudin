@@ -3,13 +3,15 @@ Copyright (c) 2026 Joaquim Ortega. All rights reserved.
 No project-wide license has been specified.
 Authors: Joaquim Ortega
 -/
-import RudinDiag.Basic.Measures
-import RudinDiag.Wirtinger
-import RudinDiag.WP2.LemmaG
-import RudinDiag.WP2.Mollifier
-import RudinDiag.WP2.Kernels
-import RudinDiag.WP2.Radial
-import RudinDiag.WP2.Boundary
+module
+
+public import RudinDiag.Basic.Measures
+public import RudinDiag.Wirtinger
+public import RudinDiag.WP2.LemmaG
+public import RudinDiag.WP2.Mollifier
+public import RudinDiag.WP2.Kernels
+public import RudinDiag.WP2.Radial
+public import RudinDiag.WP2.Boundary
 
 /-!
 # Green's formulas on the unit disc (Lemmas 2.1 and 3.3)
@@ -32,7 +34,7 @@ coordinates for `μ`, the link between `m` and circle averages) and the Wirtinge
 the Laplacians involved.
 -/
 
-noncomputable section
+@[expose] public noncomputable section
 
 open MeasureTheory Complex Metric Set Filter Topology InnerProductSpace
 open scoped ComplexConjugate Laplacian ENNReal Real

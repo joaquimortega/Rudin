@@ -3,9 +3,11 @@ Copyright (c) 2026 Joaquim Ortega. All rights reserved.
 No project-wide license has been specified.
 Authors: Joaquim Ortega
 -/
-import RudinDiag.GreenBidisc
-import RudinDiag.Positivity
-import RudinDiag.Basic.Measures
+module
+
+public import RudinDiag.GreenBidisc
+public import RudinDiag.Positivity
+public import RudinDiag.Basic.Measures
 
 /-!
 # The restriction step and its defect
@@ -33,7 +35,7 @@ very end (`WP3.lintegral_enorm_rpow_eq`); `g` is bounded on the closed bidisc, s
 are finite.
 -/
 
-noncomputable section
+@[expose] public noncomputable section
 
 open MeasureTheory Complex Metric Set Filter Topology
 open scoped ENNReal
@@ -262,7 +264,7 @@ theorem defect_le_liminf {p : ℝ} (hg : AnalyticOnNhd ℂ g (ball 0 R)) {z : �
           ((p / 2) ^ 2 * ‖g z‖ ^ (2 * (p / 2) - 4) * ‖hq (p / 2) g z‖ ^ 2)))) :=
       ENNReal.tendsto_ofReal
         ((((Complex.continuous_re.tendsto _).comp h1).comp tendsto_epsSeq).const_mul _)
-    rw [h2.liminf_eq, defectDensity, if_neg hgz]
+    rw [h2.liminf_eq, defectDensity, ite_eq_right hgz]
     apply le_of_eq
     congr 1
     ring

@@ -3,7 +3,9 @@ Copyright (c) 2026 Joaquim Ortega. All rights reserved.
 No project-wide license has been specified.
 Authors: Joaquim Ortega
 -/
-import RudinDiag.Basic.Defs
+module
+
+public import RudinDiag.Basic.Defs
 
 /-!
 # Divided differences
@@ -24,7 +26,7 @@ Everything is derived from the expansion `a[z] = ∑ₙ a_{n+d-1} hₙ(z)` (`has
 Blueprint: `blueprint/modules/08-divided-differences.md`.
 -/
 
-noncomputable section
+@[expose] public noncomputable section
 
 open Complex Set Filter Topology Metric
 open scoped BigOperators Nat NNReal ENNReal Real
@@ -280,7 +282,7 @@ private theorem exists_tuple_of_mem_antidiagonalTuple {d n : ℕ} {α : Fin d �
 /-- A multilinear map `H_n` on `(ℂ^d)^n` with `H_n(z,…,z) = h_n(z)` and `‖H_n‖ ≤ binom(n+d-1,n)`. -/
 private def completeHomML (d n : ℕ) : ContinuousMultilinearMap ℂ (fun _ : Fin n => Fin d → ℂ) ℂ :=
   ∑ α ∈ (Finset.Nat.antidiagonalTuple d n).attach,
-    monomialML (Classical.choose (exists_tuple_of_mem_antidiagonalTuple α.2))
+    monomialML (Classical.choose (exists_tuple_of_mem_antidiagonalTuple α.property))
 
 private theorem completeHomML_apply_diag (d n : ℕ) (z : Fin d → ℂ) :
     completeHomML d n (fun _ => z) = completeHom n z := by
@@ -288,7 +290,7 @@ private theorem completeHomML_apply_diag (d n : ℕ) (z : Fin d → ℂ) :
   conv_rhs => rw [completeHom, ← Finset.sum_attach]
   refine Finset.sum_congr rfl fun α _ => ?_
   rw [monomialML_apply]
-  exact Classical.choose_spec (exists_tuple_of_mem_antidiagonalTuple α.2) z
+  exact Classical.choose_spec (exists_tuple_of_mem_antidiagonalTuple α.property) z
 
 private theorem norm_completeHomML_le (d n : ℕ) : ‖completeHomML d n‖ ≤ (n + d - 1).choose n := by
   refine (norm_sum_le _ _).trans ?_

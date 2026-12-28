@@ -3,8 +3,10 @@ Copyright (c) 2026 Joaquim Ortega. All rights reserved.
 No project-wide license has been specified.
 Authors: Joaquim Ortega
 -/
-import RudinDiag.Applications.CircleConvexity
-import RudinDiag.Applications.Khinchin
+module
+
+public import RudinDiag.Applications.CircleConvexity
+public import RudinDiag.Applications.Khinchin
 
 /-!
 # Corollary 4.2: the upper bound in Khinchin's inequality for Steinhaus variables
@@ -26,7 +28,7 @@ not decrease it, by Jensen's inequality.
 Blueprint: `blueprint/modules/14-khinchin-upper-douglas-boundary.md`, §3.
 -/
 
-noncomputable section
+public noncomputable section
 
 open MeasureTheory Complex Metric Set Filter Topology
 open scoped ENNReal Real
@@ -511,7 +513,7 @@ private theorem lintegral_enorm_rpow_gaussC {q : ℝ} (hq : 0 ≤ q) :
   have hΓ : 0 < Real.Gamma (1 + q / 2) := Real.Gamma_pos_of_pos (by linarith)
   have hi : Integrable fun z : ℂ => ‖z‖ ^ q * Real.exp (-‖z‖ ^ (2 : ℝ)) :=
     Integrable.of_integral_ne_zero (by rw [hint]; positivity)
-  rw [lintegral_gaussC (measurable_enorm.pow_const q)]
+  rw [lintegral_gaussC (measurable_eNorm.pow_const q)]
   calc ∫⁻ z, gaussDensity z * ‖z‖ₑ ^ q
       = ∫⁻ z : ℂ, ENNReal.ofReal (π⁻¹ * (‖z‖ ^ q * Real.exp (-‖z‖ ^ (2 : ℝ)))) := by
         refine lintegral_congr fun z => ?_
@@ -762,8 +764,8 @@ theorem khinchin_inequality {p : ℝ} (hp : 2 < p) {d : ℕ} (a : Fin d → ℂ)
   have hS : 0 ≤ ∑ j, ‖a j‖ ^ 2 := by positivity
   rw [hardyNormPow_eq_torusMoment hp0]
   refine (torusMoment_le_gauss hp d 0 a).trans_eq ?_
-  simp only [zero_add, enorm_mul, ENNReal.mul_rpow_of_nonneg _ _ hp0.le]
-  rw [lintegral_const_mul' _ _ (ENNReal.rpow_ne_top_of_nonneg hp0.le enorm_ne_top),
+  simp only [zero_add, eNorm_mul, ENNReal.mul_rpow_of_nonneg _ _ hp0.le]
+  rw [lintegral_const_mul' _ _ (ENNReal.rpow_ne_top_of_nonneg hp0.le eNorm_ne_top),
     lintegral_enorm_rpow_gaussC hp0.le, ← ofReal_norm, Complex.norm_real,
     Real.norm_of_nonneg (Real.sqrt_nonneg _),
     ENNReal.ofReal_rpow_of_nonneg (Real.sqrt_nonneg _) hp0.le, mul_comm,

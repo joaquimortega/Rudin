@@ -3,7 +3,9 @@ Copyright (c) 2026 Joaquim Ortega. All rights reserved.
 No project-wide license has been specified.
 Authors: Joaquim Ortega
 -/
-import RudinDiag.WP2.Radial
+module
+
+public import RudinDiag.WP2.Radial
 
 /-!
 # Boundary terms of Green's identity for `P(·,ζ)^m` and `|v-ζ|^{2m} φ`
@@ -20,7 +22,7 @@ We also record the exhaustion `∫_{|v|<ρ} f → ∫_𝔻 f`.
 Blueprint: `blueprint/modules/05-green-disc.md`, §4.
 -/
 
-noncomputable section
+@[expose] public noncomputable section
 
 open MeasureTheory Complex Metric Set Filter Topology InnerProductSpace
 open scoped ComplexConjugate Real Laplacian

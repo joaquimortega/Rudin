@@ -3,12 +3,14 @@ Copyright (c) 2026 Joaquim Ortega. All rights reserved.
 No project-wide license has been specified.
 Authors: Joaquim Ortega
 -/
-import RudinDiag.Polydisc
-import RudinDiag.Applications.Nikolskii
-import RudinDiag.Applications.Khinchin
-import RudinDiag.Applications.Douglas
-import RudinDiag.Applications.KhinchinUpper
-import RudinDiag.Applications.DouglasBoundary
+module
+
+public import RudinDiag.Polydisc
+public import RudinDiag.Applications.Nikolskii
+public import RudinDiag.Applications.Khinchin
+public import RudinDiag.Applications.Douglas
+public import RudinDiag.Applications.KhinchinUpper
+public import RudinDiag.Applications.DouglasBoundary
 
 /-!
 # Main results, indexed by the numbering of `paper/rudinfinal.tex`
@@ -61,6 +63,8 @@ The `example`s below check at compile time that every declaration of the table e
 
 Blueprint: `blueprint/README.md`.
 -/
+
+public section
 
 open MeasureTheory
 

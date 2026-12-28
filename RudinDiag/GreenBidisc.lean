@@ -3,8 +3,10 @@ Copyright (c) 2026 Joaquim Ortega. All rights reserved.
 No project-wide license has been specified.
 Authors: Joaquim Ortega
 -/
-import RudinDiag.Operators
-import RudinDiag.GreenDisc
+module
+
+public import RudinDiag.Operators
+public import RudinDiag.GreenDisc
 
 /-!
 # The defect formulas on the bidisc (Lemmas 1.2 and 3.4)
@@ -33,7 +35,7 @@ closed unit (bi)disc, they are a.e.-strongly measurable and bounded there. The h
 namespace `RudinDiag.WP3` record these facts and are reused in `RudinDiag.Defect`.
 -/
 
-noncomputable section
+public noncomputable section
 
 open MeasureTheory Complex Metric Set Filter Topology InnerProductSpace
 open scoped ComplexConjugate ENNReal Real Laplacian

@@ -3,7 +3,9 @@ Copyright (c) 2026 Joaquim Ortega. All rights reserved.
 No project-wide license has been specified.
 Authors: Joaquim Ortega
 -/
-import RudinDiag.DividedDifference
+module
+
+public import RudinDiag.DividedDifference
 
 /-!
 # Coefficient tools for the case `p = 2`
@@ -21,7 +23,7 @@ declarations of the modules that import `RudinDiag.RudinPolydisc`.
 Blueprint: `blueprint/modules/09-rudin-p2.md`.
 -/
 
-noncomputable section
+@[expose] public noncomputable section
 
 open Complex Set Filter Topology Metric
 open scoped BigOperators Nat NNReal ENNReal
@@ -38,7 +40,7 @@ theorem hasFPowerSeriesOnBall_ofScalars_of_hasSum {g : ℂ → ℂ} {b : ℕ →
     refine ENNReal.le_of_forall_nnreal_lt fun s hs => ?_
     have hs' : (s : ℝ) < ε := by
       rwa [← ENNReal.ofReal_coe_nnreal, ENNReal.ofReal_lt_ofReal_iff hε] at hs
-    have hsum := (h s (by simpa [abs_of_nonneg s.2] using hs')).summable
+    have hsum := (h s (by simpa [abs_of_nonneg s.property] using hs')).summable
     refine (FormalMultilinearSeries.ofScalars ℂ b).le_radius_of_tendsto (l := 0) ?_
     have := hsum.tendsto_atTop_zero.norm
     simpa [FormalMultilinearSeries.ofScalars_norm, norm_mul, norm_pow] using this

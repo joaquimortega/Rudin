@@ -3,7 +3,9 @@ Copyright (c) 2026 Joaquim Ortega. All rights reserved.
 No project-wide license has been specified.
 Authors: Joaquim Ortega
 -/
-import Mathlib
+module
+
+public import Mathlib
 
 /-!
 # Green's second identity on centred discs (Lemma G)
@@ -20,7 +22,7 @@ using `2π`-periodicity) then gives the formula.
 Blueprint: `blueprint/modules/05-green-disc.md`, §2.
 -/
 
-noncomputable section
+@[expose] public noncomputable section
 
 open MeasureTheory Complex Metric Set Filter Topology InnerProductSpace
 open scoped Laplacian Real

@@ -3,7 +3,9 @@ Copyright (c) 2026 Joaquim Ortega. All rights reserved.
 No project-wide license has been specified.
 Authors: Joaquim Ortega
 -/
-import RudinDiag.Operators
+module
+
+public import RudinDiag.Operators
 
 /-!
 # Positivity of `𝒬 (|f|² + ε)^{p/2}` (Lemmas 2.3 and 3.5)
@@ -25,7 +27,7 @@ factors `conj X`, `conj E` behave as constants (`Lop_mul_conj`), and
 Blueprint: `blueprint/modules/04-positivity.md`.
 -/
 
-noncomputable section
+@[expose] public noncomputable section
 
 open Complex Filter Topology
 open scoped ComplexConjugate ComplexOrder

@@ -3,7 +3,9 @@ Copyright (c) 2026 Joaquim Ortega. All rights reserved.
 No project-wide license has been specified.
 Authors: Joaquim Ortega
 -/
-import RudinDiag.Basic.Defs
+module
+
+public import RudinDiag.Basic.Defs
 
 /-!
 # Area of the image of a univalent function
@@ -16,7 +18,7 @@ analytic branch).
 Blueprint: `blueprint/modules/01-basic.md`.
 -/
 
-noncomputable section
+public noncomputable section
 
 open MeasureTheory Complex Metric Set Filter Topology
 open scoped ENNReal Real
@@ -76,7 +78,7 @@ theorem deriv_ne_zero_of_injOn {a : ℂ → ℂ} {U : Set ℂ} (hU : IsOpen U)
     obtain ⟨z, ⟨hz0, hzU⟩, hzne⟩ := this.exists
     exact hzne (hinj hzU hw (sub_eq_zero.1 hz0))
   obtain ⟨m, G, hG, hG0, hGeq⟩ :=
-    (haw.sub analyticAt_const).exists_eventuallyEq_pow_smul_nonzero_iff.2 hnz
+    (haw.sub analyticAt_const).exists_eventuallyEq_pow_smul_ne_zero_iff.2 hnz
   simp only [Pi.sub_apply, smul_eq_mul] at hGeq
   -- the order of the zero is at least two
   have hm2 : 2 ≤ m := by

@@ -3,7 +3,9 @@ Copyright (c) 2026 Joaquim Ortega. All rights reserved.
 No project-wide license has been specified.
 Authors: Joaquim Ortega
 -/
-import RudinDiag.Basic.Defs
+module
+
+public import RudinDiag.Basic.Defs
 
 /-!
 # Wirtinger calculus
@@ -27,7 +29,7 @@ instances (`PW`).
 Blueprint: `blueprint/modules/02-wirtinger.md`.
 -/
 
-noncomputable section
+@[expose] public noncomputable section
 
 open Complex Filter Topology InnerProductSpace
 open scoped ComplexConjugate Laplacian

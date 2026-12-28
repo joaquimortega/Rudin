@@ -3,8 +3,10 @@ Copyright (c) 2026 Joaquim Ortega. All rights reserved.
 No project-wide license has been specified.
 Authors: Joaquim Ortega
 -/
-import RudinDiag.MainBidisc
-import RudinDiag.WP8.Box
+module
+
+public import RudinDiag.MainBidisc
+public import RudinDiag.WP8.Box
 
 /-!
 # Theorem 3.2: contractivity of `D_d : H^p(𝔻^d) → A^p_d(𝔻)` for `p ≥ 2`, and its extremals
@@ -34,7 +36,7 @@ Auxiliary declarations live in the namespace `RudinDiag.WP8` (also used by the h
 Blueprint: `blueprint/modules/12-polydisc.md`.
 -/
 
-noncomputable section
+@[expose] public noncomputable section
 
 open MeasureTheory Complex Metric Set Filter Topology
 open scoped ENNReal
@@ -68,7 +70,7 @@ theorem WP8.ae_prod_of_ae {α β : Type*} [MeasurableSpace α] [MeasurableSpace 
 
 theorem WP8.continuousOn_enorm_rpow {X : Type*} [TopologicalSpace X] {F : X → ℂ} {U : Set X}
     (hF : ContinuousOn F U) (p : ℝ) : ContinuousOn (fun x => ‖F x‖ₑ ^ p) U :=
-  (ENNReal.continuous_rpow_const.comp continuous_enorm).comp_continuousOn hF
+  (ENNReal.continuous_rpow_const.comp continuous_eNorm).comp_continuousOn hF
 
 /-! ## The restriction chain -/
 
@@ -396,7 +398,8 @@ theorem WP8.stepA_le {n : ℕ} {p : ℝ} (hp : 2 ≤ p) {f : (Fin (n + 2) → �
         defectDensity (p / 2) (WP8.dilSlice f r ξ) z) ∂(diskMeasure.prod diskMeasure) ≤
       ∫⁻ x, ‖f (r • WP8.ins x ξ)‖ₑ ^ p ∂torusMeasure₂ := by
     filter_upwards [WP8.ae_torusMeasure_norm_le n] with ξ hξ
-    exact defect_lower_bound (g := WP8.dilSlice f r ξ) hp ⟨1 / r, h1r, WP8.analyticOnNhd_dilSlice hf hr hξ⟩
+    exact defect_lower_bound (g := WP8.dilSlice f r ξ) hp
+      ⟨1 / r, h1r, WP8.analyticOnNhd_dilSlice hf hr hξ⟩
   have hsplit : ∫⁻ z, ‖f (r • z)‖ₑ ^ p ∂torusMeasure (n + 2) =
       ∫⁻ ξ, ∫⁻ x, ‖f (r • WP8.ins x ξ)‖ₑ ^ p ∂torusMeasure₂ ∂torusMeasure n :=
     WP8.lintegral_pi_ins circleMeasure (WP8.aemeasurable_dilate hf hr p)
@@ -585,11 +588,11 @@ theorem WP8.enorm_hPow_le {n : ℕ} {p : ℝ} {f : (Fin (n + 2) → ℂ) → ℂ
       exact (mul_eq_zero.1 h).resolve_left (Complex.ofReal_ne_zero.2 hr.1.ne')
     simp [WP8.hPow, hh]
   · have hpos : 0 < ‖f (WP8.ins (r • x.2) (r • x.1))‖ := norm_pos_iff.2 h0
-    rw [if_neg h0, ENNReal.ofReal_mul (norm_nonneg _), ofReal_norm,
+    rw [ite_eq_right h0, ENNReal.ofReal_mul (norm_nonneg _), ofReal_norm,
       ← ENNReal.ofReal_rpow_of_pos hpos, ofReal_norm, mul_assoc, ← ENNReal.rpow_add _ _
-        (enorm_ne_zero.2 h0) enorm_ne_top,
+        (eNorm_ne_zero.2 h0) eNorm_ne_top,
       show p / 2 - 2 + (2 * (⌊p - 2⌋₊ : ℝ) - p + 4) / 2 = (⌊p - 2⌋₊ : ℝ) by ring,
-      ENNReal.rpow_natCast, WP8.hPow, enorm_mul, enorm_pow]
+      ENNReal.rpow_natCast, WP8.hPow, eNorm_mul, eNorm_pow]
 
 /-- The pointwise comparison of `aFun²` with the defect density, on `𝕋ⁿ × K`. -/
 theorem WP8.aFun_sq_le {n : ℕ} {p : ℝ} (hp : 2 < p) {f : (Fin (n + 2) → ℂ) → ℂ}
@@ -604,12 +607,12 @@ theorem WP8.aFun_sq_le {n : ℕ} {p : ℝ} (hp : 2 < p) {f : (Fin (n + 2) → �
   have hG := WP8.log_le_neg_greenFn hx₂
   simp only [WP8.aFun, indicator_of_mem hy]
   by_cases h0 : f (WP8.ins (r • x.2) (r • x.1)) = 0
-  · rw [if_pos h0, ENNReal.ofReal_zero, ENNReal.zero_rpow_of_pos two_pos]
+  · rw [ite_eq_left h0, ENNReal.ofReal_zero, ENNReal.zero_rpow_of_pos two_pos]
     exact zero_le
-  rw [if_neg h0, ENNReal.ofReal_rpow_of_nonneg (by positivity) zero_le_two,
+  rw [ite_eq_right h0, ENNReal.ofReal_rpow_of_nonneg (by positivity) zero_le_two,
     ← ENNReal.ofReal_mul (by positivity)]
   refine ENNReal.ofReal_le_ofReal ?_
-  rw [defectDensity, WP8.dilSlice_apply, if_neg h0, WP8.hq_dilSlice _ hf hy, norm_mul,
+  rw [defectDensity, WP8.dilSlice_apply, ite_eq_right h0, WP8.hq_dilSlice _ hf hy, norm_mul,
     Complex.norm_real, Real.norm_eq_abs, abs_of_pos hr0]
   set F := ‖f (WP8.ins (r • x.2) (r • x.1))‖
   set A := ‖hPair (p / 2) f (WP8.ins (r • x.2) (r • x.1))‖
@@ -706,7 +709,7 @@ theorem WP8.lintegral_hPow_le {n : ℕ} {p : ℝ} {f : (Fin (n + 2) → ℂ) →
         ∂WP8.measNu n ≤
       (∫⁻ x, WP8.aFun p f r x ^ (2 : ℝ) ∂WP8.measNu n) ^ (1 / 2 : ℝ) *
         (∫⁻ x, WP8.bFun p f r x ^ (2 : ℝ) ∂WP8.measNu n) ^ (1 / 2 : ℝ) := by
-  have hmH := (WP8.measurable_indicator_insSmul (n := n) (WP8.analyticOnNhd_hPow p hf) r r).enorm
+  have hmH := (WP8.measurable_indicator_insSmul (n := n) (WP8.analyticOnNhd_hPow p hf) r r).eNorm
   have hmab := (WP8.measurable_aFun p hf r).mul (WP8.measurable_bFun p hf r)
   have h1r := WP8.one_lt_one_div hr
   calc _ ≤ ∫⁻ x, WP8.aFun p f r x * WP8.bFun p f r x ∂WP8.measNu n := by
@@ -763,9 +766,9 @@ theorem WP8.lintegral_hPow_mono {n : ℕ} (p : ℝ) {f : (Fin (n + 2) → ℂ) �
   have hr0 : 0 ≤ r := hσ.trans hσr
   rw [WP8.measNu,
     lintegral_prod_symm _ (WP8.measurable_indicator_insSmul (WP8.analyticOnNhd_hPow p hf) r σ
-      |>.enorm.aemeasurable),
+      |>.eNorm.aemeasurable),
     lintegral_prod_symm _ (WP8.measurable_indicator_insSmul (WP8.analyticOnNhd_hPow p hf) r r
-      |>.enorm.aemeasurable)]
+      |>.eNorm.aemeasurable)]
   refine lintegral_mono_ae ?_
   filter_upwards [ae_restrict_mem WP8.measurableSet_boxK] with z hz
   have hrz : r • z ∈ ball (0 : ℂ × ℂ) 1 := by
@@ -815,7 +818,7 @@ theorem WP8.lintegral_hPow_eq_zero {n : ℕ} {p : ℝ} (hp : 2 < p) {f : (Fin (n
     have hφ : Tendsto (fun r : ℝ => WP8.ins (r • x.2) (σ • x.1)) (𝓝 1)
         (𝓝 (WP8.ins x.2 (σ • x.1))) := by
       simpa only [one_smul] using hcφ.tendsto 1
-    exact ((continuous_enorm.tendsto _).comp (hc.tendsto.comp hφ)).mono_left nhdsWithin_le_nhds
+    exact ((continuous_eNorm.tendsto _).comp (hc.tendsto.comp hφ)).mono_left nhdsWithin_le_nhds
   have hL := WP8.tendsto_lintegral_hPow hp hf hHp heq
   refine le_antisymm ?_ zero_le
   calc ∫⁻ x, ‖(polydisc (n + 2)).indicator (WP8.hPow p f) (WP8.ins x.2 (σ • x.1))‖ₑ
@@ -824,7 +827,7 @@ theorem WP8.lintegral_hPow_eq_zero {n : ℕ} {p : ℝ} (hp : 2 < p) {f : (Fin (n
         lintegral_congr_ae (hlim.mono fun _ hx => hx.liminf_eq.symm)
     _ ≤ liminf (fun r => ∫⁻ x, F r x ∂WP8.measNu n) (𝓝[<] 1) :=
         lintegral_liminf_le' fun r =>
-          (WP8.measurable_indicator_insSmul (WP8.analyticOnNhd_hPow p hf) r σ).enorm.aemeasurable
+          (WP8.measurable_indicator_insSmul (WP8.analyticOnNhd_hPow p hf) r σ).eNorm.aemeasurable
     _ ≤ liminf (fun r : ℝ => ∫⁻ x, ‖(polydisc (n + 2)).indicator (WP8.hPow p f)
           (WP8.ins (r • x.2) (r • x.1))‖ₑ ∂WP8.measNu n) (𝓝[<] 1) := by
         refine liminf_le_liminf ?_
@@ -842,7 +845,7 @@ theorem WP8.hPow_ins_smul_eq_zero {n : ℕ} {p : ℝ} (hp : 2 < p) {f : (Fin (n 
   have hH := WP8.analyticOnNhd_hPow p hf
   have hmeas : Measurable fun x : (Fin n → ℂ) × (ℂ × ℂ) =>
       ‖(polydisc (n + 2)).indicator (WP8.hPow p f) (WP8.ins x.2 (σ • x.1))‖ₑ := by
-    simpa using (WP8.measurable_indicator_insSmul (n := n) hH 1 σ).enorm
+    simpa using (WP8.measurable_indicator_insSmul (n := n) hH 1 σ).eNorm
   have hae := (lintegral_eq_zero_iff hmeas).1 (WP8.lintegral_hPow_eq_zero hp hf hHp heq hσ)
   have hcont : Continuous fun x : (Fin n → ℂ) × (ℂ × ℂ) => WP8.ins x.2 (σ • x.1) := by
     simpa using WP8.continuous_insSmul (n := n) 1 σ
@@ -863,7 +866,7 @@ theorem WP8.hPow_ins_smul_eq_zero {n : ℕ} {p : ℝ} (hp : 2 < p) {f : (Fin (n 
       (diskMeasure_prod_pos_of_isOpen hv (hvU.trans WP8.boxU_subset_bidisc) ⟨z, hzv⟩).ne'
   refine hpos.ne' (measure_mono_null (fun x hx => ?_) (ae_iff.1 hae))
   have hxO := huv hx
-  simp only [mem_ofPred_eq, Pi.zero_apply, enorm_eq_zero]
+  simp only [mem_ofPred_eq, Pi.zero_apply, eNorm_eq_zero]
   rw [indicator_of_mem hxO.1.1]
   exact hxO.1.2
 
@@ -880,7 +883,7 @@ theorem WP8.hPow_ins_eq_zero {n : ℕ} {p : ℝ} (hp : 2 < p) {f : (Fin (n + 2) 
     refine le_antisymm (iSup₂_le fun σ hσ => ?_) zero_le
     refine le_of_eq ((lintegral_congr_ae ?_).trans lintegral_zero)
     filter_upwards [ae_torusMeasure_norm_eq_one n] with ξ hξ
-    rw [WP8.hPow_ins_smul_eq_zero hp hf hHp heq hσ hz hξ, enorm_zero,
+    rw [WP8.hPow_ins_smul_eq_zero hp hf hHp heq hσ hz hξ, eNorm_zero,
       ENNReal.zero_rpow_of_pos one_pos]
   exact fun ξ hξ => eqOn_zero_of_hardyNormPow_eq_zero han one_pos h0 hξ
 
@@ -1044,7 +1047,7 @@ theorem WP8.diag_eq_zero_of_eq_zero {n : ℕ} {f : (Fin (n + 2) → ℂ) → ℂ
       exact hprop _ (by rw [Ne, Fin.ext_iff]; simp) _ (hY m) (ih (by omega)) w hw
   have e : Y (n + 1) = fun _ => w := by
     funext i
-    simp only [Y, if_pos (Nat.lt_succ_iff.1 i.2)]
+    simp only [Y, ite_eq_left (Nat.lt_succ_iff.1 i.isLt)]
   rw [← e]
   exact key (n + 1) (by omega) le_rfl
 
@@ -1062,7 +1065,7 @@ theorem ne_zero_of_polydisc_eq {d : ℕ} (hd : 2 ≤ d) {p : ℝ} (hp : 2 < p)
     rw [bergmanNormPow]
     refine (lintegral_congr_ae ?_).trans lintegral_zero
     filter_upwards [ae_weightedDiskMeasure_mem] with w hw
-    rw [hdiag w hw, enorm_zero, ENNReal.zero_rpow_of_pos (by linarith)]
+    rw [hdiag w hw, eNorm_zero, ENNReal.zero_rpow_of_pos (by linarith)]
   exact hne (eqOn_zero_of_hardyNormPow_eq_zero hf (by linarith) (heq ▸ hB))
 
 /-! ## The equality cases -/

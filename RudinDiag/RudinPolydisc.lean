@@ -3,9 +3,11 @@ Copyright (c) 2026 Joaquim Ortega. All rights reserved.
 No project-wide license has been specified.
 Authors: Joaquim Ortega
 -/
-import RudinDiag.Basic.HardyBergman
-import RudinDiag.DividedDifference
-import RudinDiag.WP6.Coefficients
+module
+
+public import RudinDiag.Basic.HardyBergman
+public import RudinDiag.DividedDifference
+public import RudinDiag.WP6.Coefficients
 
 /-!
 # The case `p = 2` (Theorems 2.2 and 3.1)
@@ -29,7 +31,7 @@ The norms are computed exactly, in `ℝ≥0∞`, following the route of the blue
 Blueprint: `blueprint/modules/09-rudin-p2.md`.
 -/
 
-noncomputable section
+public noncomputable section
 
 open MeasureTheory Complex Set Filter Topology Metric
 open scoped ENNReal NNReal Real ComplexConjugate Nat
@@ -47,7 +49,7 @@ private theorem intervalIntegral_conj_pow_mul_pow (m n : ℕ) :
   have e : ∀ θ : ℝ, conj (circleMap 0 1 θ) ^ m * circleMap 0 1 θ ^ n =
       exp (((n : ℂ) - m) * I * θ) := fun θ => by
     rw [circleMap, zero_add, ofReal_one, one_mul, ← exp_conj, map_mul, conj_ofReal, conj_I,
-      ← exp_nat_mul, ← exp_nat_mul, ← exp_add]
+      ← exp_natCast_mul, ← exp_natCast_mul, ← exp_add]
     congr 1
     ring
   simp_rw [e]
@@ -246,7 +248,7 @@ private theorem integral_torusMeasure_norm_sq_sum (d : ℕ) (T : Finset (Fin d �
     · rw [h, mul_one]
     · rw [mul_zero]
   simp_rw [e]
-  rw [Finset.sum_ite_eq, if_pos ‹_›]
+  rw [Finset.sum_ite_eq, ite_eq_left ‹_›]
 
 
 /-! ### The radial expansion -/
@@ -346,7 +348,7 @@ private theorem lintegral_torusMeasure_dilation {d : ℕ} {f : (Fin d → ℂ) �
       calc s * ‖q.2‖ ≤ s * 1 := mul_le_mul_of_nonneg_left hq hs0.le
         _ < 1 := by linarith
     have h := ((hcont.aemeasurable (μ := circleMeasure.prod (torusMeasure d))
-      hU.measurableSet).enorm.pow_const 2 :)
+      hU.measurableSet).eNorm.pow_const 2 :)
     rwa [Measure.restrict_eq_self_of_ae_mem hae] at h
   rw [← h1, lintegral_lintegral_swap hmeas]
   -- Parseval in the rotation variable
@@ -366,10 +368,10 @@ private theorem lintegral_torusMeasure_dilation {d : ℕ} {f : (Fin d → ℂ) �
     rw [mul_smul, Complex.coe_smul] at this
     exact this.congr_fun fun n => by ring
   rw [lintegral_congr_ae h2, lintegral_tsum fun n =>
-    (((hP n).const_mul _).enorm.measurable.pow_const 2).aemeasurable]
+    (((hP n).const_mul _).eNorm.measurable.pow_const 2).aemeasurable]
   refine tsum_congr fun n => ?_
-  simp_rw [enorm_mul, mul_pow]
-  exact lintegral_const_mul _ ((hP n).enorm.measurable.pow_const 2)
+  simp_rw [eNorm_mul, mul_pow]
+  exact lintegral_const_mul _ ((hP n).eNorm.measurable.pow_const 2)
 
 /-- `‖f‖²_{H²(𝔻^d)} = ∑ₙ ∫ |Pₙ|² dm_d`. -/
 private theorem hardyNormPow_two_eq_tsum {d : ℕ} {f : (Fin d → ℂ) → ℂ}
@@ -382,9 +384,9 @@ private theorem hardyNormPow_two_eq_tsum {d : ℕ} {f : (Fin d → ℂ) → ℂ}
     exact iSup_congr fun s => iSup_congr fun hs => lintegral_torusMeasure_dilation hf hp hs.1 hs.2
   rw [hH]
   apply le_antisymm
-  · refine iSup₂_le fun s hs => ENNReal.tsum_le_tsum fun n => ?_
+  · refine iSup₂_le fun s hs => tsum_le_tsum fun n => ?_
     have h1 : ‖(s : ℂ) ^ n‖ₑ ^ 2 ≤ 1 := by
-      rw [enorm_pow, ← pow_mul]
+      rw [eNorm_pow, ← pow_mul]
       refine pow_le_one₀ (by positivity) ?_
       rw [← ofReal_norm, Complex.norm_real, Real.norm_of_nonneg hs.1.le]
       exact ENNReal.ofReal_le_one.2 hs.2.le
@@ -401,7 +403,7 @@ private theorem hardyNormPow_two_eq_tsum {d : ℕ} {f : (Fin d → ℂ) → ℂ}
       simpa using ENNReal.Tendsto.mul_const h1 (Or.inl one_ne_zero) (b := S n)
     refine le_of_tendsto ht ?_
     filter_upwards [Ioo_mem_nhdsLT (show (0 : ℝ) < 1 by norm_num)] with s hs
-    exact (ENNReal.sum_le_tsum _).trans
+    exact (sum_le_tsum _).trans
       (le_iSup₂ (f := fun s (_ : s ∈ Ioo (0 : ℝ) 1) => ∑' n, ‖(s : ℂ) ^ n‖ₑ ^ 2 * S n) s hs)
 
 /-! ### The Bergman norm -/
@@ -428,7 +430,7 @@ private theorem bergmanNormPow_two_eq_tsum (k : ℕ) {g : ℂ → ℂ} (hg : Con
   set G := unitDisc.indicator g
   have hGm : Measurable G := measurable_indicator_unitDisc hg
   have hm : ∀ n, Measurable fun w : ℂ => ‖σ n * w ^ n‖ₑ ^ 2 := fun n =>
-    ((measurable_const.mul (measurable_id.pow_const n)).enorm).pow_const 2
+    ((measurable_const.mul (measurable_id.pow_const n)).eNorm).pow_const 2
   set F₂ : ℂ → ℝ≥0∞ := fun w => ∑' n, ‖σ n * w ^ n‖ₑ ^ 2
   have hF₂m : Measurable F₂ := Measurable.tsum hm
   have e1 : bergmanNormPow k 2 g = ∫⁻ w, ‖G w‖ₑ ^ 2 ∂weightedDiskMeasure k := by
@@ -436,7 +438,7 @@ private theorem bergmanNormPow_two_eq_tsum (k : ℕ) {g : ℂ → ℂ} (hg : Con
     refine lintegral_congr_ae (ae_weightedDiskMeasure_mem.mono fun w hw => ?_)
     simp [G, Set.indicator_of_mem hw]
   have e2 : ∫⁻ w, ‖G w‖ₑ ^ 2 ∂weightedDiskMeasure k = ∫⁻ w, F₂ w ∂weightedDiskMeasure k := by
-    rw [lintegral_weightedDiskMeasure_polar_radial k (hGm.enorm.pow_const 2),
+    rw [lintegral_weightedDiskMeasure_polar_radial k (hGm.eNorm.pow_const 2),
       lintegral_weightedDiskMeasure_polar_radial k hF₂m]
     refine setLIntegral_congr_fun measurableSet_Ioo fun t ht => ?_
     have hP : ∫⁻ ζ, ‖G (t * ζ)‖ₑ ^ 2 ∂circleMeasure = ∑' n, ‖σ n * (t : ℂ) ^ n‖ₑ ^ 2 := by
@@ -452,12 +454,12 @@ private theorem bergmanNormPow_two_eq_tsum (k : ℕ) {g : ℂ → ℂ} (hg : Con
       rw [lintegral_congr_ae (ae_circleMeasure_norm_eq_one.mono fun ζ hζ => ?_), lintegral_const,
         measure_univ, mul_one]
       have hζ' : ‖ζ‖ₑ = 1 := by rw [← ofReal_norm, hζ, ENNReal.ofReal_one]
-      simp only [F₂, enorm_mul, enorm_pow, hζ', mul_one, mul_pow]
+      simp only [F₂, eNorm_mul, eNorm_pow, hζ', mul_one, mul_pow]
     rw [hP, hQ]
   rw [e1, e2, lintegral_tsum fun n => (hm n).aemeasurable]
   refine tsum_congr fun n => ?_
-  simp_rw [enorm_mul, mul_pow]
-  exact lintegral_const_mul _ (((measurable_id.pow_const n).enorm).pow_const 2)
+  simp_rw [eNorm_mul, mul_pow]
+  exact lintegral_const_mul _ (((measurable_id.pow_const n).eNorm).pow_const 2)
 
 /-- The moments `∫ |w|^{2n} dμ_d = 1/binom(n+d-1, n)` (`eq:binom`). -/
 private theorem lintegral_enorm_pow_sq_weightedDiskMeasure {d : ℕ} (hd : 2 ≤ d) (n : ℕ) :
@@ -473,12 +475,12 @@ private theorem lintegral_enorm_pow_sq_weightedDiskMeasure {d : ℕ} (hd : 2 ≤
   rw [← integral_norm_pow_weightedDiskMeasure hd n,
     ofReal_integral_eq_lintegral_ofReal hint (Eventually.of_forall fun w => by positivity)]
   refine lintegral_congr fun w => ?_
-  rw [enorm_pow, ← pow_mul, ← ofReal_norm, ← ENNReal.ofReal_pow (norm_nonneg _), mul_comm]
+  rw [eNorm_pow, ← pow_mul, ← ofReal_norm, ← ENNReal.ofReal_pow (norm_nonneg _), mul_comm]
 
 /-- Scaling of the Bergman norm. -/
 private theorem bergmanNormPow_two_const_mul (k : ℕ) (c : ℂ) (g : ℂ → ℂ) :
     bergmanNormPow k 2 (fun w => c * g w) = ‖c‖ₑ ^ 2 * bergmanNormPow k 2 g := by
-  simp only [bergmanNormPow, ENNReal.rpow_two, enorm_mul, mul_pow]
+  simp only [bergmanNormPow, ENNReal.rpow_two, eNorm_mul, mul_pow]
   exact lintegral_const_mul' _ _ (by simp)
 
 /-! ### The per-degree inequality -/
@@ -588,7 +590,7 @@ theorem rudin_polydisc_le {d : ℕ} (hd : 2 ≤ d) {f : (Fin d → ℂ) → ℂ}
     bergmanNormPow d 2 (diag f) ≤ hardyNormPow d 2 f := by
   obtain ⟨p, r, hp⟩ := hf 0 (mem_ball_self one_pos)
   rw [bergmanNormPow_diag_eq_tsum hd hf hp, hardyNormPow_two_eq_tsum hf hp]
-  exact ENNReal.tsum_le_tsum fun n => enorm_sq_mul_le_lintegral (p n)
+  exact tsum_le_tsum fun n => enorm_sq_mul_le_lintegral (p n)
 
 /-- If `f = a[·]` on the polydisc, the homogeneous parts are `Pₙ = a_{n+d-1} hₙ`. -/
 private theorem eq_completeHom_of_eqOn_divDiff {d : ℕ} (hd : 1 ≤ d) {f : (Fin d → ℂ) → ℂ}
@@ -657,7 +659,7 @@ theorem rudin_polydisc_eq_iff {d : ℕ} (hd : 2 ≤ d) {f : (Fin d → ℂ) → 
   have hb : ∀ n, ‖b n‖ ≤ K := by
     intro n
     have hS := (enorm_sq_mul_eq_of_eq_completeHom (by omega) (p n) (b n) (hPb n)).2
-    have hle : S n ≤ hardyNormPow d 2 f := hH ▸ ENNReal.le_tsum n
+    have hle : S n ≤ hardyNormPow d 2 f := hH ▸ le_tsum _ n
     rw [show S n = _ from hS, ENNReal.ofReal_le_iff_le_toReal hH2.ne] at hle
     have hN : (1 : ℝ) ≤ ((n + d - 1).choose n : ℝ) := by
       exact_mod_cast (Nat.choose_pos (by omega) : 0 < (n + d - 1).choose n)
@@ -678,7 +680,7 @@ theorem rudin_polydisc_eq_iff {d : ℕ} (hd : 2 ≤ d) {f : (Fin d → ℂ) → 
     have ht1 : (t : ℝ) ≤ 1 := by exact_mod_cast (ENNReal.coe_lt_one_iff.1 ht).le
     rw [FormalMultilinearSeries.ofScalars_norm]
     calc ‖A m‖ * (t : ℝ) ^ m ≤ K * 1 :=
-          mul_le_mul (hA m) (pow_le_one₀ t.2 ht1) (by positivity) hK
+          mul_le_mul (hA m) (pow_le_one₀ t.property ht1) (by positivity) hK
       _ = K := mul_one K
   have hPa : HasFPowerSeriesOnBall Pa.sum Pa 0 1 :=
     (Pa.hasFPowerSeriesOnBall (zero_lt_one.trans_le hrad)).mono one_pos hrad
@@ -692,7 +694,8 @@ theorem rudin_polydisc_eq_iff {d : ℕ} (hd : 2 ≤ d) {f : (Fin d → ℂ) → 
     refine h1.unique ((hasSum_divDiff_of_hasFPowerSeriesOnBall (by omega) hPa hz).congr_fun
       fun n => ?_)
     rw [one_pow, one_mul, hPb n z, FormalMultilinearSeries.coeff_ofScalars]
-    simp only [A, if_pos (show d - 1 ≤ n + d - 1 by omega), show n + d - 1 - (d - 1) = n by omega]
+    simp only [A, ite_eq_left (show d - 1 ≤ n + d - 1 by omega),
+      show n + d - 1 - (d - 1) = n by omega]
   refine ⟨Pa.sum, ha, ?_, hfa⟩
   -- `a^{(d-1)} = (d-1)! D_d f` on the disc
   have hdiag : EqOn (iteratedDeriv (d - 1) Pa.sum) (fun w => ((d - 1)! : ℂ) * diag f w)

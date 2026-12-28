@@ -3,7 +3,9 @@ Copyright (c) 2026 Joaquim Ortega. All rights reserved.
 No project-wide license has been specified.
 Authors: Joaquim Ortega
 -/
-import Mathlib
+module
+
+public import Mathlib
 
 /-!
 # Basic definitions
@@ -18,7 +20,7 @@ statements make sense without a priori finiteness assumptions.
 Blueprint: `blueprint/modules/01-basic.md`.
 -/
 
-noncomputable section
+@[expose] public noncomputable section
 
 open MeasureTheory Complex Metric Set Filter Topology
 open scoped ENNReal NNReal Real ComplexConjugate

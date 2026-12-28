@@ -3,7 +3,9 @@ Copyright (c) 2026 Joaquim Ortega. All rights reserved.
 No project-wide license has been specified.
 Authors: Joaquim Ortega
 -/
-import RudinDiag.Wirtinger
+module
+
+public import RudinDiag.Wirtinger
 
 /-!
 # The operators `𝓛`, `𝓛̄`, `𝒬` and their weighted versions
@@ -23,7 +25,7 @@ order of the partial derivatives with the second-order commutation rules `PW.swa
 Blueprint: `blueprint/modules/03-operators.md`.
 -/
 
-noncomputable section
+@[expose] public noncomputable section
 
 open Complex Filter Topology InnerProductSpace
 open scoped ComplexConjugate Laplacian

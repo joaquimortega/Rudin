@@ -3,7 +3,9 @@ Copyright (c) 2026 Joaquim Ortega. All rights reserved.
 No project-wide license has been specified.
 Authors: Joaquim Ortega
 -/
-import Mathlib
+module
+
+public import Mathlib
 
 /-!
 # The approximate identity `2η / (|v - w|² + η)²`
@@ -17,7 +19,7 @@ Blueprint: `blueprint/modules/05-green-disc.md`, §3.6, and the review
 `reviews/blueprint-review-05-06-green.md`, Minor 3.
 -/
 
-noncomputable section
+@[expose] public noncomputable section
 
 open MeasureTheory Complex Metric Set Filter Topology
 open scoped Real

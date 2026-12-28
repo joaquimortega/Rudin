@@ -3,7 +3,9 @@ Copyright (c) 2026 Joaquim Ortega. All rights reserved.
 No project-wide license has been specified.
 Authors: Joaquim Ortega
 -/
-import RudinDiag.Basic.Defs
+module
+
+public import RudinDiag.Basic.Defs
 
 /-!
 # Circle means of the Poisson kernel and of the Green function
@@ -18,7 +20,7 @@ import RudinDiag.Basic.Defs
 Blueprint: `blueprint/modules/05-green-disc.md`, §3 and §6.
 -/
 
-noncomputable section
+public noncomputable section
 
 open MeasureTheory Complex Metric Set Filter Topology InnerProductSpace
 open scoped ComplexConjugate Real
@@ -29,12 +31,12 @@ namespace RudinDiag.WP2
 
 theorem poisson_eq_poissonKernel {ζ : ℂ} (hζ : ‖ζ‖ = 1) (v : ℂ) :
     poisson v ζ = poissonKernel 0 v ζ := by
-  simp [poisson, poissonKernel, hζ]
+  simp [poisson, poissonKernel_def, hζ]
 
 theorem poisson_eq_re {ζ : ℂ} (hζ : ‖ζ‖ = 1) (v : ℂ) :
     poisson v ζ = ((ζ + v) / (ζ - v)).re := by
   rw [poisson_eq_poissonKernel hζ, poissonKernel_eq_re_herglotzRieszKernel]
-  simp [herglotzRieszKernel]
+  simp [herglotzRieszKernel_def]
 
 theorem harmonicAt_poisson_left {ζ v : ℂ} (hζ : ‖ζ‖ = 1) (hv : v ≠ ζ) :
     HarmonicAt (fun u => poisson u ζ) v := by
@@ -146,7 +148,7 @@ theorem circleAverage_greenFn {w : ℂ} (hw : ‖w‖ < 1) {r : ℝ} (hr0 : 0 < 
       linarith
     exact greenFn_eq_log_sub hv (one_sub_conj_mul_ne_zero hw hv')
   rw [Real.circleAverage_congr_codiscreteWithin heq hr0.ne',
-    Real.circleAverage_sub (circleIntegrable_log_norm_sub_const r)
+    Real.circleAverage_sub (show CircleIntegrable (fun z => Real.log ‖z - w‖) 0 r by fun_prop)
       (circleIntegrable_log_norm_one_sub hw habs),
     circleAverage_log_norm_one_sub hw habs,
     circleAverage_log_norm_sub_const_eq_log_radius_add_posLog hr0.ne', sub_zero, zero_sub,

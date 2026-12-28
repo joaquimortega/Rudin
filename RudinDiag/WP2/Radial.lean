@@ -3,8 +3,10 @@ Copyright (c) 2026 Joaquim Ortega. All rights reserved.
 No project-wide license has been specified.
 Authors: Joaquim Ortega
 -/
-import RudinDiag.WP2.LemmaG
-import RudinDiag.WP2.Kernels
+module
+
+public import RudinDiag.WP2.LemmaG
+public import RudinDiag.WP2.Kernels
 
 /-!
 # Radial derivatives and boundary estimates
@@ -20,7 +22,7 @@ together with the elementary estimates on `|v| = ρ < 1` used in the limits `ρ 
 Blueprint: `blueprint/modules/05-green-disc.md`.
 -/
 
-noncomputable section
+@[expose] public noncomputable section
 
 open MeasureTheory Complex Metric Set Filter Topology InnerProductSpace
 open scoped ComplexConjugate Real

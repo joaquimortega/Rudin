@@ -3,7 +3,9 @@ Copyright (c) 2026 Joaquim Ortega. All rights reserved.
 No project-wide license has been specified.
 Authors: Joaquim Ortega
 -/
-import RudinDiag.Basic.Defs
+module
+
+public import RudinDiag.Basic.Defs
 
 /-!
 # Basic properties of the measures `m`, `μ`, `μ_k`, `ν_k`, `m_d`
@@ -15,7 +17,7 @@ Probability, support, the link with Mathlib's `Real.circleAverage`, polar coordi
 Blueprint: `blueprint/modules/01-basic.md`.
 -/
 
-noncomputable section
+@[expose] public noncomputable section
 
 open MeasureTheory Complex Metric Set Filter Topology
 open scoped ENNReal NNReal Real
@@ -24,7 +26,7 @@ namespace RudinDiag
 
 instance isProbabilityMeasure_circleMeasure : IsProbabilityMeasure circleMeasure := by
   constructor
-  rw [circleMeasure, Measure.smul_apply, Measure.map_apply (continuous_circleMap 0 1).measurable
+  rw [circleMeasure, smul_apply, Measure.map_apply (continuous_circleMap 0 1).measurable
     MeasurableSet.univ]
   simp only [preimage_univ, Measure.restrict_apply MeasurableSet.univ, univ_inter,
     Real.volume_Ioc, sub_zero, smul_eq_mul]
@@ -32,7 +34,7 @@ instance isProbabilityMeasure_circleMeasure : IsProbabilityMeasure circleMeasure
 
 instance isProbabilityMeasure_diskMeasure : IsProbabilityMeasure diskMeasure := by
   constructor
-  rw [diskMeasure, Measure.smul_apply, Measure.restrict_apply MeasurableSet.univ, univ_inter,
+  rw [diskMeasure, smul_apply, Measure.restrict_apply MeasurableSet.univ, univ_inter,
     Complex.volume_ball]
   simp only [ENNReal.ofReal_one, one_pow, one_mul, smul_eq_mul]
   rw [← ENNReal.ofReal_coe_nnreal, NNReal.coe_real_pi]
@@ -79,7 +81,7 @@ theorem chainMeasure_one : chainMeasure 1 = circleMeasure := by
   simp [chainMeasure]
 
 theorem chainMeasure_of_two_le {k : ℕ} (hk : 2 ≤ k) : chainMeasure k = weightedDiskMeasure k := by
-  rw [chainMeasure, if_neg (by omega)]
+  rw [chainMeasure, ite_eq_right (by omega)]
 
 /-- `m` is concentrated on the unit circle. -/
 theorem ae_circleMeasure_norm_eq_one : ∀ᵐ ζ ∂circleMeasure, ‖ζ‖ = 1 := by
@@ -93,7 +95,7 @@ theorem ae_circleMeasure_norm_eq_one : ∀ᵐ ζ ∂circleMeasure, ‖ζ‖ = 1 
 instance nullSingletonClass_circleMeasure : NullSingletonClass circleMeasure := by
   constructor
   intro x
-  rw [circleMeasure, Measure.smul_apply, Measure.map_apply (continuous_circleMap 0 1).measurable
+  rw [circleMeasure, smul_apply, Measure.map_apply (continuous_circleMap 0 1).measurable
     (measurableSet_singleton x), Measure.restrict_apply' measurableSet_Ioc, smul_eq_mul]
   have : (circleMap 0 1 ⁻¹' {x} ∩ Ioc 0 (2 * π)).Subsingleton := by
     intro a ha b hb
@@ -266,7 +268,7 @@ theorem diskMeasure_prod_pos_of_isOpen {U : Set (ℂ × ℂ)} (hU : IsOpen U) (h
   rw [Measure.prod_prod]
   have key : ∀ w ∈ unitDisc, 0 < diskMeasure (ball w ε) := by
     intro w hw
-    rw [diskMeasure, Measure.smul_apply, Measure.restrict_apply measurableSet_ball, smul_eq_mul]
+    rw [diskMeasure, smul_apply, Measure.restrict_apply measurableSet_ball, smul_eq_mul]
     refine ENNReal.mul_pos (ENNReal.inv_ne_zero.2 ENNReal.ofReal_ne_top) (ne_of_gt ?_)
     exact (isOpen_ball.inter isOpen_ball).measure_pos volume ⟨w, mem_ball_self hε, hw⟩
   exact ENNReal.mul_pos (key z₁ (mem_ball_zero_iff.2 hz.1)).ne'
@@ -448,7 +450,7 @@ theorem lintegral_enorm_rpow_weightedDiskMeasure {d : ℕ} (hd : 2 ≤ d) {s : �
   set g : ℝ → ℝ≥0∞ := fun t => ENNReal.ofReal ((d - 1) * (t ^ s * (1 - t) ^ (d - 2)))
   have hmeasF : Measurable fun w : ℂ => ENNReal.ofReal (diskWeight d w) * ‖w‖ₑ ^ (2 * s) :=
     (ENNReal.measurable_ofReal.comp (by unfold diskWeight; fun_prop)).mul
-      (measurable_enorm.pow_const _)
+      (measurable_eNorm.pow_const _)
   rw [lintegral_weightedDiskMeasure, lintegral_diskMeasure_polar hmeasF]
   have h1 : ∀ r ∈ Ioo (0 : ℝ) 1, ENNReal.ofReal (2 * r) * ∫⁻ ζ, ENNReal.ofReal
       (diskWeight d (r * ζ)) * ‖(r : ℂ) * ζ‖ₑ ^ (2 * s) ∂circleMeasure =

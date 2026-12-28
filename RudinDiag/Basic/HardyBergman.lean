@@ -3,7 +3,9 @@ Copyright (c) 2026 Joaquim Ortega. All rights reserved.
 No project-wide license has been specified.
 Authors: Joaquim Ortega
 -/
-import RudinDiag.Basic.Measures
+module
+
+public import RudinDiag.Basic.Measures
 
 /-!
 # Hardy and Bergman norms: dilations, Fatou, Poisson majorization
@@ -20,7 +22,7 @@ import RudinDiag.Basic.Measures
 Blueprint: `blueprint/modules/01-basic.md`.
 -/
 
-noncomputable section
+public noncomputable section
 
 open MeasureTheory Complex Metric Set Filter Topology
 open scoped ENNReal NNReal Real
@@ -67,8 +69,8 @@ theorem bergmanNormPow_congr {k : ℕ} {p : ℝ} {g₁ g₂ : ℂ → ℂ} (h : 
 /-- Homogeneity of the Hardy norm. -/
 theorem hardyNormPow_smul {d : ℕ} {p : ℝ} (hp : 0 ≤ p) (c : ℂ) (f : (Fin d → ℂ) → ℂ) :
     hardyNormPow d p (fun z => c * f z) = ‖c‖ₑ ^ p * hardyNormPow d p f := by
-  have hne : ‖c‖ₑ ^ p ≠ ⊤ := ENNReal.rpow_ne_top_of_nonneg hp enorm_ne_top
-  simp_rw [hardyNormPow, enorm_mul, ENNReal.mul_rpow_of_nonneg _ _ hp,
+  have hne : ‖c‖ₑ ^ p ≠ ⊤ := ENNReal.rpow_ne_top_of_nonneg hp eNorm_ne_top
+  simp_rw [hardyNormPow, eNorm_mul, ENNReal.mul_rpow_of_nonneg _ _ hp,
     lintegral_const_mul' _ _ hne, ENNReal.mul_iSup]
 
 /-- The diagonal restriction of a holomorphic function is holomorphic. -/
@@ -247,7 +249,7 @@ private theorem aestronglyMeasurable_circleMeasure_of_continuousOn {E : Type*} [
 /-- Mathlib's Poisson kernel centred at `0` agrees with `poisson` on the unit circle. -/
 private theorem poissonKernel_zero_eq_poisson {w ζ : ℂ} (hζ : ‖ζ‖ = 1) :
     poissonKernel 0 w ζ = poisson w ζ := by
-  simp [poissonKernel, poisson, hζ]
+  simp [poissonKernel_def, poisson, hζ]
 
 private theorem poisson_nonneg {w : ℂ} (hw : ‖w‖ ≤ 1) (ζ : ℂ) : 0 ≤ poisson w ζ := by
   unfold poisson
@@ -272,6 +274,10 @@ private theorem continuousOn_poissonKernel_zero (w : ℂ) :
     exact lt_irrefl ‖w‖ hζ
   have hnum : ContinuousAt (fun z : ℂ => ‖z - 0‖ ^ 2 - ‖w - 0‖ ^ 2) ζ := by fun_prop
   have hden : ContinuousAt (fun z : ℂ => ‖z - 0 - (w - 0)‖ ^ 2) ζ := by fun_prop
+  have h : poissonKernel 0 w =
+      fun z => (‖z - 0‖ ^ 2 - ‖w - 0‖ ^ 2) / ‖z - 0 - (w - 0)‖ ^ 2 :=
+    funext (poissonKernel_def 0 w)
+  rw [h]
   exact (hnum.div hden (pow_ne_zero 2 (norm_ne_zero_iff.2 hne))).continuousWithinAt
 
 /-- The Poisson kernel has total mass one. -/
@@ -359,7 +365,7 @@ theorem norm_rpow_le_poisson {g : ℂ → ℂ} {t R : ℝ} (ht : 0 < t) (htR : t
   have h2 : ∫⁻ ζ, ‖G ζ‖ₑ ∂ν ≤ (∫⁻ ζ, ‖G ζ‖ₑ ^ p ∂ν) ^ p⁻¹ := by
     have := eLpNorm_le_eLpNorm_of_exponent_le (f := G) (μ := ν) (p := 1) (q := ENNReal.ofReal p)
       (by simpa using hp)
-    rwa [eLpNorm_one_eq_lintegral_enorm, eLpNorm_eq_lintegral_rpow_enorm_toReal
+    rwa [eLpNorm_one_eq_lintegral_eNorm, eLpNorm_eq_lintegral_rpow_eNorm_toReal
       (by simp; linarith) ENNReal.ofReal_ne_top, ENNReal.toReal_ofReal (by linarith),
       one_div] at this
   calc ‖g w‖ₑ ^ p ≤ ((∫⁻ ζ, ‖G ζ‖ₑ ^ p ∂ν) ^ p⁻¹) ^ p :=
@@ -735,7 +741,7 @@ theorem eqOn_zero_of_hardyNormPow_eq_zero {d : ℕ} {f : (Fin d → ℂ) → ℂ
     by_cases hj : z j = 0
     · simp [s, ζ₀, hj]
     · have : (‖z j‖ : ℂ) ≠ 0 := by exact_mod_cast norm_ne_zero_iff.2 hj
-      simp only [s, ζ₀, hj, if_false]
+      simp only [s, ζ₀, hj, ite_false]
       field_simp
   by_contra hne
   have hc : Continuous fun ζ : Fin d → ℂ => fun j => (s j : ℂ) * ζ j := by fun_prop
