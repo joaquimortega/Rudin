@@ -7,7 +7,7 @@ package rudinDiag where
     ⟨`weak.linter.style.header.license, "No project-wide license has been specified."⟩]
 
 require mathlib from git
-  "https://github.com/leanprover-community/mathlib4.git" @
+  "https://github.com/leanprover-community/mathlib4" @
   "a7bad5ae42e320dcf36ebf887120108d5239c727"
 
 @[default_target]
